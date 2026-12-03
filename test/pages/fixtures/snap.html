@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>snap</title>
+<style>
+  html { background: rgb(0, 0, 0); }
+  body { margin: 0; }
+  /* a box whose left side is not on a whole pixel (40.5 px), 400 x 200 */
+  #view { margin: 40px 0 0 40.5px; width: 400px; height: 200px; }
+</style>
+</head>
+<body>
+<!-- One view on a fractional left side: snap.test.ts reads the canvas row across the scene's split, which must stay hard (no grey); it also sizes the box
+     to a fractional extent, and mounts the diagonal scenes for the samples test. -->
+<div id="view"></div>
+<script type="module">
+  import { mountScene } from "stage-kit/embed";
+  import { scene, diagonal, diagonalMsaa } from "/dist/test/pages/fixtures/split-scene.js";
+  // ?scene=diagonal (samples 0) or ?scene=diagonal-msaa (the stage's default) for the samples test
+  const pick = new URLSearchParams(location.search).get("scene");
+  mountScene(document.getElementById("view"), pick === "diagonal" ? diagonal : pick === "diagonal-msaa" ? diagonalMsaa : scene);
+</script>
+</body>
+</html>

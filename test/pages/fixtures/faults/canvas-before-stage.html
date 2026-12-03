@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>clean page with a canvas of its own before the stage's</title>
+<style>
+  /* The clean fault page, plus a page canvas in <body>. The stage's canvas hangs off <html>, so this one comes first in document order. */
+  html { background: rgb(32, 58, 90); }
+  body { margin: 0; height: 3000px; background: transparent; }
+  .ph { position: absolute; width: 600px; height: 400px; }
+  #a { left: 50px; top: 100px; }
+  #b { left: 100px; top: 700px; }
+  #own { position: absolute; left: 0; top: 1200px; }
+</style>
+</head>
+<body>
+<!-- A page's own canvas, sized at random: two fresh pages differ here, as a lazily mounted canvas does. -->
+<canvas id="own"></canvas>
+<div id="a" class="ph"></div>
+<div id="b" class="ph"></div>
+<script>
+  const own = document.getElementById("own");
+  own.width = 100 + Math.floor(Math.random() * 500);
+  own.height = 100 + Math.floor(Math.random() * 500);
+</script>
+<script type="module">
+  import { boot } from "/dist/test/pages/fixtures/faults/base.js";
+  boot("clean");
+</script>
+</body>
+</html>

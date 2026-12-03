@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>fault page: seek-twice</title>
+<style>
+  /* The page root keeps the page background. body and every ancestor of a placeholder stay transparent. */
+  html { background: rgb(32, 58, 90); }
+  body { margin: 0; height: 3000px; background: transparent; }
+  .ph { position: absolute; width: 600px; height: 400px; }
+  #a { left: 50px; top: 100px; }
+  #b { left: 100px; top: 700px; }
+</style>
+</head>
+<body>
+<div id="a" class="ph"></div>
+<div id="b" class="ph"></div>
+<script type="module">
+  import { boot } from "/dist/test/pages/fixtures/faults/base.js";
+  boot("seek-twice");
+</script>
+</body>
+</html>

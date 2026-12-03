@@ -1,0 +1,286 @@
+{
+  "pack": "things",
+  "units_per_metre": 1.0,
+  "pieces": {
+    "BookRed": {
+      "frame": {
+        "axes": "gltf",
+        "origin": "under the middle of the book, on what it lies on"
+      },
+      "recipe": {
+        "kind": "assembly",
+        "source": "bars/02-letter/models/things_build.py: no model-kit bar covers it; built from the assembly rules"
+      },
+      "listed": [
+        {
+          "id": "b01",
+          "text": "Case: two boards and a spine, one fold",
+          "source": "A modelling choice: 2.5 mm board in cloth. min_thickness is the board.",
+          "min_thickness": 0.0025
+        },
+        {
+          "id": "b02",
+          "text": "Block of pages, on the back board",
+          "source": "A modelling choice: 3 mm inside the boards' edges. Glued, so bonded. min_thickness is the block's.",
+          "min_thickness": 0.015,
+          "held": "bonded"
+        }
+      ],
+      "parts": [
+        {
+          "name": "red_case",
+          "listed": "b01",
+          "shape": "extrude",
+          "on": null,
+          "group": "b01",
+          "role": "solid"
+        },
+        {
+          "name": "red_pages",
+          "listed": "b02",
+          "shape": "box",
+          "on": "red_case",
+          "group": "b02",
+          "role": "solid"
+        }
+      ],
+      "uses": [],
+      "holds": [],
+      "seats": [],
+      "mounts": [],
+      "done": "A closed red cloth book lying flat.",
+      "size_class": "prop",
+      "measured": {
+        "kind": "book",
+        "zones": [
+          "d"
+        ],
+        "snap": "free",
+        "foot": {
+          "w": 0.15,
+          "d": 0.22
+        },
+        "bounds": {
+          "X0": -0.075,
+          "X1": 0.075,
+          "Z0": -0.11,
+          "Z1": 0.11
+        },
+        "heights": {
+          "top": 0.03
+        },
+        "surfaces": [],
+        "slots": [
+          "ClothRed",
+          "Pages"
+        ],
+        "tris": 40,
+        "export": {
+          "position_bits": null
+        }
+      },
+      "view": {
+        "nearest_m": 0.6,
+        "why": "As the desk: a seated person looks at the desk top from 0.6 to 1.0 m (study_build.py).",
+        "hidden": [
+          "bottom"
+        ],
+        "hidden_why": "it lies on the desk",
+        "farthest_m": 1.8,
+        "farthest_why": "As the desk (study_build.py): the desk's far corner from the study camera."
+      }
+    },
+    "BookGreen": {
+      "frame": {
+        "axes": "gltf",
+        "origin": "under the middle of the book, on what it lies on"
+      },
+      "recipe": {
+        "kind": "assembly",
+        "source": "bars/02-letter/models/things_build.py: no model-kit bar covers it; built from the assembly rules"
+      },
+      "listed": [
+        {
+          "id": "b01",
+          "text": "Case: two boards and a spine, one fold",
+          "source": "A modelling choice: 2.5 mm board in cloth. min_thickness is the board.",
+          "min_thickness": 0.0025
+        },
+        {
+          "id": "b02",
+          "text": "Block of pages, on the back board",
+          "source": "A modelling choice: 3 mm inside the boards' edges. Glued, so bonded. min_thickness is the block's.",
+          "min_thickness": 0.015,
+          "held": "bonded"
+        }
+      ],
+      "parts": [
+        {
+          "name": "green_case",
+          "listed": "b01",
+          "shape": "extrude",
+          "on": null,
+          "group": "b01",
+          "role": "solid"
+        },
+        {
+          "name": "green_pages",
+          "listed": "b02",
+          "shape": "box",
+          "on": "green_case",
+          "group": "b02",
+          "role": "solid"
+        }
+      ],
+      "uses": [],
+      "holds": [],
+      "seats": [],
+      "mounts": [],
+      "done": "A closed green cloth book lying flat.",
+      "size_class": "prop",
+      "measured": {
+        "kind": "book",
+        "zones": [
+          "d"
+        ],
+        "snap": "free",
+        "foot": {
+          "w": 0.125,
+          "d": 0.19
+        },
+        "bounds": {
+          "X0": -0.0625,
+          "X1": 0.0625,
+          "Z0": -0.095,
+          "Z1": 0.095
+        },
+        "heights": {
+          "top": 0.022
+        },
+        "surfaces": [],
+        "slots": [
+          "ClothGreen",
+          "Pages"
+        ],
+        "tris": 40,
+        "export": {
+          "position_bits": null
+        }
+      },
+      "view": {
+        "nearest_m": 0.6,
+        "why": "As the desk: a seated person looks at the desk top from 0.6 to 1.0 m (study_build.py).",
+        "hidden": [
+          "bottom"
+        ],
+        "hidden_why": "it lies on the desk",
+        "farthest_m": 1.8,
+        "farthest_why": "As the desk (study_build.py): the desk's far corner from the study camera."
+      }
+    },
+    "Pencil": {
+      "frame": {
+        "axes": "gltf",
+        "origin": "under the middle of the pencil, on what it lies on"
+      },
+      "recipe": {
+        "kind": "assembly",
+        "source": "bars/02-letter/models/things_build.py: no model-kit bar covers it; built from the assembly rules"
+      },
+      "listed": [
+        {
+          "id": "p01",
+          "text": "Round painted body",
+          "source": "A modelling choice: 7.2 mm across, 150 mm. min_thickness is the diameter.",
+          "min_thickness": 0.007200000000000001
+        },
+        {
+          "id": "p02",
+          "text": "Cut wood",
+          "source": "A modelling choice. Glued, so bonded. min_thickness is the small end.",
+          "min_thickness": 0.002,
+          "held": "bonded"
+        },
+        {
+          "id": "p03",
+          "text": "Lead",
+          "source": "A modelling choice. Glued, so bonded. min_thickness is the point.",
+          "min_thickness": 0.0006,
+          "held": "bonded"
+        }
+      ],
+      "parts": [
+        {
+          "name": "pencil_body",
+          "listed": "p01",
+          "shape": "lathe",
+          "on": null,
+          "group": "p01",
+          "role": "solid"
+        },
+        {
+          "name": "pencil_tip",
+          "listed": "p02",
+          "shape": "lathe",
+          "on": "pencil_body",
+          "group": "p02",
+          "role": "solid"
+        },
+        {
+          "name": "pencil_lead",
+          "listed": "p03",
+          "shape": "lathe",
+          "on": "pencil_tip",
+          "group": "p03",
+          "role": "solid"
+        }
+      ],
+      "uses": [],
+      "holds": [],
+      "seats": [],
+      "mounts": [],
+      "done": "A sharpened round pencil lying down.",
+      "size_class": "prop",
+      "measured": {
+        "kind": "pencil",
+        "zones": [
+          "d"
+        ],
+        "snap": "free",
+        "foot": {
+          "w": 0.172,
+          "d": 0.0072
+        },
+        "bounds": {
+          "X0": -0.086,
+          "X1": 0.086,
+          "Z0": -0.0036,
+          "Z1": 0.0036
+        },
+        "heights": {
+          "top": 0.0072
+        },
+        "surfaces": [],
+        "slots": [
+          "Lead",
+          "PencilPaint",
+          "PencilWood"
+        ],
+        "tris": 192,
+        "export": {
+          "position_bits": null
+        }
+      },
+      "view": {
+        "nearest_m": 0.6,
+        "why": "As the desk: a seated person looks at the desk top from 0.6 to 1.0 m (study_build.py).",
+        "hidden": [
+          "bottom"
+        ],
+        "hidden_why": "it lies on the desk",
+        "farthest_m": 1.8,
+        "farthest_why": "As the desk (study_build.py): the desk's far corner from the study camera."
+      }
+    }
+  }
+}

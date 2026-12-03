@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>page bindings</title>
+<style>
+  html { background: rgb(32, 58, 90); }
+  body { margin: 0; height: 3000px; background: transparent; }
+  .ph { position: absolute; top: 40px; width: 300px; height: 200px; }
+  /* touch-action is the page's own: the stage must leave it alone. */
+  #a { left: 40px; touch-action: pan-y pinch-zoom; transform-origin: 0 0; }
+  #b { left: 400px; transform-origin: 0 0; }
+  body.pulse #a { animation: pulse 10s linear both; }
+  @keyframes pulse { from { opacity: 0.5; } to { opacity: 1; } }
+  #cap { position: absolute; left: 40px; top: 300px; width: 200px; height: 40px; }
+  #animroot { position: absolute; left: 40px; top: 360px; width: 400px; height: 40px; }
+  #anim { width: 40px; height: 40px; animation: slide 1s linear both; }
+  /* No animation-fill-mode: the stage must hold the end state itself. */
+  #nofill { width: 40px; height: 40px; animation: slide 1s linear; }
+  @keyframes slide { from { transform: translateX(0); } to { transform: translateX(100px); } }
+</style>
+</head>
+<body>
+<div id="a" class="ph"></div>
+<div id="b" class="ph"></div>
+<div id="cap">caption</div>
+<div id="animroot"><div id="anim"></div><div id="nofill"></div></div>
+<script type="module" src="/dist/test/pages/fixtures/page.js"></script>
+</body>
+</html>

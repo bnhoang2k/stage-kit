@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>edges</title>
+<style>
+  html { background: rgb(32, 58, 90); }
+  body { margin: 0; }
+  #view { margin: 40px; width: 400px; height: 200px; }
+</style>
+</head>
+<body>
+<!-- One view whose left fade is a quarter of its width (FadeEdges `{ share }`): edges.test.ts resizes it and reads the fade again. -->
+<div id="view"></div>
+<script type="module">
+  import { mountScene } from "stage-kit/embed";
+  import { scene } from "/dist/test/pages/fixtures/embed-scene.js";
+  mountScene(document.getElementById("view"), scene, { edges: { left: { share: 0.25 }, bottom: 20 } });
+</script>
+</body>
+</html>

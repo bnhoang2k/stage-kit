@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>flag open</title>
+<style>
+  html { background: rgb(32, 58, 90); }
+  body { margin: 0; height: 4400px; position: relative; background: transparent; }
+  #sec { position: absolute; left: 0; top: 40px; width: 900px; height: 400px; }
+  /* The right floor fades in after the open. */
+  .right { position: absolute; left: 40px; top: 40px; width: 400px; height: 300px; opacity: 0; transition: opacity .8s ease .6s; }
+  #sec[data-state="open"] .right { opacity: 1; }
+  #view { position: absolute; left: 0; top: 0; width: 400px; height: 300px; }
+  /* A cue-owned root: its web animation follows the film's cue, not the page clock. */
+  #cued { position: absolute; left: 480px; top: 80px; width: 200px; height: 40px; }
+  #bar { width: 40px; height: 40px; }
+  /* A CSS animation under the cue-owned root: the stage's page clock must leave it to the cue (the runner skips a paused animation). */
+  #cssbar { width: 20px; height: 20px; animation: kslide 8s linear; }
+  @keyframes kslide { from { transform: translateX(0px); } to { transform: translateX(160px); } }
+  /* A finite CSS animation with no fill, present from the first frame: finished, it shows the base style; a seek back must start it again. */
+  #pulse { position: absolute; left: 520px; top: 40px; width: 20px; height: 20px; animation: kslide 1s linear; }
+  /* A transition page code starts (the stage's log has no event for it). */
+  #liveel { position: absolute; left: 560px; top: 40px; width: 20px; height: 20px; opacity: 0; transition: opacity 1s linear; }
+  #sec[data-live] #liveel { opacity: 1; }
+  /* An animation running before its root is bound. */
+  #late { position: absolute; left: 600px; top: 200px; width: 20px; height: 20px; }
+  #lateBar { width: 10px; height: 10px; animation: kslide 4s linear infinite; }
+  /* ?unbind: a finite CSS animation with no fill under a root the page unbinds after it finished, while the element stays in the page. */
+  #gone { position: absolute; left: 640px; top: 40px; width: 20px; height: 20px; }
+  #gonePulse { width: 10px; height: 10px; }
+  #gone[data-on] #gonePulse { animation: kslide 1s linear; }
+  #spin { position: absolute; left: 480px; top: 40px; width: 20px; height: 20px; }
+</style>
+</head>
+<body>
+<div id="sec" data-state="rest">
+  <div class="right"><div id="view"></div></div>
+  <div id="spin"></div>
+  <div id="pulse"></div>
+  <div id="liveel"></div>
+  <div id="cued"><div id="bar"></div><div id="cssbar"></div></div>
+</div>
+<div id="late"><div id="lateBar"></div></div>
+<div id="gone"><div id="gonePulse"></div></div>
+<script type="module" src="/dist/test/pages/fixtures/flag-open.js"></script>
+</body>
+</html>

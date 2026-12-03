@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>reach</title>
+<style>
+  /* The page's own smooth scrolling (a page's html may set it): a scroll that follows it animates through every place between two stops. */
+  html { background: rgb(32, 58, 90); scroll-behavior: smooth; }
+  body { margin: 0; height: 6000px; background: transparent; }
+  #view { position: absolute; left: 40px; top: 40px; width: 320px; height: 240px; }
+  /* A section between the log's two scroll stops, never in the window at either of them. */
+  #mid { position: absolute; left: 0; top: 2400px; width: 100%; height: 400px; }
+</style>
+</head>
+<body>
+<div id="view"></div>
+<div id="mid"></div>
+<script>
+  // What a heavy scroll-driven section does: a section that starts something the first time it is in view (its clip, then its window and warm-up).
+  window.__midSeen = false;
+  new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) window.__midSeen = true; }).observe(document.getElementById("mid"));
+</script>
+<script type="module" src="/dist/test/pages/fixtures/pending.js"></script>
+</body>
+</html>

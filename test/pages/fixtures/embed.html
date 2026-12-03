@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>embed</title>
+<style>
+  html { background: rgb(32, 58, 90); }
+  body { margin: 0; color: #e8eef5; }
+  #view { margin: 40px; width: 600px; height: 400px; }
+</style>
+</head>
+<body>
+<p>A plain page. The scene below is bound by three lines of script.</p>
+<div id="view"></div>
+<script type="module">
+  import { mountScene } from "stage-kit/embed";
+  import { scene } from "/dist/test/pages/fixtures/embed-scene.js";
+  mountScene(document.getElementById("view"), scene);
+</script>
+</body>
+</html>

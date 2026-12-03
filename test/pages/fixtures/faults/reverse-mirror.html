@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>fault page: reverse-mirror</title>
+<style>
+  /* The page root keeps the page background. body and every ancestor of a placeholder stay transparent. */
+  html { background: rgb(32, 58, 90); }
+  body { margin: 0; height: 3000px; background: transparent; }
+  .ph { position: absolute; width: 600px; height: 400px; }
+  #a { left: 50px; top: 100px; }
+  #b { left: 100px; top: 700px; }
+</style>
+<script>
+  // Plants the fault: the stage's hand-off clock without its mirror. `?ok` leaves the stage as it is.
+  if (!new URLSearchParams(location.search).has("ok")) {
+    const x = new XMLHttpRequest();
+    x.open("GET", "/dist/src/stage/handoff.js", false);
+    x.send();
+    const src = x.responseText.replace("const p = () => (dir === 1 ? u : 1 - u);", "const p = () => u;").replace(/from "\.\.\//g, 'from "' + location.origin + '/dist/src/').replace(/from "\.\//g, 'from "' + location.origin + '/dist/src/stage/');
+    if (!src.includes("const p = () => u;")) throw new Error("the mirror line is not where the fault page expects it");
+    const map = document.createElement("script");
+    map.type = "importmap";
+    map.textContent = JSON.stringify({ imports: { "/dist/src/stage/handoff.js": URL.createObjectURL(new Blob([src], { type: "text/javascript" })) } });
+    document.head.appendChild(map);
+  }
+</script>
+</head>
+<body>
+<div id="a" class="ph"></div>
+<div id="b" class="ph"></div>
+<script type="module">
+  import { boot } from "/dist/test/pages/fixtures/faults/base.js";
+  boot("reverse-mirror");
+</script>
+</body>
+</html>

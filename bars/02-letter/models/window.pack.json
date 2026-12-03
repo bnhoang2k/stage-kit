@@ -1,0 +1,297 @@
+{
+  "pack": "window",
+  "units_per_metre": 1.0,
+  "pieces": {
+    "Window": {
+      "frame": {
+        "axes": "gltf",
+        "origin": "on the floor (y 0) under the middle of the window, z 0 at the room face of the wall"
+      },
+      "recipe": {
+        "kind": "assembly",
+        "source": "bars/02-letter/models/window_build.py: no model-kit bar covers a window; built from the assembly rules"
+      },
+      "listed": [
+        {
+          "id": "w01",
+          "text": "A plastered wall section with the window opening cut through it",
+          "source": "A modelling choice. The thickness is the hall wall's 4-9/16 in. min_thickness is the thickness.",
+          "min_thickness": 0.11588749999999999
+        },
+        {
+          "id": "w02",
+          "text": "Inner sill: a board lining the bottom of the hole and its nosing in the room",
+          "source": "A modelling choice. 25 mm. Glued, so bonded. min_thickness is the board's.",
+          "min_thickness": 0.025,
+          "held": "bonded"
+        },
+        {
+          "id": "w03",
+          "text": "Frame: two jambs and a head, flat boards lining the hole",
+          "source": "A modelling choice. 18 mm boards, nailed, so bonded. min_thickness is the board's.",
+          "min_thickness": 0.018000000000000002,
+          "held": "bonded"
+        },
+        {
+          "id": "w04",
+          "text": "Inner stops that keep the lower sash in",
+          "source": "A modelling choice. 12 x 18 mm, nailed, so bonded.",
+          "min_thickness": 0.012,
+          "held": "bonded"
+        },
+        {
+          "id": "w05",
+          "text": "Casing: two legs in the hall's profile and a flat head",
+          "source": "2-1/4 in wide with a 3/16 in reveal, as the hall's (see hall_build.py). The head is a modelling choice. Nailed, so bonded. min_thickness is the thin inner edge.",
+          "min_thickness": 0.009000000000000001,
+          "held": "bonded"
+        },
+        {
+          "id": "w06",
+          "text": "Apron board under the sill",
+          "source": "A modelling choice. 70 x 14 mm, nailed, so bonded.",
+          "min_thickness": 0.014,
+          "held": "bonded"
+        },
+        {
+          "id": "w07",
+          "text": "Two sashes, the lower one inside the upper one, each with one upright bar",
+          "source": "A modelling choice. 35 mm thick. The sash cords are not modelled, so the upper sash is bonded to the head. min_thickness is the bar.",
+          "min_thickness": 0.02,
+          "held": "bonded"
+        },
+        {
+          "id": "w08",
+          "text": "Four panes",
+          "source": "A modelling choice. 3 mm glass bedded on the frame's outer face, so bonded.",
+          "min_thickness": 0.003,
+          "held": "bonded"
+        },
+        {
+          "id": "w09",
+          "text": "Two brass lifts",
+          "source": "A modelling choice. Screwed, so bonded. min_thickness is the plate.",
+          "min_thickness": 0.002,
+          "held": "bonded"
+        }
+      ],
+      "parts": [
+        {
+          "name": "base_wall",
+          "listed": "w01",
+          "shape": "box",
+          "on": null,
+          "group": "w01",
+          "role": "solid"
+        },
+        {
+          "name": "stool",
+          "listed": "w02",
+          "shape": "box",
+          "on": "base_wall",
+          "group": "w02",
+          "role": "solid"
+        },
+        {
+          "name": "jamb_left",
+          "listed": "w03",
+          "shape": "box",
+          "on": "stool",
+          "group": "w03",
+          "role": "solid"
+        },
+        {
+          "name": "jamb_right",
+          "listed": "w03",
+          "shape": "box",
+          "on": "stool",
+          "group": "w03",
+          "role": "solid"
+        },
+        {
+          "name": "jamb_head",
+          "listed": "w03",
+          "shape": "box",
+          "on": null,
+          "group": "w03",
+          "role": "solid",
+          "rests_on": [
+            "jamb_left",
+            "jamb_right"
+          ]
+        },
+        {
+          "name": "stop_left",
+          "listed": "w04",
+          "shape": "box",
+          "on": "jamb_left",
+          "group": "w04",
+          "role": "solid"
+        },
+        {
+          "name": "stop_right",
+          "listed": "w04",
+          "shape": "box",
+          "on": "jamb_right",
+          "group": "w04",
+          "role": "solid"
+        },
+        {
+          "name": "nosing",
+          "listed": "w02",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "w02",
+          "role": "solid"
+        },
+        {
+          "name": "casing_left",
+          "listed": "w05",
+          "shape": "extrude",
+          "on": "nosing",
+          "group": "w05",
+          "role": "solid"
+        },
+        {
+          "name": "casing_right",
+          "listed": "w05",
+          "shape": "extrude",
+          "on": "nosing",
+          "group": "w05",
+          "role": "solid"
+        },
+        {
+          "name": "casing_head",
+          "listed": "w05",
+          "shape": "box",
+          "on": null,
+          "group": "w05",
+          "role": "solid",
+          "rests_on": [
+            "casing_left",
+            "casing_right"
+          ]
+        },
+        {
+          "name": "apron",
+          "listed": "w06",
+          "shape": "box",
+          "on": "base_wall",
+          "group": "w06",
+          "role": "solid"
+        },
+        {
+          "name": "lower_frame",
+          "listed": "w07",
+          "shape": "box",
+          "on": "stool",
+          "group": "w07",
+          "role": "solid"
+        },
+        {
+          "name": "lower_pane_left",
+          "listed": "w08",
+          "shape": "box",
+          "on": "lower_frame",
+          "group": "w08",
+          "role": "solid"
+        },
+        {
+          "name": "lower_pane_right",
+          "listed": "w08",
+          "shape": "box",
+          "on": "lower_frame",
+          "group": "w08",
+          "role": "solid"
+        },
+        {
+          "name": "upper_frame",
+          "listed": "w07",
+          "shape": "box",
+          "on": "jamb_head",
+          "group": "w07",
+          "role": "solid"
+        },
+        {
+          "name": "upper_pane_left",
+          "listed": "w08",
+          "shape": "box",
+          "on": "upper_frame",
+          "group": "w08",
+          "role": "solid"
+        },
+        {
+          "name": "upper_pane_right",
+          "listed": "w08",
+          "shape": "box",
+          "on": "upper_frame",
+          "group": "w08",
+          "role": "solid"
+        },
+        {
+          "name": "lower_lift_left",
+          "listed": "w09",
+          "shape": "lathe",
+          "on": "lower_frame",
+          "group": "w09",
+          "role": "solid"
+        },
+        {
+          "name": "lower_lift_right",
+          "listed": "w09",
+          "shape": "lathe",
+          "on": "lower_frame",
+          "group": "w09",
+          "role": "solid"
+        }
+      ],
+      "uses": [],
+      "holds": [],
+      "seats": [],
+      "mounts": [],
+      "done": "A double-hung wooden window in a plastered wall, shut, with a sill, a casing and two brass lifts.",
+      "size_class": "piece",
+      "measured": {
+        "kind": "window",
+        "zones": [
+          "d"
+        ],
+        "snap": "free",
+        "foot": {
+          "w": 4.0,
+          "d": 0.1759
+        },
+        "bounds": {
+          "X0": -1.4,
+          "X1": 2.6,
+          "Z0": -0.1159,
+          "Z1": 0.06
+        },
+        "heights": {
+          "top": 2.6
+        },
+        "surfaces": [],
+        "slots": [
+          "Brass",
+          "Glass",
+          "Plaster",
+          "TrimPaint"
+        ],
+        "tris": 1732,
+        "export": {
+          "position_bits": null
+        }
+      },
+      "view": {
+        "nearest_m": 0.15,
+        "why": "bars/02-letter/scene/take.ts: the camera flies out through the open lower half, and passes the frame about 0.15 m away.",
+        "hidden": [
+          "back"
+        ],
+        "hidden_why": "the wall's outside face: the camera looks away from it once out",
+        "farthest_m": 2.4,
+        "farthest_why": "the desk camera of take.ts, about 5.5 units at 2.316 units a metre"
+      }
+    }
+  }
+}

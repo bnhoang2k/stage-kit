@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en" data-rung="3" data-look="bold">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Letter under a door</title>
+<style>
+  /* The page root keeps the page background. body and every ancestor of a placeholder stay transparent. */
+  :root { --night: rgb(13, 13, 18); --paper: rgb(233, 224, 208); --lamp: rgb(232, 176, 104); }
+  html { background: var(--night); }
+  body { margin: 0; background: transparent; color: var(--paper); font: 17px/1.55 system-ui, -apple-system, BlinkMacSystemFont, sans-serif; }
+  ::selection { background: var(--lamp); color: var(--night); }
+  main { max-width: 1100px; margin: 0 auto; padding: 0 16px 30vh; }
+  h1 { margin: 0; padding: 40px 0 24px; font: 600 32px/1.1 system-ui, -apple-system, BlinkMacSystemFont, sans-serif; letter-spacing: -0.01em; text-wrap: balance; }
+  @media (min-width: 720px) { h1 { font-size: 48px; } }
+  /* A placeholder holds its 16:10 box. The stage draws the scene inside it, with the radius the page gives it. */
+  .ph { width: 100%; aspect-ratio: 16 / 10; border-radius: 10px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Letter under a door</h1>
+  <div id="letter" class="ph" role="img" aria-label="A letter on a desk under a lamp folds into a plane and flies out of the window, over a rainy town at night, down a gutter as a boat, along a river out to sea, and under a cottage door onto a second desk."></div>
+</main>
+<script type="module" src="/dist/bars/02-letter/page.js"></script>
+</body>
+</html>

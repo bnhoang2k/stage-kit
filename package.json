@@ -1,0 +1,54 @@
+{
+  "name": "stage-kit",
+  "version": "0.1.0",
+  "description": "The frame layer on three.js: one canvas, one clock, one finishing pass.",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "packageManager": "pnpm@12.11.2",
+  "engines": {
+    "node": ">=26"
+  },
+  "bin": {
+    "stage-kit": "./dist/src/cli/stage-kit.js"
+  },
+  "exports": {
+    ".": { "types": "./dist/src/index.d.ts", "import": "./dist/src/index.js" },
+    "./react": { "types": "./dist/src/react/index.d.ts", "import": "./dist/src/react/index.js" },
+    "./react/story": { "types": "./dist/src/react/story.d.ts", "import": "./dist/src/react/story.js" },
+    "./embed": { "types": "./dist/src/embed.d.ts", "import": "./dist/src/embed.js" }
+  },
+  "scripts": {
+    "build": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\" && tsc -p tsconfig.build.json",
+    "test": "vitest run",
+    "typecheck": "tsc -p tsconfig.json",
+    "test:pages": "pnpm build && vitest run -c vitest.pages.config.ts",
+    "test:page": "pnpm build && vitest run -c vitest.pages.config.ts"
+  },
+  "peerDependencies": {
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "three": "0.170.0"
+  },
+  "peerDependenciesMeta": {
+    "react": { "optional": true },
+    "react-dom": { "optional": true }
+  },
+  "devDependencies": {
+    "@types/node": "26.6.5",
+    "@types/qrcode": "1.5.6",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "@types/three": "0.170.0",
+    "jsdom": "31.0.1",
+    "playwright": "1.64.1",
+    "react": "19.2.0",
+    "react-dom": "19.2.0",
+    "three": "0.170.0",
+    "typescript": "6.0.3",
+    "vitest": "5.0.3"
+  },
+  "dependencies": {
+    "qrcode": "1.5.4"
+  }
+}

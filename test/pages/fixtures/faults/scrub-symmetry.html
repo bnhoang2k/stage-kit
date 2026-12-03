@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>fault page: scrub-symmetry</title>
+<style>
+  /* The page root keeps the page background. body and every ancestor of a placeholder stay transparent. */
+  html { background: rgb(32, 58, 90); }
+  body { margin: 0; height: 3000px; background: transparent; }
+  .ph { position: absolute; width: 600px; height: 400px; }
+  #a { left: 50px; top: 100px; }
+  #b { left: 100px; top: 700px; }
+</style>
+</head>
+<body>
+<div id="a" class="ph"></div>
+<div id="b" class="ph"></div>
+<script>
+  // ?far puts view b below the first window, as a page's later sections sit. A seek scrolls to the top, so the check must still read it.
+  if (new URLSearchParams(location.search).has("far")) document.getElementById("b").style.top = "2400px";
+</script>
+<script type="module">
+  import { boot } from "/dist/test/pages/fixtures/faults/base.js";
+  boot("scrub-symmetry");
+</script>
+</body>
+</html>

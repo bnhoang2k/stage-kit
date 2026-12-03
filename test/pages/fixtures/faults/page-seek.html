@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>fault page: page-seek</title>
+<style>
+  /* The page root keeps the page background. body and every ancestor of a placeholder stay transparent. */
+  html { background: rgb(32, 58, 90); }
+  body { margin: 0; height: 3000px; background: transparent; }
+  .ph { position: absolute; width: 600px; height: 400px; }
+  #a { left: 50px; top: 100px; }
+  #b { left: 100px; top: 700px; }
+  /* A plain CSS animation the stage does not own: it runs on its own clock and must not count. */
+  @keyframes pulse { from { opacity: 0.2; transform: translateX(0); } to { opacity: 1; transform: translateX(40px); } }
+  #spin { position: absolute; left: 700px; top: 60px; width: 40px; height: 10px; background: #fff; animation: pulse 0.7s linear infinite alternate; }
+</style>
+</head>
+<body>
+<div id="a" class="ph"></div>
+<div id="b" class="ph"></div>
+<div id="cap" style="position:absolute;left:700px;top:20px;color:#fff;font:16px sans-serif">hidden</div>
+<div id="own" style="position:absolute;left:700px;top:90px;color:#fff;font:16px sans-serif"></div>
+<div id="spin"></div>
+<script type="module">
+  import { boot } from "/dist/test/pages/fixtures/faults/base.js";
+  boot("page-seek");
+</script>
+</body>
+</html>

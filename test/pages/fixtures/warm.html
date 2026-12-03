@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>warm</title>
+<style>
+  html { background: rgb(32, 58, 90); }
+  body { margin: 0; height: 8000px; background: transparent; }
+  .ph { position: absolute; }
+  /* Always on screen: it compiles the stage's own passes at load, so a later first frame shows only the scene's own compile. */
+  #anchor { left: 20px; top: 20px; width: 600px; height: 200px; }
+  /* A raw (bypass) view, for reading pixels at any render scale. */
+  #raw { left: 700px; top: 20px; width: 400px; height: 200px; }
+  /* More than two screens (of an 800 px window) below the top: parked at load. */
+  #lit { left: 20px; top: 3000px; width: 600px; height: 400px; }
+  /* Within one screen of the window, and off it, at scroll 0. */
+  #other { left: 700px; top: 6000px; width: 300px; height: 200px; }
+  #ho { left: 700px; top: 1200px; width: 500px; height: 300px; }
+</style>
+</head>
+<body>
+<div id="anchor" class="ph"></div>
+<div id="raw" class="ph"></div>
+<div id="lit" class="ph"></div>
+<div id="ho" class="ph"></div>
+<div id="other" class="ph"></div>
+<script type="module" src="/dist/test/pages/fixtures/warm.js"></script>
+</body>
+</html>

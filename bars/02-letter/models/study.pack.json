@@ -1,0 +1,421 @@
+{
+  "pack": "study",
+  "units_per_metre": 1.0,
+  "pieces": {
+    "Desk": {
+      "frame": {
+        "axes": "gltf",
+        "origin": "on the floor (y 0), under the middle of the desk"
+      },
+      "recipe": {
+        "kind": "assembly",
+        "source": "bars/02-letter/models/study_build.py: no model-kit bar covers a desk; built from the assembly rules"
+      },
+      "listed": [
+        {
+          "id": "d01",
+          "text": "Four square legs",
+          "source": "A modelling choice: 45 mm square, 30 mm in from the edges. min_thickness is the side.",
+          "min_thickness": 0.045
+        },
+        {
+          "id": "d02",
+          "text": "Apron, four boards between the legs, the front one cut for the drawer",
+          "source": "A modelling choice: 100 x 20 mm. Tenoned into the legs, so bonded. min_thickness is the rail over and under the drawer.",
+          "min_thickness": 0.015,
+          "held": "bonded"
+        },
+        {
+          "id": "d03",
+          "text": "Two drawer runners between the front and the back apron",
+          "source": "A modelling choice: 20 x 15 mm. Glued, so bonded. min_thickness is the smaller side.",
+          "min_thickness": 0.015,
+          "held": "bonded"
+        },
+        {
+          "id": "d04",
+          "text": "One drawer, resting on its runners",
+          "source": "Requirement: one drawer. The 400 x 70 mm opening, the 350 mm depth the 2 mm gap and the 3 mm it stands proud are modelling choices. min_thickness is the bottom's.",
+          "min_thickness": 0.008
+        },
+        {
+          "id": "d05",
+          "text": "Drawer knob",
+          "source": "Requirement: a knob. The 28 mm ball is a modelling choice. Screwed on, so bonded. min_thickness is the neck's.",
+          "min_thickness": 0.012,
+          "held": "bonded"
+        },
+        {
+          "id": "d06",
+          "text": "Desk top, 1.2 x 0.6 m at 0.75 m",
+          "source": "Requirement: about 1.2 x 0.6 m at 0.75 m. Writing desks are 29 to 30 in (0.737 to 0.762 m) high and 20 to 24 in deep, https://www.officefurniture2go.com/guides/writing-desks.html. The 25 mm thickness and the 2 mm eased rims are modelling choices. min_thickness is the thickness.",
+          "min_thickness": 0.025
+        }
+      ],
+      "parts": [
+        {
+          "name": "leg_front_left",
+          "listed": "d01",
+          "shape": "box",
+          "on": null,
+          "group": "leg_front_left",
+          "role": "solid"
+        },
+        {
+          "name": "leg_back_left",
+          "listed": "d01",
+          "shape": "box",
+          "on": null,
+          "group": "leg_back_left",
+          "role": "solid"
+        },
+        {
+          "name": "leg_front_right",
+          "listed": "d01",
+          "shape": "box",
+          "on": null,
+          "group": "leg_front_right",
+          "role": "solid"
+        },
+        {
+          "name": "leg_back_right",
+          "listed": "d01",
+          "shape": "box",
+          "on": null,
+          "group": "leg_back_right",
+          "role": "solid"
+        },
+        {
+          "name": "apron_back",
+          "listed": "d02",
+          "shape": "box",
+          "on": "leg_back_left",
+          "group": "d02",
+          "role": "solid"
+        },
+        {
+          "name": "apron_left",
+          "listed": "d02",
+          "shape": "box",
+          "on": "leg_back_left",
+          "group": "d02",
+          "role": "solid"
+        },
+        {
+          "name": "apron_right",
+          "listed": "d02",
+          "shape": "box",
+          "on": "leg_back_right",
+          "group": "d02",
+          "role": "solid"
+        },
+        {
+          "name": "apron_front",
+          "listed": "d02",
+          "shape": "box",
+          "on": "leg_front_left",
+          "group": "d02",
+          "role": "solid"
+        },
+        {
+          "name": "runner_left",
+          "listed": "d03",
+          "shape": "box",
+          "on": "apron_front",
+          "group": "d03",
+          "role": "solid"
+        },
+        {
+          "name": "runner_right",
+          "listed": "d03",
+          "shape": "box",
+          "on": "apron_front",
+          "group": "d03",
+          "role": "solid"
+        },
+        {
+          "name": "drawer",
+          "listed": "d04",
+          "shape": "box",
+          "on": null,
+          "group": "d04",
+          "role": "solid",
+          "rests_on": [
+            "runner_left",
+            "runner_right"
+          ]
+        },
+        {
+          "name": "drawer_knob",
+          "listed": "d05",
+          "shape": "lathe",
+          "on": "drawer",
+          "group": "d05",
+          "role": "solid"
+        },
+        {
+          "name": "top",
+          "listed": "d06",
+          "shape": "box",
+          "on": null,
+          "group": "d06",
+          "role": "solid",
+          "rests_on": [
+            "leg_front_left",
+            "leg_back_left",
+            "leg_front_right",
+            "leg_back_right"
+          ]
+        }
+      ],
+      "uses": [],
+      "holds": [],
+      "seats": [],
+      "mounts": [
+        {
+          "id": "letter_land",
+          "kind": "rest",
+          "point": [
+            -0.045317038893699646,
+            0.75,
+            0.0443439781665802
+          ],
+          "axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "takes": "paper",
+          "part": "top"
+        }
+      ],
+      "done": "A wooden writing desk with four legs, an apron and one drawer with a brass knob.",
+      "size_class": "piece",
+      "measured": {
+        "kind": "desk",
+        "zones": [
+          "d"
+        ],
+        "snap": "free",
+        "foot": {
+          "w": 1.2,
+          "d": 0.6
+        },
+        "bounds": {
+          "X0": -0.6,
+          "X1": 0.6,
+          "Z0": -0.3,
+          "Z1": 0.3
+        },
+        "heights": {
+          "top": 0.75
+        },
+        "surfaces": [],
+        "slots": [
+          "Brass",
+          "DeskFrame",
+          "DeskTop"
+        ],
+        "tris": 756,
+        "export": {
+          "position_bits": null
+        }
+      },
+      "view": {
+        "nearest_m": 0.6,
+        "why": "The requirement: a seated person looks at the desk top from 0.6 to 1.0 m.",
+        "hidden": [
+          "bottom"
+        ],
+        "hidden_why": "a seated person never sees the underside",
+        "farthest_m": 1.8,
+        "farthest_why": "The study camera (the earlier two-view page, 0.45 m over the top and 0.48 m in front of it) to the farthest corner of the desk, the foot of the far leg on the floor: sqrt(0.72^2 + 1.2^2 + 1.08^2) = 1.77 m. The requirement's 0.6 to 1.0 m is for the desk top."
+      }
+    },
+    "Lamp": {
+      "frame": {
+        "axes": "gltf",
+        "origin": "centre of the base underside, on the desk"
+      },
+      "recipe": {
+        "kind": "assembly",
+        "source": "bars/02-letter/models/study_build.py, adapted from model-kit bar 05-lamp (https://cdn11.bigcommerce.com/s-kvxianwgwu/content/product-files/type-75-mini-desk-lamp.pdf)"
+      },
+      "listed": [
+        {
+          "id": "l01",
+          "text": "Cone-shaped cast iron base, 170.2 mm across",
+          "source": "Anglepoise Type 75 Mini technical sheet (US - V2), https://cdn11.bigcommerce.com/s-kvxianwgwu/content/product-files/type-75-mini-desk-lamp.pdf, through model-kit bar 05-lamp: base diameter 6.7 in. The height, rim and top flat are bar 05's choices. min_thickness is the height.",
+          "min_thickness": 0.03
+        },
+        {
+          "id": "l02",
+          "text": "Lower arm, leaning back",
+          "source": "Anglepoise Type 75 Mini technical sheet (US - V2), https://cdn11.bigcommerce.com/s-kvxianwgwu/content/product-files/type-75-mini-desk-lamp.pdf, through model-kit bar 05-lamp: aluminum arms. Diameter and length are bar 05's choices; the lean is this pose's. A pivot holds it, so bonded. min_thickness is the diameter.",
+          "min_thickness": 0.016,
+          "held": "bonded"
+        },
+        {
+          "id": "l03",
+          "text": "Upper arm, reaching toward the viewer",
+          "source": "Anglepoise Type 75 Mini technical sheet (US - V2), https://cdn11.bigcommerce.com/s-kvxianwgwu/content/product-files/type-75-mini-desk-lamp.pdf, through model-kit bar 05-lamp: aluminum arms. As the lower arm. min_thickness is the diameter.",
+          "min_thickness": 0.016,
+          "held": "bonded"
+        },
+        {
+          "id": "l04",
+          "text": "Joint block between the upper arm and the shade",
+          "source": "A modelling choice: the sheet gives no joint. A friction pivot holds it, so bonded. min_thickness is its smaller face.",
+          "min_thickness": 0.0068,
+          "held": "bonded"
+        },
+        {
+          "id": "l05",
+          "text": "Bell shade with a neck, black outside and off-white inside",
+          "source": "Anglepoise Type 75 Mini technical sheet (US - V2), https://cdn11.bigcommerce.com/s-kvxianwgwu/content/product-files/type-75-mini-desk-lamp.pdf, through model-kit bar 05-lamp: shade 5.1 in across, 5.9 in tall. The profile, neck and 1 mm wall are bar 05's choices; the inside colour is a choice. The joint holds it, so bonded. min_thickness is the wall.",
+          "min_thickness": 0.001,
+          "held": "bonded"
+        },
+        {
+          "id": "l06",
+          "text": "Lamp socket on a stem from the shade's ceiling",
+          "source": "A modelling choice: 32 mm across, 49 mm long, on a 16 mm stem. Screwed to the shade, so bonded. min_thickness is the stem.",
+          "min_thickness": 0.016,
+          "held": "bonded"
+        },
+        {
+          "id": "l07",
+          "text": "Globe bulb, G16.5 medium base, 50 mm across",
+          "source": "Satco 5.5 W G16.5 E26, 1.97 in wide and 3.11 in long, https://www.destinationlighting.com/item/P2830730. The neck and the 24 mm of screw base out of sight in the socket are modelling choices; the screw base is not modelled. Its place on the shade's axis is solved so the rim hides its upper half from the study camera. Screwed in, so bonded. min_thickness is the neck.",
+          "min_thickness": 0.025,
+          "held": "bonded"
+        },
+        {
+          "id": "l08",
+          "text": "Cable, off the back edge of the desk to the floor",
+          "source": "Anglepoise Type 75 Mini technical sheet (US - V2), https://cdn11.bigcommerce.com/s-kvxianwgwu/content/product-files/type-75-mini-desk-lamp.pdf, through model-kit bar 05-lamp: cable length 70.9 in; the 5 mm diameter is bar 05's choice. The plug is not modelled: the cable ends on the floor behind the desk. Moulded into the base, so bonded. min_thickness is the diameter.",
+          "min_thickness": 0.005,
+          "held": "bonded"
+        }
+      ],
+      "parts": [
+        {
+          "name": "base",
+          "listed": "l01",
+          "shape": "lathe",
+          "on": null,
+          "group": "l01",
+          "role": "solid"
+        },
+        {
+          "name": "arm_lower",
+          "listed": "l02",
+          "shape": "extrude",
+          "on": "base",
+          "group": "l02",
+          "role": "solid"
+        },
+        {
+          "name": "arm_upper",
+          "listed": "l03",
+          "shape": "extrude",
+          "on": "arm_lower",
+          "group": "l03",
+          "role": "solid"
+        },
+        {
+          "name": "joint",
+          "listed": "l04",
+          "shape": "extrude",
+          "on": "arm_upper",
+          "group": "l04",
+          "role": "solid"
+        },
+        {
+          "name": "shade",
+          "listed": "l05",
+          "shape": "lathe",
+          "on": "joint",
+          "group": "l05",
+          "role": "solid"
+        },
+        {
+          "name": "socket",
+          "listed": "l06",
+          "shape": "lathe",
+          "on": "shade",
+          "group": "l06",
+          "role": "solid"
+        },
+        {
+          "name": "bulb",
+          "listed": "l07",
+          "shape": "lathe",
+          "on": "socket",
+          "group": "l07",
+          "role": "solid"
+        },
+        {
+          "name": "cable",
+          "listed": "l08",
+          "shape": "cable",
+          "on": "base",
+          "group": "l08",
+          "role": "solid"
+        }
+      ],
+      "uses": [],
+      "holds": [],
+      "seats": [],
+      "mounts": [],
+      "done": "An Anglepoise Type 75 Mini desk lamp, its shade tilted down over the desk, the lower half of a globe bulb showing below the rim.",
+      "size_class": "prop",
+      "measured": {
+        "kind": "lamp",
+        "zones": [
+          "d"
+        ],
+        "snap": "free",
+        "foot": {
+          "w": 0.3013,
+          "d": 0.4194
+        },
+        "bounds": {
+          "X0": -0.0851,
+          "X1": 0.2162,
+          "Z0": -0.175,
+          "Z1": 0.2444
+        },
+        "heights": {
+          "top": 0.3038
+        },
+        "surfaces": [],
+        "slots": [
+          "BulbGlass",
+          "Cord",
+          "LampIron",
+          "LampPaint",
+          "ShadeInside",
+          "SocketBlack"
+        ],
+        "tris": 8540,
+        "export": {
+          "position_bits": null
+        },
+        "hosts": [
+          "base"
+        ]
+      },
+      "view": {
+        "nearest_m": 0.6,
+        "why": "The requirement: a seated person looks at the lamp from 0.6 to 1.0 m.",
+        "hidden": [
+          "bottom"
+        ],
+        "hidden_why": "the base stands on the desk",
+        "farthest_m": 1.8,
+        "farthest_why": "the cable's end on the floor behind the desk; The study camera (the earlier two-view page, 0.45 m over the top and 0.48 m in front of it) to the farthest corner of the desk, the foot of the far leg on the floor: sqrt(0.72^2 + 1.2^2 + 1.08^2) = 1.77 m. The requirement's 0.6 to 1.0 m is for the desk top."
+      }
+    }
+  }
+}

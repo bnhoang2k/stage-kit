@@ -1,0 +1,185 @@
+import type { Check } from "./check.js";
+import type { InputEvent } from "../stage/input-log.js";
+import type { PageHandle } from "./harness.js";
+import { FRAME_WAIT_MS, NoFrameError, exercised, loadLog, reach, readState } from "./check.js";
+import { seekMoments } from "./seek-twice.js";
+
+/**
+ * What the page shows, as one string per element: its tag, id and class, its `style` attribute, its `data-*` values and its own text. The computed
+ * opacity, transform and visibility are added only for the elements the stage writes to (the bind registry, `__stage.bound()`) and their descendants:
+ * a CSS animation or transition the stage does not own runs on its own clock and is left out. The stage's canvas is left out. This is the text of an arrow function, so the same code runs in both pages.
+ */
+const SNAPSHOT_SRC = `() => {
+  const out = [];
+  const owned = new Set();
+  for (const b of window.__stage.bound()) {
+    owned.add(b);
+    for (const d of b.querySelectorAll("*")) owned.add(d);
+  }
+  for (const el of document.body.querySelectorAll("*")) {
+    const tag = el.tagName;
+    if (tag === "CANVAS" || tag === "SCRIPT" || tag === "STYLE") continue;
+    const cs = owned.has(el) ? getComputedStyle(el) : null;
+    const own = [...el.childNodes].filter((n) => n.nodeType === 3).map((n) => (n.textContent || "").trim()).filter(Boolean).join("|");
+    out.push([tag + "#" + el.id + "." + (el.getAttribute("class") || ""), el.getAttribute("style") || "", JSON.stringify({ ...el.dataset }), own, cs ? cs.opacity + "/" + cs.transform + "/" + cs.visibility : ""].join("\\u241f"));
+  }
+  return out;
+}`;
+
+type Live = { t: number; snap: string[] };
+
+/**
+ * Runs one phase of the check on page `h`. A stall there (`NoFrameError`) is thrown again naming the page and the phase, with the page clock and
+ * the pending work then (`Stage.pending`), so a "no frame" failure says where it stopped. The read waits 5 s at most.
+ */
+async function phase<T>(h: PageHandle, name: string, work: () => Promise<T>): Promise<T> {
+  try {
+    return await work();
+  } catch (e) {
+    if (!(e instanceof NoFrameError)) throw e;
+    const read = h.page.evaluate(() => {
+      const s = (window as unknown as { __stage?: { state(): { t: number; pending?: { labels: string[]; late: string[] } } } }).__stage?.state();
+      return s ? { t: s.t, labels: s.pending?.labels ?? [], late: s.pending?.late ?? [] } : null;
+    });
+    const s = await Promise.race([read.catch(() => null), new Promise<null>((r) => setTimeout(() => r(null), 5_000))]);
+    const held = s
+      ? `page clock ${s.t.toFixed(2)} s, pending ${s.labels.length > 0 ? s.labels.map((l) => `"${l}"`).join(", ") : "nothing"}${s.late.length > 0 ? `, late ${s.late.map((l) => `"${l}"`).join(", ")}` : ""}`
+      : "the page did not answer in 5 s";
+    throw new NoFrameError(`${name}; ${held}`);
+  }
+}
+
+/** src: `test/pages/seek.test.ts` `page-seek` ("less than 1e-6" on the caption's opacity). Two runs add the same steps in a different order, so floats differ in the last digits. */
+const NUMBER_TOLERANCE = 1e-6;
+
+const NUM = /-?\d+(?:\.\d+)?(?:e-?\d+)?/g;
+
+/** True when two element strings are the same text and their numbers are within `NUMBER_TOLERANCE` (relative above 1). */
+export function sameContent(a: string, b: string): boolean {
+  if (a === b) return true;
+  const sa = a.split(NUM);
+  const sb = b.split(NUM);
+  if (sa.length !== sb.length || sa.some((x, i) => x !== sb[i])) return false;
+  const na = a.match(NUM) ?? [];
+  const nb = b.match(NUM) ?? [];
+  return na.every((x, i) => Math.abs(Number(x) - Number(nb[i])) <= NUMBER_TOLERANCE * Math.max(1, Math.abs(Number(x))));
+}
+
+/**
+ * Passes when the page's content after `seek(ms)` equals its content after live play to the same page time, at the midpoint and the end of every
+ * beat the cue sheets play on their own. One live page is played once, and a snapshot is taken at the first frame at or after each moment, plus
+ * one at the first frame. A fresh page then seeks to each snapshot's own page time. The content is read by `SNAPSHOT_SRC`. Content that is the
+ * same in every live snapshot means nothing on the page follows the clock, so the check is `n/a`.
+ *
+ * With `--log`, the live page first reaches what the log needs (`reach`), then plays the log through the `feed` hook, each event at its own time
+ * after the loop's first frame, and the moments move by the same offset. A snapshot is taken before that frame's events are fed (a seek drops an
+ * event logged at its last step). The fresh page then seeks with the live page's own log, so both runs saw the same inputs at the same times.
+ *
+ * It fails on the first element that differs. With `--all` (`GateCtx.all`, a diagnostic) it goes on and fails with every differing element at
+ * every moment, one line each, in moment order. A stall names its page and phase (`phase`).
+ */
+export const check: Check = {
+  name: "page-seek",
+  perView: true,
+  async run(ctx) {
+    let moments: number[];
+    try {
+      moments = await seekMoments(ctx);
+    } catch (e) {
+      // The page that finds the moments (it loads the log and seeks to its end) is closed by now: only its phase can be named.
+      if (e instanceof NoFrameError) throw new NoFrameError("the first page, finding the moments: it loads the log and seeks to its end");
+      throw e;
+    }
+    if (moments.length === 0) return { failures: [], tested: [], na: "no beat of the page's cue sheets plays on its own, so there is no moment to seek to (pass --seek-ms to name one)" };
+    const live = await ctx.open();
+    let lives: Live[];
+    let liveLog: InputEvent[] | null = null;
+    try {
+      // Live play waits under the seek's own rule (as playLog's pages do): while work is pending (a lazy section, a desk's load), the page clock
+      // holds, so the work lands at the same page time in both runs.
+      await live.stage("hold", true);
+      const log = ctx.log;
+      if (log) await phase(live, "the live page, reaching what the log needs", () => reach(live, log));
+      const r = await live.page.evaluate(
+        ({ src, moments, limit, feed }) =>
+          new Promise<{ out: Live[]; timedOut: boolean }>((resolve) => {
+            type Original = { requestAnimationFrame(cb: FrameRequestCallback): number };
+            type Ev = { t: number };
+            const w = window as unknown as { __stage: { state(): { t: number; pending?: { count: number } }; feed(e: Ev[]): void }; __stageOriginals?: Original };
+            const raf = w.__stageOriginals?.requestAnimationFrame ?? requestAnimationFrame.bind(window);
+            const snap = new Function("return " + src)() as () => string[];
+            const out: Live[] = [];
+            let last = w.__stage.state().t;
+            let lastAt = performance.now();
+            // With a log, the moments and the events count from the loop's first frame; without one, from the page's start.
+            let t0: number | null = feed ? null : 0;
+            let next = 0;
+            const tick = (): void => {
+              const s = w.__stage.state();
+              // A clock held for pending work (the hold above) is not stalled, as in `waitFrames`: a heavy page's build held a logged
+              // live page past 15 s. The gate's bound and the barrier's own limit (`late`) still end a wait that never settles.
+              if ((s.pending?.count ?? 0) > 0) lastAt = performance.now();
+              if (s.t !== last) {
+                last = s.t;
+                lastAt = performance.now();
+                if (t0 === null) t0 = s.t;
+                const base = t0;
+                const targets = [base * 1000, ...moments.map((m) => base * 1000 + m)];
+                // The stage's frame has run before this callback, so the content and `t` are of one frame.
+                while (out.length < targets.length && s.t * 1000 >= (targets[out.length] as number)) out.push({ t: s.t, snap: snap() });
+                if (out.length >= targets.length) return resolve({ out, timedOut: false });
+                if (feed) while (next < feed.length && base + (feed[next] as Ev).t <= s.t) w.__stage.feed([feed[next++] as Ev]);
+              }
+              if (performance.now() - lastAt > limit) return resolve({ out, timedOut: true });
+              raf(tick);
+            };
+            raf(tick);
+          }),
+        { src: SNAPSHOT_SRC, moments, limit: FRAME_WAIT_MS, feed: ctx.log ? [...ctx.log].sort((a, b) => a.t - b.t) : null },
+      );
+      if (r.timedOut) {
+        await phase(live, `the live page, playing to moment ${r.out.length + 1} of ${moments.length + 1}`, () => Promise.reject(new NoFrameError()));
+      }
+      lives = r.out;
+      // The inputs the live run logged (the fed log, and those the page made itself: a section starting when it comes into view), so the seeked
+      // page replays the same inputs at the same page times. With the clock held for pending work, a page's own input lands at another page time
+      // than in a page that never held.
+      liveLog = await live.stage<InputEvent[]>("log");
+    } finally {
+      await live.close();
+    }
+    const first = JSON.stringify(lives[0]?.snap);
+    if (lives.every((l) => JSON.stringify(l.snap) === first)) return { failures: [], tested: [], na: "no content of the page changes with the clock, so there is nothing to compare" };
+    const tested = new Set<string>();
+    const failures: string[] = [];
+    const seeked = await ctx.open();
+    try {
+      await phase(seeked, "the seeked page, loading the live run's log", () => loadLog(seeked, liveLog));
+      for (const l of lives) {
+        const got = await seeked.page.evaluate(async ({ src, ms }) => {
+          // A seek held at the pending barrier draws later: read the content only once it has.
+          await (window as unknown as { __stage: { seek(m: number): Promise<void> } }).__stage.seek(ms);
+          return (new Function("return " + src)() as () => string[])();
+        }, { src: SNAPSHOT_SRC, ms: l.t * 1000 });
+        // A view counts as tested only when a seeked page exercised it (it left its start state or ran), not when it is only listed.
+        const st = await readState(seeked);
+        for (const v of st.views) if (ctx.wants(v.id) && exercised(st, v.id)) tested.add(v.id);
+        const n = Math.max(got.length, l.snap.length);
+        for (let i = 0; i < n; i++) {
+          const a = l.snap[i] ?? "(no element)";
+          const b = got[i] ?? "(no element)";
+          if (!sameContent(a, b)) {
+            const name = a.split("␟")[0];
+            const cut = (s: string): string => s.replaceAll("␟", " | ").slice(0, 160);
+            failures.push(`page-seek: element ${name} differs after seek(${(l.t * 1000).toFixed(0)}) from live play to the same time: live "${cut(a)}", seeked "${cut(b)}"`);
+            if (!ctx.all) return { failures };
+          }
+        }
+      }
+    } finally {
+      await seeked.close();
+    }
+    // With --all the run reached every moment, so the views it exercised were tested, failures or not (the gate's `views:` line reads them).
+    return { failures, tested: [...tested] };
+  },
+};
