@@ -1,0 +1,50 @@
+import type { Fold } from "./paper.js";
+export type V = [number, number, number];
+/** A smooth curve through keys `[t, ...values]`. The slope at a key is the finite difference of its neighbours; it is 0 at the ends and where a key repeats a neighbour (a hold). */
+export declare function curve(keys: number[][], t: number): number[];
+export declare const LANE_X = -2.6;
+export declare const WATER_Y = -8.9;
+export declare const STREET_Y = -8.95;
+export declare const END_Z = -34;
+export declare const PIPE_R = 0.55;
+/** The pipe's middle line, from the arch in the wall to its outlet in the stream bank. */
+export declare const PIPE: V[];
+export declare const MOUTH: V;
+export declare const SEA_Y = -10.6;
+export declare const SILL = -10.25;
+export declare const DOOR: {
+    x: number;
+    z: number;
+    w: number;
+    h: number;
+    gap: number;
+};
+export declare const HOUSE: {
+    x0: number;
+    x1: number;
+    z0: number;
+    z1: number;
+    eaves: number;
+};
+export declare const DESK: {
+    x: number;
+    z: number;
+    top: number;
+};
+export declare const OUTLET: V;
+/** How much daylight reaches a point in the pipe: 1 at either end, nearly 0 deep inside. The pipe's surface uses the same rule (coded.ts `pipe`). */
+export declare function pipeLight(p: V): number;
+/** The letter is on the open sea (it rides the swells) between these times. */
+export declare const AT_SEA: [number, number];
+export declare const SLIDE = 14.4;
+export declare const LATE_CAM = 13.4;
+export declare function lateCamera(t: number): {
+    eye: V;
+    look: V;
+};
+export declare function lateLetter(t: number): {
+    p: V;
+    r: V;
+    fold: Fold;
+    light: number;
+};

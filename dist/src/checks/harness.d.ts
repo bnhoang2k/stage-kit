@@ -1,0 +1,23 @@
+import type { Page } from "playwright";
+export declare const PLAYWRIGHT_MISSING = "stage-kit needs Playwright's Chromium. Install it with: pnpm add -D playwright && pnpm exec playwright install chromium";
+export type OpenOpts = {
+    headless?: boolean;
+    viewport?: {
+        width: number;
+        height: number;
+    };
+    /** The page's device pixel ratio (default 1). */
+    deviceScaleFactor?: number;
+    /** Scripts that run in every frame before any page script (Playwright's `addInitScript`). The gate puts its wrappers here. */
+    initScripts?: string[];
+};
+export type PageHandle = {
+    page: Page;
+    /** Calls `window.__stage[fn](...args)` in the page and returns the result. */
+    stage<T>(fn: string, ...args: unknown[]): Promise<T>;
+    close(): Promise<void>;
+};
+/** Closes the shared headless browser. The next `openPage` starts a new one. */
+export declare function closeBrowser(): Promise<void>;
+/** Opens `url` in Chromium with software WebGL. Headless unless `opts.headless` is false. */
+export declare function openPage(url: string, opts?: OpenOpts): Promise<PageHandle>;
