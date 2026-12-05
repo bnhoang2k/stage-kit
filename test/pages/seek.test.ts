@@ -491,7 +491,7 @@ describe("a stall: the gap the page clock's cap cut off (PlayerHooks.step's gapM
       await h.page.waitForTimeout(200);
       const live = await hooked(h);
       const logged = await gaps(h);
-      expect(await gapAt(h, at), "the cut-off of the 600 ms frame, less the 100 ms the page clock took").toBeGreaterThan(400);
+      expect(await gapAt(h, at), "the cut-off of the 600 ms frame, less the 50 ms the page clock took").toBeGreaterThan(400);
       const sum = logged.reduce((s, e) => s + e.ms, 0);
       expect(live.gap, "the player heard every logged gap").toBeCloseTo(sum, 6);
     } finally {

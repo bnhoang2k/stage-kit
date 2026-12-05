@@ -56,5 +56,8 @@ export function springEase(visualDuration: number, bounce: number): { dur: numbe
     if (Math.abs(1 - progress(i * step)) > SETTLE) last = i;
   }
   const dur = (last + 1) * step;
-  return { dur, at: (x) => (x <= 0 ? 0 : progress(Math.min(x, 1) * dur)) };
+  // At `dur` the spring is only within SETTLE of 1. Scale the curve by its value there, so `at(1)` is exactly 1 and a
+  // settled cue is its end state (a camera lands on its view). The scale is under 0.1%, so the shape stays motion-kit's.
+  const end = progress(dur);
+  return { dur, at: (x) => (x <= 0 ? 0 : x >= 1 ? 1 : progress(x * dur) / end) };
 }

@@ -34,6 +34,13 @@ describe("springEase", () => {
     expect(max).toBeGreaterThan(1);
     expect(Math.abs(s.at(1) - 1)).toBeLessThan(0.001);
   });
+  it("lands on exactly 1 at its end, so a settled cue is its end state", () => {
+    for (const [vd, bounce] of [[0.38, 0], [0.25, 0.05], [0.3, 0.4], [1.2, 0]] as const) {
+      const s = springEase(vd, bounce);
+      expect(s.at(1)).toBe(1);
+      expect(s.at(2)).toBe(1);
+    }
+  });
   it("bounce 0 is critically damped: never above 1", () => {
     const s = springEase(0.25, 0);
     for (let i = 0; i <= 200; i++) expect(s.at(i / 200)).toBeLessThanOrEqual(1);

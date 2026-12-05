@@ -155,7 +155,8 @@ export type HandoffHost = {
 };
 
 /** One side's own state: its render target (scenes only), the box it was last sized to, and the grade it has set. */
-type SideSlot = { target: Target | null; box: Box | null; grade: Grade };
+/** `same`: the side scene's last `update` answered `same` (Handoffs.quiet). */
+type SideSlot = { target: Target | null; box: Box | null; grade: Grade; same: boolean };
 
 type Entry = {
   at: string;
@@ -209,6 +210,11 @@ export type Handoffs = {
   /** Drops the run of a view that is gone. */
   drop(at: string): void;
   state(): { id: string; at: string; p: number; dir: 1 | -1; queued: number; active: boolean; dur: number }[];
+  /**
+   * True when no run changes its picture: every run has ended (a pinned run is active) and the side it draws alone is a still, a page side, or a
+   * scene whose last `update` answered `same`. The stage sleeps only while this holds.
+   */
+  quiet(): boolean;
 };
 
 export function createHandoffs(host: HandoffHost): Handoffs {
@@ -216,7 +222,7 @@ export function createHandoffs(host: HandoffHost): Handoffs {
   // snaps back to its own scene: a finished run keeps drawing its end side alone.
   const runs = new Map<string, Entry>();
 
-  const slotFor = (): SideSlot => ({ target: null, box: null, grade: mergeGrade(DEFAULT_GRADE, {}) });
+  const slotFor = (): SideSlot => ({ target: null, box: null, grade: mergeGrade(DEFAULT_GRADE, {}), same: false });
 
   function freeSlot(at: string, slot: SideSlot): void {
     if (slot.target) host.free(at, slot.target);
@@ -250,7 +256,8 @@ export function createHandoffs(host: HandoffHost): Handoffs {
       slot.box = v.box;
       if (role === "exit") side.scene.exit?.(p, s);
       else side.scene.enter?.(p, s);
-      side.scene.update(s);
+      const r = side.scene.update(s);
+      slot.same = r?.same === true;
       if (!draw) return;
       phase = "render";
       // The target is cleared like a view's own: colour, depth and stencil.
@@ -384,6 +391,13 @@ export function createHandoffs(host: HandoffHost): Handoffs {
     drop(at) {
       runs.delete(at);
     },
+    quiet: () =>
+      [...runs.values()].every((e) => {
+        if (e.core.active) return false;
+        const i = e.core.p >= 1 ? 1 : 0;
+        const side = i === 1 ? e.to : e.from;
+        return side.kind !== "scene" || e.slots[i].same;
+      }),
     state: () => [...runs.values()].map((e) => ({ id: e.def.id, at: e.at, p: e.core.p, dir: e.core.dir, queued: e.core.queued, active: e.core.active, dur: e.def.dur })),
   };
 }

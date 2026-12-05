@@ -1,4 +1,4 @@
-// The bar's gate: the whole gate passes on the page, with no exemption and no stock-drift warning. The gate has 16 page checks, and one run of all of
+// The bar's gate: the whole gate passes on the page, with no exemption and no stock-drift warning. The gate has 17 page checks, and one run of all of
 // them is over 140 s, so the test runs them in ten groups (one `it` each). Run a group alone with `-t "group 1"`.
 // The group names, in the order of the gate's own table: a case fails if the gate gains a check this file does not place in a group.
 import path from "node:path";
@@ -18,7 +18,7 @@ const GROUPS: Record<string, string[]> = {
   "group 7": ["scrub-symmetry", "hdr-headroom"],
   "group 8": ["first-frame-spike", "stock-drift"],
   "group 9": ["reduced-collapse", "scheduler"],
-  "group 10": ["own-loop", "cue-source"],
+  "group 10": ["own-loop", "cue-source", "rest"],
 };
 
 describe("bar 02, letter under a door", () => {

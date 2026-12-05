@@ -143,8 +143,12 @@ function solid(id: string, hex: string, fault: Fault, breaks: boolean): SceneDef
   };
 }
 
-/** Iterations of the fault page's synchronous loop (`?slow`). Sized by measuring the frame gap it causes. */
-const SPIN = 150_000_000;
+/**
+ * Iterations of the fault page's synchronous loop (`?slow`). Sized by measuring the frame gap it causes: 266.6, 283.3 and 266.7 ms in three gate
+ * runs (`--checks first-frame-spike`), against a steady frame the stage drew after the entry of 33 to 50 ms under software GL. 50 ms is the bound it
+ * is sized against: 3 times it is 150 ms, well under the gap. Half of it (133 ms) fell under that bound on runs whose steady frame was 50 ms.
+ */
+const SPIN = 300_000_000;
 let spent = 0;
 void spent;
 const HOLD = [{ when: [{ flag: "freeze", is: true }], hold: ["a"] }];

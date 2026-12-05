@@ -18,6 +18,12 @@ export type BeatClock = {
   readonly dir: -1 | 0 | 1;
   /** True while the current beat is an `input` beat that has not been triggered. */
   readonly waiting: boolean;
+  /**
+   * True when a step of any length changes nothing: every beat sits where it settles (a scroll beat and a waiting input beat count as settled)
+   * and no move on to the next beat is owed (a `time` beat, or a triggered `input` beat, in its hold is not still). Only navigation, `input()` or
+   * `scroll()` moves a still clock. The stage sleeps only while every clock is still.
+   */
+  readonly still: boolean;
   step(dt: number): void;
   advance(): void;
   back(): void;
@@ -106,9 +112,18 @@ export function createBeatClock(sheet: CueSheet): BeatClock {
     });
   }
 
+  /** A move on to the next beat is owed: the current beat leaves on its own once its hold is over. */
+  function owesAdvance(): boolean {
+    const cur = beats[beat];
+    return !!cur && !held && beat < n - 1 && (cur.drive === "time" || (cur.drive === "input" && triggered[beat] === true));
+  }
+
   return {
     get p() {
       return p;
+    },
+    get still() {
+      return settled() && !owesAdvance();
     },
     get beat() {
       return beat;
@@ -139,7 +154,7 @@ export function createBeatClock(sheet: CueSheet): BeatClock {
         // A fully un-built input beat waits for its interaction again.
       }
       const cur = beats[beat];
-      if (cur && !held && beat < n - 1 && (cur.drive === "time" || (cur.drive === "input" && triggered[beat]))) {
+      if (cur && owesAdvance()) {
         if ((since[beat] ?? 0) > (cur.delay ?? 0) + (durs[beat] ?? 0) + (cur.hold ?? DEFAULT_HOLD)) advance();
       }
       if (settled()) dir = 0;

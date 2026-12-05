@@ -10,7 +10,7 @@ describe("stage-kit entry", () => {
     expect(typeof mod.createPageClock).toBe("function");
     expect(typeof mod.springEase).toBe("function");
     expect(typeof mod.EASES).toBe("object");
-    expect(mod.MAX_DT).toBe(0.1);
+    expect(mod.MAX_DT).toBe(0.05);
     expect(typeof mod.STEP).toBe("number");
   });
   it("exports the cue sheet and beat clock", async () => {

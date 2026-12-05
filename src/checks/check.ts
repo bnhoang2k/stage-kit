@@ -18,7 +18,8 @@ export type CheckName =
   | "scrub-symmetry"
   | "hdr-headroom"
   | "first-frame-spike"
-  | "reduced-collapse";
+  | "reduced-collapse"
+  | "rest";
 
 /**
  * What a check found. A failure line starts with the check's name. A warning does not fail the gate. `na` says why the page has nothing for

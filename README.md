@@ -5,4 +5,4 @@ The frame layer for web pages built with paint-kit, motion-kit and model-kit: on
 - `AGENTS.md`: how to build a stage. Read it first.
 - `REFERENCE.md`: every export, with its signature and file.
 - `bars/INDEX.md`: finished example pages to copy. `bars/02-letter/` is the first.
-- `stage-kit gate <page.html>`: the 16 checks a page must pass.
+- `stage-kit gate <page.html>`: the 17 checks a page must pass.

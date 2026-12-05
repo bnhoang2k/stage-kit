@@ -8,6 +8,7 @@ import { check as hdrHeadroom } from "./hdr-headroom.js";
 import { check as pageSeek } from "./page-seek.js";
 import { check as reducedCollapse } from "./reduced-collapse.js";
 import { check as reverseMirror } from "./reverse-mirror.js";
+import { check as rest } from "./rest.js";
 import { check as scrubSymmetry } from "./scrub-symmetry.js";
 import { check as noScreenWrites, SCREEN_WRITES_INIT } from "./no-screen-writes.js";
 import { check as occluded } from "./occluded.js";
@@ -41,6 +42,7 @@ export const CHECKS: readonly Check[] = [
   scheduler,
   ownLoop,
   cueSource,
+  rest,
 ];
 
 /**

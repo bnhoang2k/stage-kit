@@ -19,6 +19,8 @@ export type HookHost = {
   /** The gate's log feed: while on, the live loop holds the page clock whenever work is pending (Stage.pending). */
   hold(on: boolean): void;
   state(): unknown;
+  /** How many live frames the stage has run: the gate tells a frame it drew from one it slept through. */
+  frames(): number;
   /** The events recorded or loaded now. */
   log(): readonly InputEvent[];
   probe: Sampler;
@@ -77,6 +79,8 @@ export function installHooks(host: HookHost, flags: HookFlags, win: Window): () 
       /** The events recorded so far (or loaded), a copy. */
       log: () => [...host.log()],
       state: () => host.state(),
+      /** The count of live frames the stage has run. Cheap: a recorder reads it every frame. */
+      frames: () => host.frames(),
       /** The id of the view whose scene call is running now, or null. The gate's `no-screen-writes` asks it at every draw call. */
       inScene: () => host.inScene(),
       /** The placeholder element of view `id`. The gate's `swim` compares its box with the drawn one. */

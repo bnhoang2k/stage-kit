@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { closeBrowser, openPage } from "../../src/checks/harness.ts";
 import type { PageHandle } from "../../src/checks/harness.ts";
 import { serve } from "../../src/checks/serve.ts";
+import { steadyAfter } from "../../src/checks/first-frame-spike.ts";
 
 const ROOT = path.resolve(import.meta.dirname, "../..");
 let server: Awaited<ReturnType<typeof serve>>;
@@ -17,7 +18,7 @@ afterAll(async () => {
 
 type ViewState = { id: string; mode: string; p: number[]; parked: boolean; warm: string; q: number; target: { w: number; h: number } | null; box: { x: number; y: number; w: number; h: number } | null };
 type State = { t: number; margin: number; programs: number; sched: { on: boolean; q: number }; frame: { w: number; h: number } | null; canvas: { w: number; h: number }; views: ViewState[] };
-type Fx = { frames: { intervals: number[]; n: number }; firstLiveAt: number; warmDraws: number; liveDraws: number; firstLive: { counter: number; y: number } | null; warmUpdates: Record<string, number>; fromCalls: Record<string, number>; ho: { resizes: { w: number; h: number }[]; resets: number }; errors: string[] };
+type Fx = { frames: { intervals: number[]; drew: boolean[]; n: number }; firstLiveAt: number; warmDraws: number; liveDraws: number; firstLive: { counter: number; y: number } | null; warmUpdates: Record<string, number>; fromCalls: Record<string, number>; ho: { resizes: { w: number; h: number }[]; resets: number }; errors: string[] };
 
 const PAGE = "/test/pages/fixtures/warm.html";
 const VIEWPORT = { width: 1280, height: 800 };
@@ -66,7 +67,6 @@ async function warmDone(h: PageHandle): Promise<void> {
   );
 }
 
-const median = (xs: number[]): number => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)] ?? 0;
 
 /**
  * The walk of the first-frame test: the view starts parked far down, scrolls to within one screen and is warmed, then scrolls into the
@@ -80,7 +80,7 @@ async function walkIn(h: PageHandle): Promise<{ parked: ViewState; before: numbe
   await warmDone(h);
   const before = (await state(h)).programs;
   const warmDraws = (await fx(h)).warmDraws;
-  // Quiet frames first, so the median is the steady rate.
+  // Quiet frames first: the stage may sleep through them, so the steady rate is read after the entry (`steadyAfter`).
   await frames(h, 40);
   await scrollTo(h, 2600);
   await h.page.waitForFunction("window.__fx.liveDraws > 0", undefined, { timeout: 30_000 });
@@ -91,13 +91,13 @@ async function walkIn(h: PageHandle): Promise<{ parked: ViewState; before: numbe
   const iv = f.frames.intervals;
   // The recorder's interval k runs from its frame k to frame k + 1, so the draw's cost lands in one of three intervals around `at`.
   const first = Math.max(...iv.slice(at - 2, at + 1));
-  // The last 30 intervals before the walk reached the first live frame, not counting the three around it.
-  const steady = median(iv.slice(Math.max(0, at - 33), at - 3));
+  // The steady rate: the intervals after the three around the first live frame in which the stage drew, as the gate's first-frame-spike reads it.
+  const steady = steadyAfter(iv, f.frames.drew, at).steady ?? Number.NaN;
   return { parked, before, after, first, steady, warmDraws };
 }
 
 describe("warm-up, parking", () => {
-  it("first-frame-spike: a warmed view scrolled into the window draws its first frame in under 3 times the median of the last 30, with no new program", async () => {
+  it("first-frame-spike: a warmed view scrolled into the window draws its first frame in under 3 times the steady frame the stage draws after it, with no new program", async () => {
     const h = await open("&live-sched");
     try {
       const r = await walkIn(h);

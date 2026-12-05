@@ -33,10 +33,19 @@ console.error = (...a: unknown[]) => {
 
 const cue = (id: string, dur: number) => ({ id, role: "lead" as const, start: 0, dur, ease: "linear" as const, src: "test", motion: "m", rel: "none" });
 
-/** rAF timestamps, so a stalled frame shows as a long interval. The count is how many frames the recorder has seen. */
-const frames = { intervals: [] as number[], n: 0, last: 0 };
+/**
+ * rAF timestamps, so a stalled frame shows as a long interval. The count is how many frames the recorder has seen. `drew[k]`: the stage ran a
+ * frame in interval k (`__stage.frames()` moved by the next record), so a test can leave out the frames it slept through.
+ */
+const frames = { intervals: [] as number[], drew: [] as boolean[], n: 0, last: 0, count: 0 };
+const stageFrames = (): number => (window as unknown as { __stage?: { frames(): number } }).__stage?.frames() ?? 0;
 const record = (t: number): void => {
-  if (frames.n > 0) frames.intervals.push(t - frames.last);
+  const c = stageFrames();
+  if (frames.n > 0) {
+    frames.intervals.push(t - frames.last);
+    frames.drew.push(c !== frames.count);
+  }
+  frames.count = c;
   frames.last = t;
   frames.n++;
   requestAnimationFrame(record); // motion-kit:not-motion

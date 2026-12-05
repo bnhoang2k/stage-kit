@@ -15,6 +15,11 @@ export type Scheduler = {
   isHeld(id: string): boolean;
   /** What the scheduler holds now, read-only and copied: the gate's `scheduler` check judges the frame's decisions against it. */
   inspect(): SchedulerSnapshot;
+  /**
+   * Calls `fn` after a flag or a participant's on state changes value. The stage listens, so a reading the page hands the scheduler directly
+   * (an IntersectionObserver's `setFlag`) wakes a sleeping stage. Optional: a scheduler without it never wakes the stage this way. Returns the remover.
+   */
+  onChange?(fn: () => void): () => void;
 };
 
 /** The rules and the live inputs of a scheduler, as data. */
@@ -51,6 +56,10 @@ export function createScheduler(opts: { maxHeavy?: number; holds?: Hold[]; admis
     return c.state === "on" ? isOn : !isOn;
   };
   const allTrue = (when: Condition[]): boolean => when.every(holds_);
+  const watchers = new Set<() => void>();
+  const changed = (): void => {
+    for (const fn of [...watchers]) fn();
+  };
 
   return {
     register(p) {
@@ -62,10 +71,18 @@ export function createScheduler(opts: { maxHeavy?: number; holds?: Hold[]; admis
       on.delete(id);
     },
     setFlag(name, v) {
+      const was = flags.get(name);
       flags.set(name, v);
+      if (was !== v) changed();
     },
     setOn(id, v) {
+      const was = on.get(id);
       on.set(id, v);
+      if (was !== v) changed();
+    },
+    onChange(fn) {
+      watchers.add(fn);
+      return () => void watchers.delete(fn);
     },
     frame({ visible, far, hidden, order }) {
       const out: Decision[] = [];

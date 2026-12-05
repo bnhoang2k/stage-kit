@@ -23,7 +23,8 @@ These laws hold in every stage-kit page. The gate checks most of them.
 - A CSS transition or animation under an element the stage binds (`stage.bind`) runs on the page clock: the stage adopts it the step it appears and sets its time from then, so a seek lands it where live play had it. A `bindAnimations` root is cue-owned instead: its animations follow the cue, so author those with linear timing.
 - React commits inside each stage step. `StageProvider` passes `flushSync` as the stage's `commit`, so React content that follows a flag, a value or the clock (a bus read with `useSyncExternalStore`, state set in `onFlag`) appears in the step it follows, live and in a replay, and its CSS motion is adopted the step after. A state set in a passive effect (`useEffect`) runs at React's default priority and still lands after a seek: derive it in render, or set it from the stage (`onFlag`, a bind write). A page that makes its stage with `createStage` and renders with React passes `commit: flushSync` itself.
 - A window reading (a scroll, an IntersectionObserver, a media query) is never logged as an input: it goes to the scheduler (`scheduler.setFlag`). A page flag the page derives from one, when a seek must land it (a scroll-position flag, for example), goes through `stage.setFlag`: it is logged as a flag and a seek replays it. A seeked page ignores its own sets, so its own readings never reach the replay (`ownAfterSeek`). A flag set in a binding must be a function of the clocks each frame, or be set by a listener of an input flag.
-- A stall is an input. The page clock moves at most `MAX_DT` (0.1 s) a frame, so a frame the main thread blocks moves it less than the wall clock. A page player that must run on at wall speed through a stall adds `PlayerHooks.step`'s `gapMs` (the time the cap cut off that live frame) and never reads `performance.now()` itself. Under `?stage-test` the stage logs each gap (`{ kind: "gap", ms }`) and a seek replays it, so the player lands where live play had it.
+- A stall is an input. The page clock moves at most `MAX_DT` (0.05 s, motion-kit's `scroll.maxStep`) a frame, so a frame the main thread blocks moves it less than the wall clock. A page player that must run on at wall speed through a stall adds `PlayerHooks.step`'s `gapMs` (the time the cap cut off that live frame) and never reads `performance.now()` itself. Under `?stage-test` the stage logs each gap (`{ kind: "gap", ms }`) and a seek replays it, so the player lands where live play had it.
+- A page at rest draws nothing. After a live frame in which every view answers `same` with its beat clock still and nothing else moves, the stage runs no frame until something can change the picture (an input, a flag, a scroll, a resize, a DOM or style change, a CSS animation starting). Answer `same` once your picture holds still; `rest` keeps the stage awake, since it says the picture moves on its clock. A player with a `step` hook keeps it awake unless `PlayerHooks.rest()` answers true. Start a script animation (`el.animate`) over a view from a flag or a binding: it fires no event, so it cannot wake a sleeping stage. The page clock follows the wall clock while the stage sleeps, so logs and seeks are unchanged.
 - Reduced motion collapses the choreography to its end states. A scene reads `s.reduced`. It never reads the media query.
 - Text and page content stay in the page, above the canvas. The scene draws the picture only.
 
@@ -126,7 +127,7 @@ node dist/src/cli/stage-kit.js gate bars/<slug>/index.html
 
 The first line says `passed (...)` or `failed: <n>`. Each failure follows on its own line, and its first word is the check. Exit 0 means passed, 1 means a check failed, 2 means a usage mistake. A page that passes has no hand-written loop and no exemption.
 
-The gate runs 16 checks. Each line below says what the check wants.
+The gate runs 17 checks. Each line below says what the check wants.
 
 - `no-screen-writes`: no scene draws to the screen's framebuffer. Draw into the target you are given.
 - `renderer-hygiene`: no scene changes a renderer setting, replaces a method or loses the context.
@@ -138,12 +139,13 @@ The gate runs 16 checks. Each line below says what the check wants.
 - `page-seek`: page content after `seek(ms)` equals page content after live play to `ms`.
 - `scrub-symmetry`: forward, then drained back, equals a fresh frame at the start. A sheet with two or more beats needs a hold on its first beat. A step beat of length 0 (a cut) is scrubbed too: a cut in and a cut back must equal a fresh frame once the view says it rests (`same` or `rest` for 3 frames running; it fails, naming the view, if it has not rested that long by the end of its wait after the cut back: 10 s, or less when the room the beat cut out of leaves less, and no trip is planned when that wait is under 4 frames), so draw nothing from a clock that a pick restarts, and answer `same` or `rest` once your motion has settled.
 - `hdr-headroom`: the view's target holds a value above 1.0 at each declared light.
-- `first-frame-spike`: the first frame after a view enters is under 3 times the median frame, and builds no new program.
+- `first-frame-spike`: the first frame after a view enters is under 3 times the steady frame, and builds no new program. The steady frame is the median of the frames the stage drew after the entry, the entry's own three gaps left out: before it, a page at rest may have slept, and a sleeping stage draws nothing to compare with.
 - `stock-drift`: every film view's grade is inside the stock's bands (grain 0.016 to 0.035, vignette 0.1 to 0.35), or the gate fails. A scene that must keep a look of its own declares `finish: "plain"` (no grade at all, so no bands); never move a band to pass.
 - `reduced-collapse`: under reduced motion, nothing but opacity changes after a beat lands.
 - `scheduler`: no more than `maxHeavy` heavy scenes update in a frame, and holds hold.
 - `own-loop`: no scene calls `requestAnimationFrame`, makes a `WebGLRenderer` or starts a timer.
 - `cue-source`: every cue has a `src`.
+- `rest`: once the stage's facts say the page is at rest (every view answers `same` with its clock still, or is held or parked; nothing else moves), the stage runs no frame and makes no draw call for a second. A page that never comes to rest within 15 s prints `n/a`.
 
 A line that starts `n/a:` says the page has nothing for that check to test. For a page with a hand-off and a light, none of `endpoint-identity`, `reverse-mirror` or `hdr-headroom` may say `n/a`. A line that starts `warning:` does not fail the run, but read it.
 
@@ -158,6 +160,6 @@ Options:
 - `--source <dir>` runs the static scan for `own-loop` over a source folder.
 - `stage-exempt.json` beside the page lists `{ file, reason }` for a DOM-only tween that touches no scene. The gate prints each exemption. Never use it for a scene.
 
-Every shell command must finish in under about 150 s. A page with a full scene is slow under the gate's software GL. Run the 16 checks in groups with `--checks`, as `bars/02-letter/gate.test.ts` does, and run a page test with `pnpm test:page <file>`.
+Every shell command must finish in under about 150 s. A page with a full scene is slow under the gate's software GL. Run the 17 checks in groups with `--checks`, as `bars/02-letter/gate.test.ts` does, and run a page test with `pnpm test:page <file>`.
 
 When a check fails, fix the page or the scene. Never edit a check, add an exemption or raise a tolerance to pass it.

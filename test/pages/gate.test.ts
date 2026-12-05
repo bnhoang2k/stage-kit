@@ -25,7 +25,7 @@ describe("the gate", () => {
     expect(r.ok).toBe(true);
     expect(r.ran).toEqual(WIRED);
     const lines = formatReport(r);
-    expect(lines[0]).toMatch(/^passed \(\d+\.\d s, 16 checks\)$/);
+    expect(lines[0]).toMatch(/^passed \(\d+\.\d s, 17 checks\)$/);
     expect(lines.filter((l) => l.startsWith("kit:"))).toHaveLength(1);
     expect(lines.find((l) => l.startsWith("kit:"))).toContain("views a, b");
     // The fixture's views use the plain finish, so the band check skips them and the kit line names them.
@@ -228,7 +228,7 @@ describe("the gate", () => {
     expect(r.failures.filter((l) => l.includes("could not run"))).toEqual([]);
     expect(named(r.failures)).toEqual(["first-frame-spike"]);
     expect(r.failures).toHaveLength(1);
-    expect(r.failures[0]).toMatch(/^first-frame-spike: the first frame after view "b" entered took [\d.]+ ms, not under 3 times the median frame/);
+    expect(r.failures[0]).toMatch(/^first-frame-spike: the first frame after view "b" entered took [\d.]+ ms, not under 3 times the steady frame the stage drew after it/);
   }, 140_000);
 
   it("first-frame-spike: the quiet spot sits below the drawn band, so the planted slow first update still fails with a margin over half a window", async () => {
@@ -237,7 +237,7 @@ describe("the gate", () => {
     // The slow first update must land when the view enters, not at the quiet spot: a quiet spot inside the band would hide the spike.
     // Warm-up measures "near" from the drawn band, so the quiet spot (half a window below the band) warms the view: no program-build line, only
     // the planted slow update's time line.
-    expect(r.failures).toEqual([expect.stringMatching(/^first-frame-spike: the first frame after view "b" entered took [\d.]+ ms, not under 3 times the median frame/)]);
+    expect(r.failures).toEqual([expect.stringMatching(/^first-frame-spike: the first frame after view "b" entered took [\d.]+ ms, not under 3 times the steady frame the stage drew after it/)]);
   }, 140_000);
 
   it("first-frame-spike: a hand-off run made at load on a late view passes with `arriving` and fails by a program count without it", async () => {
@@ -353,6 +353,16 @@ describe("the gate", () => {
     expect(ok.failures).toEqual([]);
     const bad = await run(`${FAULTS}/opaque-oklab-overlay.html`, ["occluded"]);
     expect(bad.failures).toEqual(['occluded: section#veil paints an opaque background over view "a"']);
+  }, 140_000);
+
+  it("rest: a page that comes to rest passes with no n/a (its stage runs no frame and draws nothing in the second after); one that never rests prints n/a", async () => {
+    const ok = await run(`${FIX}/idle.html`, ["rest"]);
+    expect(ok.failures).toEqual([]);
+    expect(ok.ran).toEqual(["rest"]);
+    expect(ok.na.filter((l) => l.startsWith("n/a: rest:"))).toEqual([]);
+    const sway = await run(`${FIX}/idle.html?sway`, ["rest"]);
+    expect(sway.failures).toEqual([]);
+    expect(sway.na).toContain('n/a: rest: the page did not come to rest within 15 s (view "a" answers rest (it moves on its clock))');
   }, 140_000);
 
   it("a stage that stops drawing is a named failure after the bound, not a hang", async () => {

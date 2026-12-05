@@ -14,7 +14,7 @@ import type { Quad } from "../stage/composite.js";
  *
  * - `framebuffer` is the guest's own layer for this view, in buffer px, `rect` and `size` being the whole of it. The stage composites it
  *   over the scene after the guest has drawn. Float path: half-float, draw linear light, premultiplied. 8-bit path (no float colour
- *   buffers): plain RGBA8, draw premultiplied "display" values (paint-kit item 12); the stage decodes them to linear when it composites.
+ *   buffers): plain RGBA8, draw premultiplied "display" values (a paint-kit host-mode rule); the stage decodes them to linear when it composites.
  *   The guest can tell the two apart with `gl.getFramebufferAttachmentParameter(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.FRAMEBUFFER_ATTACHMENT_COMPONENT_TYPE)`.
  * - `dpr` is buffer px per CSS px of this layer, `rect.w / surfaceRect.w`. It is read from the layer, not computed from the page ratio: the
  *   layer's side is rounded up to whole pixels and capped by the device's texture size, so `rect.w = surfaceRect.w * dpr` holds by this definition.

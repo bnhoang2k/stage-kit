@@ -336,10 +336,10 @@ describe("renderer hygiene", () => {
       // Held at 0.4 through the resize: p never moved or reset while pinned.
       expect(out.mon.slice(0, heldEnd).every((m) => m.p === 0.4)).toBe(true);
       // After the release it goes on from 0.4: forward, never back to 0, and by no more than the frames it ran
-      // (dur 30 s, at most MAX_DT = 0.1 s a frame).
+      // (dur 30 s, at most MAX_DT = 0.05 s a frame).
       const after = out.mon.slice(heldEnd).map((m) => m.p);
       expect(after.every((p, i) => p >= 0.4 && (i === 0 || p >= (after[i - 1] ?? 0)))).toBe(true);
-      expect(Math.max(...after)).toBeLessThan(0.4 + (after.length * 0.1) / 30 + 1e-9);
+      expect(Math.max(...after)).toBeLessThan(0.4 + (after.length * 0.05) / 30 + 1e-9);
       expect(Math.max(...after)).toBeGreaterThan(0.4);
       // No blank frame: every sample is opaque and not black.
       expect(out.mon.every((m) => m.px[3] === 255 && (m.px[0] ?? 0) + (m.px[1] ?? 0) + (m.px[2] ?? 0) > 0)).toBe(true);

@@ -41,6 +41,7 @@ import { createScheduler } from "./scheduler.js";
 import type { Scheduler } from "./scheduler.js";
 import { enterSolo, readSolo } from "./solo.js";
 import { kitFrame } from "../clock/raf.js";
+import { SCROLL_SETTLE, movingOver, watchWake } from "./idle.js";
 import { createHandoffs } from "./handoff.js";
 import { readTarget } from "./readback.js";
 import { createGovernor } from "./governor.js";
@@ -72,8 +73,11 @@ export type PlayerHandle = { readonly clock: BeatClock; dispose(): void };
  * the first frame after a hidden tab or a lost context, and every seek step give 0, except the step a seek feeds a logged gap before (the
  * "gap" input, logged under ?stage-test), which gives that gap. A player that runs on through a stall adds it to its time; one that keeps
  * page time (the film) ignores it.
+ * `rest()`: asked when the stage would sleep (every view and clock is at rest). A player with a `step` hook keeps the stage awake unless `rest()`
+ * answers true: true says the steps the player would hear now change nothing the page shows (its own time drives nothing while the page rests).
+ * The stage asks it only after a live frame, never during a seek.
  */
-export type PlayerHooks = { step?(dt: number, gapMs: number): void; reset?(): void };
+export type PlayerHooks = { step?(dt: number, gapMs: number): void; reset?(): void; rest?(): boolean };
 /**
  * The entry transition a view declares: the hand-off `def` that will bring the view's scene in from `from`. Warm-up draws it at p 0.2, 0.5
  * and 0.8 so its programs are compiled before the real run. Warm-up never calls the `from` scene (it may be live in another view or
@@ -210,13 +214,6 @@ export type StageOptions = {
  */
 const DEFAULT_MARGIN = 240;
 
-/**
- * Page seconds the page counts as scrolling after the last frame that read a new scroll position. While it scrolls, a view in the margin band
- * only draws every frame; once it is still for this long, such a view keeps its picture (a deliberate choice: draw only
- * while scrolling). The value is a proposal, not a measure: the probes record no per-frame scroll trace. It covers a frame in one
- * gesture that reads no move (a finger held still a moment) and costs at most this long of margin draws after a flick ends.
- */
-const SCROLL_SETTLE = 0.25;
 
 /**
  * The window height the canvas is sized from, CSS px: the larger of the root's client height and `innerHeight`. On iOS Safari the client height
@@ -293,6 +290,10 @@ type View = {
   needsRender: boolean;
   /** The page time (s) of the first update in the unbroken run of updates that answered `same` or `rest`; null when the last update answered neither. */
   restSince: number | null;
+  /** The scene's last `update` answered `same`: its picture holds still (the stage may sleep). `rest` is not enough: it moves on its clock. */
+  same: boolean;
+  /** Stops watching the placeholder's size (`WakeWatch.observe`). */
+  offResize: () => void;
   parked: boolean;
   /** The box size last passed to `scene.resize`. */
   sized: { w: number; h: number } | null;
@@ -475,6 +476,7 @@ export function createStage(opts: StageOptions = {}): Stage {
     scheduler.setFlag("reduced", r);
     // Every scene draws again, so the end state shows at once.
     for (const v of views.values()) v.needsRender = true;
+    rouse();
   });
 
   let frameTarget: THREE.WebGLRenderTarget | null = null;
@@ -489,6 +491,40 @@ export function createStage(opts: StageOptions = {}): Stage {
   let disposed = false;
   let last: number | undefined;
   let raf = 0;
+  /**
+   * Asleep: the last live frame found the page quiet (`quiet`), so the loop asked for no next frame. Anything that can change the picture wakes it
+   * (`rouse`). While it sleeps the page clock still follows the wall clock: `catchUp` moves it on before any input is logged or the time is read,
+   * as if every frame skipped had run and changed nothing. So a log records the times live play had, and a seek replays the same picture.
+   */
+  let asleep = false;
+  /** While asleep and the tab is shown: the wall time (ms, the frames' timebase) the clock has caught up to. Null while awake or hidden. */
+  let idleFrom: number | null = null;
+  /** The last live frame found the page quiet. */
+  let quietLive = false;
+  /** Live frames run so far (`__stage.frames()`): the gate tells the frames the stage drew from those it slept through. */
+  let liveFrames = 0;
+  /** A near view still owes its warm-up (the scheduler has not admitted it yet): the stage stays awake until it has warmed. */
+  let warmOwed = false;
+  /** The wall clock, ms, in the timebase of the frames' timestamps. Read only to catch a sleeping clock up. */
+  const wallNow = (): number => performance.now(); // motion-kit:clock
+  /** Moves a sleeping page clock on to the wall clock. A catch-up is not a stall: the frames it stands for would have changed nothing, so it logs no gap. */
+  function catchUp(): void {
+    if (!asleep || idleFrom === null || halted) return;
+    const w = wallNow();
+    if (w <= idleFrom) return;
+    clock.set(clock.t + (w - idleFrom) / 1000);
+    idleFrom = w;
+  }
+  /** Wakes a sleeping stage: the clock catches up to now, and the loop asks for a frame. A no-op while awake. */
+  function rouse(): void {
+    if (!asleep || halted || disposed) return;
+    catchUp();
+    asleep = false;
+    // The next frame's length counts from where the clock caught up to; a hidden tab's frame back counts none.
+    last = idleFrom ?? undefined;
+    idleFrom = null;
+    raf = kitFrame(loop); // motion-kit:clock
+  }
   /** A seek stops the live loop for good: the page then holds the moment it was seeked to. */
   let halted = false;
   /** The pending barrier (Stage.pending). A hidden tab draws no frames, so a replay held there waits until the tab is shown. */
@@ -550,6 +586,7 @@ export function createStage(opts: StageOptions = {}): Stage {
       return;
     }
     if (ownAfterSeek()) return;
+    rouse();
     if (flags.stageTest && !replaying && derived === 0) inputFlags.add(name);
     note({ t: clock.t, kind: "flag", name, v });
     // a derived set (inside a frame or a listener) is not logged, and a replay sets it at the fed step's start, not at live play's time: no time
@@ -575,6 +612,7 @@ export function createStage(opts: StageOptions = {}): Stage {
   }
   function setPageValue(name: string, value: string): void {
     if (ownAfterSeek()) return;
+    rouse();
     if (flags.stageTest && !replaying && derived === 0) inputValues.add(name);
     note({ t: clock.t, kind: "value", name, value });
     applyValue(name, value);
@@ -897,6 +935,7 @@ export function createStage(opts: StageOptions = {}): Stage {
     }
     v.instance = null;
     v.offPointer();
+    v.offResize();
     v.offSolo?.();
     disposeGuests(v);
     freeTargets(v);
@@ -904,6 +943,7 @@ export function createStage(opts: StageOptions = {}): Stage {
     scheduler.unregister(v.id);
     views.delete(v.id);
     decisions.delete(v.id);
+    rouse();
   }
 
   /** Allocates or resizes a view's target to its box. Frees it for a box with no area. */
@@ -1134,7 +1174,10 @@ export function createStage(opts: StageOptions = {}): Stage {
     if (!tabHidden()) noGap = false;
     if (gap > 0) note({ t: clock.t, kind: "gap", ms: gap });
     frameGap = gap;
+    liveFrames++;
     commit(() => frame(real, true));
+    // The frame's own DOM writes (bindings, the canvas's place, React's commit) are not a change from outside: they wake nothing.
+    wakeWatch.drop();
   }
 
   /** One frame. A seek runs this with a fixed `real` and `draw` false until its last step: the steps update and draw nothing. What the page logs inside it is derived, not an input. */
@@ -1152,7 +1195,9 @@ export function createStage(opts: StageOptions = {}): Stage {
     // 1. Advance the page clock.
     const dt = clock.advance(real);
     // Under reduced motion the grain and dither seed holds, so a still picture stays still once a beat lands (the grain
-    // would otherwise re-randomise every frame under reduced motion).
+    // would otherwise re-randomise every frame under reduced motion). A live frame that finds the page quiet puts it back before the
+    // finishing pass (step 8), so a still page keeps one grain, and a frame a wake runs with nothing changed draws the same picture again.
+    const seedBefore = frameIndex;
     if (!reduced) frameIndex++;
     checkOutside();
     // The governor reads the length of live frames only: not a seek's fixed steps, and never a hidden tab (its first frame back is over 200 ms
@@ -1214,6 +1259,7 @@ export function createStage(opts: StageOptions = {}): Stage {
     /** The window and the margin above and below it, in window coordinates: what the canvas draws. */
     const reachM = bandMargin();
     const band = { x: 0, y: -reachM, w: win.w, h: win.h + 2 * reachM };
+    warmOwed = false;
     for (const v of [...views.values()]) {
       const cut = readCutout(v.el);
       if (!cut) {
@@ -1239,7 +1285,10 @@ export function createStage(opts: StageOptions = {}): Stage {
         if ((v.drawn || (handoffs.owns(v.id) && !v.arriving)) && v.stopWarm) v.stopWarm();
         // Far and near are measured from the drawn band, the same band `drawn` uses, so a drawn view is never far.
         if (isFar(cut.box, win.h, reachM)) far.add(v.id);
-        else if (isNear(cut.box, win.h, reachM)) maybeWarm(v);
+        else if (isNear(cut.box, win.h, reachM)) {
+          maybeWarm(v);
+          if (v.warm === "none" && v.status === "ready" && !v.rendered && !v.drawn && v.instance) warmOwed = true;
+        }
       }
     }
 
@@ -1288,6 +1337,7 @@ export function createStage(opts: StageOptions = {}): Stage {
           const r = inst.update(s);
           // The scene's word on itself: `same` or `rest` extend the run, any other answer (or none) ends it.
           v.restSince = r && (r.same === true || r.rest === true) ? (v.restSince ?? clock.t) : null;
+          v.same = !!r && r.same === true;
           // A hidden step of a seek: the scene has its update, and the last step draws.
           if (!draw) {
             v.needsRender = true;
@@ -1326,6 +1376,7 @@ export function createStage(opts: StageOptions = {}): Stage {
     // The page clock's dt drives p, so a resize or a slow frame never skips or resets it.
     handoffs.frame(dt, reduced, draw);
     trackBeats();
+    quietLive = draw && !replaying && quiet(scrolling);
     if (!draw) return;
 
     // The canvas moves to the window's place for the scroll step 3 read, so the frame drawn below lands where the boxes were read.
@@ -1357,23 +1408,71 @@ export function createStage(opts: StageOptions = {}): Stage {
     // 8. The finishing pass: bloom, the grade, grain and dither, the sRGB encode. With 8-bit targets the targets
     // are SRGB8_ALPHA8 (see makeTarget): scenes still write linear, the hardware encodes on store and
     // decodes on sample, so compositing stays linear, the pass encodes once, and no bloom runs.
+    if (quietLive) frameIndex = seedBefore;
     finish.run(ft, finished, !caps.float, frameIndex);
   }
 
-  const loop = (now: number): void => {
-    if (halted) return;
-    raf = kitFrame(loop); // motion-kit:clock
-    if (lost) return;
-    if (holdLive) {
-      // The gate feeds a log: the clock holds while work is pending, and the frame after starts again with no time in it.
-      if (pendingWork.count() > 0) {
-        pendingWork.held();
-        last = undefined;
-        return;
+  /**
+   * True when nothing can change the picture without an input: every view's scene answered `same` (or the view is held, parked, or has an empty box),
+   * every beat clock and page player is still (a player with a `step` hook also answers `rest()` true), no hand-off runs or moves its side, no
+   * page animation runs on the page clock, nothing is pending, no warm-up runs or is owed, the page is not scrolling, and no animation on the
+   * document's own clock moves a placeholder (`movingOver`). After a live frame that finds this, the loop sleeps.
+   */
+  function quiet(scrolling: boolean): boolean {
+    if (lost || halted || scrolling || warmOwed || pendingWork.count() > 0 || pageAnims.count() > 0 || !handoffs.quiet()) return false;
+    for (const [id, pc] of players) {
+      if (scheduler.isHeld(id)) continue;
+      if (!pc.still) return false;
+      const hk = playerHooks.get(id);
+      if (hk?.step && hk.rest?.() !== true) return false;
+    }
+    const els: Element[] = [];
+    for (const v of views.values()) {
+      if (v.status === "failed") continue;
+      els.push(v.el);
+      if (v.status !== "ready" || !v.instance || v.warm === "running") return false;
+      const mode = decisions.get(v.id)?.mode;
+      // A held or parked view's clock does not step: a flag or a scroll that lets it go wakes the stage.
+      if (mode === "park" || mode === "hold") continue;
+      if (!v.clock.still) return false;
+      if (handoffs.owns(v.id)) continue;
+      if (!v.target) {
+        if (v.box && v.box.w > 0 && v.box.h > 0) return false;
+        continue;
+      }
+      if (!ran.has(v.id) || !v.same) return false;
+      // A view in the margin band keeps `needsRender` until a scroll brings it in, and a scroll wakes the stage.
+      if (v.needsRender && v.inWindow) return false;
+    }
+    return !movingOver(els);
+  }
+
+  function loop(now: number): void {
+    raf = 0;
+    if (halted || disposed || asleep) return;
+    let sleep = false;
+    try {
+      if (lost) return;
+      if (holdLive) {
+        // The gate feeds a log: the clock holds while work is pending, and the frame after starts again with no time in it.
+        if (pendingWork.count() > 0) {
+          pendingWork.held();
+          last = undefined;
+          return;
+        }
+      }
+      tick(now);
+      sleep = quietLive;
+    } finally {
+      // The next frame is asked for after this one, so a frame that finds the page quiet asks for none.
+      if (!halted && !disposed) {
+        if (sleep) {
+          asleep = true;
+          idleFrom = tabHidden() ? null : (last ?? now);
+        } else raf = kitFrame(loop); // motion-kit:clock
       }
     }
-    tick(now);
-  };
+  }
 
   // ---- context loss ----
 
@@ -1425,18 +1524,31 @@ export function createStage(opts: StageOptions = {}): Stage {
       if (v.status !== "failed") build(v);
     }
     tellContext(false);
+    rouse();
   };
 
   canvas.addEventListener("webglcontextlost", onLost);
   // A hidden tab draws no frames, so the first frame back spans the pause: no gap (PlayerHooks.step).
+  // A sleeping stage counts no hidden time on its clock: it catches up as the tab hides, and counts again from when it shows.
   const onVisibility = (): void => {
-    if (document.hidden) noGap = true;
+    if (document.hidden) {
+      noGap = true;
+      if (asleep) {
+        catchUp();
+        idleFrom = null;
+      }
+    } else {
+      if (asleep && idleFrom === null) idleFrom = wallNow();
+      rouse();
+    }
   };
   document.addEventListener("visibilitychange", onVisibility);
   canvas.addEventListener("webglcontextrestored", onRestored);
 
   fit();
   // Under ?seek the page starts no live loop: motion-kit's `__seek` is the only clock.
+  const wakeWatch = watchWake(rouse, (n) => shell.contains(n));
+  const offSchedWatch = scheduler.onChange?.(rouse) ?? ((): void => undefined);
   if (!flags.seek) raf = kitFrame(loop); // motion-kit:clock
 
   // ---- seek and the test hooks ----
@@ -1694,18 +1806,26 @@ export function createStage(opts: StageOptions = {}): Stage {
       probe: sampler,
       seek: seekTo,
       seekScene,
-      handoff: (id, p, reverse) => handoffs.pin(id, p, reverse),
+      handoff: (id, p, reverse) => {
+        rouse();
+        return handoffs.pin(id, p, reverse);
+      },
       input: (events) => {
         inputLog.load(events);
         source.load(events);
         for (const e of events) if ("kind" in e && e.kind === "flag") inputFlags.add(e.name);
         for (const e of events) if ("kind" in e && e.kind === "value") inputValues.add(e.name);
       },
-      feed,
+      feed: (events) => {
+        rouse();
+        feed(events);
+      },
       hold: (on: boolean) => {
+        rouse();
         holdLive = on;
       },
       log: () => inputLog.events(),
+      frames: () => liveFrames,
       seekState,
       inScene: () => spanView,
       element: (id) => views.get(id)?.el ?? null,
@@ -1716,8 +1836,10 @@ export function createStage(opts: StageOptions = {}): Stage {
         const t = views.get(id)?.target;
         return t ? readTarget(renderer, t, t.texture.type === THREE.HalfFloatType) : null;
       },
-      state: () => ({
+      state: () => (catchUp(), {
         t: clock.t,
+        /** The loop sleeps: the last live frame found the page quiet. */
+        asleep,
         handoffs: handoffs.state(),
         hygiene: hygiene.map((e) => ({ view: e.view, phase: e.phase, keys: [...e.keys] })),
         reduced,
@@ -1754,6 +1876,10 @@ export function createStage(opts: StageOptions = {}): Stage {
           p: [...v.clock.p],
           /** The page time the scene's unbroken run of `same` or `rest` answers began, or null (a scene that answered otherwise in its last update). */
           restSince: v.restSince,
+          /** The scene's last update answered `same`. */
+          same: v.same,
+          /** The view's beat clock is still: a step of any length changes nothing (`BeatClock.still`). */
+          still: v.clock.still,
           box: v.box,
           /** The opacity, radius and clip composited this frame, for the gate's `swim`. */
           cut: v.cut ? { opacity: v.cut.opacity, radius: v.cut.radius, clip: v.cut.clip } : null,
@@ -1769,6 +1895,11 @@ export function createStage(opts: StageOptions = {}): Stage {
           grade: v.grade,
           finish: v.finish,
         })),
+        /** Each page player's clock is still, and its hooks let the stage sleep (no `step` hook, or `rest()` true). Held players count as still. */
+        playersStill: [...players].map(([id, pc]) => {
+          const hk = playerHooks.get(id);
+          return scheduler.isHeld(id) || (pc.still && (!hk?.step || hk.rest?.() === true));
+        }),
         actors: [...actors.keys()].map((id) => ({
           id,
           on: actorOn.get(id) ?? false,
@@ -1790,7 +1921,7 @@ export function createStage(opts: StageOptions = {}): Stage {
         def,
         edges: vopts?.edges ?? def.edges ?? {},
         clock: clockForView,
-        navClock: logNavigation(clockForView, def.id, note, () => clock.t),
+        navClock: logNavigation(clockForView, def.id, note, () => clock.t, rouse),
         rng: createRandom(seedOf(def.id)),
         status: "loading",
         gen: 0,
@@ -1806,6 +1937,8 @@ export function createStage(opts: StageOptions = {}): Stage {
         mode: "hold",
         needsRender: true,
         restSince: null,
+        same: false,
+        offResize: () => undefined,
         parked: false,
         sized: null,
         main: null,
@@ -1825,11 +1958,16 @@ export function createStage(opts: StageOptions = {}): Stage {
       views.set(def.id, v);
       orderViews();
       v.offPointer = routePointer(el, {
-        log: (e) => note({ t: clock.t, view: v.id, e }),
+        log: (e) => {
+          rouse();
+          note({ t: clock.t, view: v.id, e });
+        },
         deliver: (e) => deliverPointer(v, e),
       });
+      v.offResize = wakeWatch.observe(el);
       build(v);
       trackBeats();
+      rouse();
       return { id: def.id, clock: v.navClock, dispose: () => disposeView(v) };
     },
     actor(p) {
@@ -1839,6 +1977,7 @@ export function createStage(opts: StageOptions = {}): Stage {
         setOn(on) {
           actorOn.set(p.id, on);
           scheduler.setOn(p.id, on);
+          rouse();
         },
         get allowed() {
           return decisions.get(p.id)?.mode === "update";
@@ -1853,7 +1992,19 @@ export function createStage(opts: StageOptions = {}): Stage {
     },
     handoff(at, from, to, def) {
       if (!views.has(at.id)) throw new Error(`stage: no view "${at.id}" to run a hand-off in`);
-      return handoffs.add(at.id, from, to, def);
+      const run = handoffs.add(at.id, from, to, def);
+      rouse();
+      // A press or a back wakes a sleeping stage: the run moves again.
+      return Object.assign(Object.create(run) as HandoffRun, {
+        press(): void {
+          rouse();
+          run.press();
+        },
+        back(): void {
+          rouse();
+          run.back();
+        },
+      });
     },
     guest(at, make, gopts) {
       const v = views.get(at.id);
@@ -1874,6 +2025,7 @@ export function createStage(opts: StageOptions = {}): Stage {
       const g: Guest = { make, host, painter: null };
       v.guests.push(g);
       v.needsRender = true;
+      rouse();
       return {
         dispose() {
           const i = v.guests.indexOf(g);
@@ -1890,6 +2042,7 @@ export function createStage(opts: StageOptions = {}): Stage {
             });
           }
           v.needsRender = true;
+          rouse();
         },
       };
     },
@@ -1905,7 +2058,10 @@ export function createStage(opts: StageOptions = {}): Stage {
       return () => void contextSubs.delete(fn);
     },
     setValue: setPageValue,
-    now: () => clock.t,
+    now: () => {
+      catchUp();
+      return clock.t;
+    },
     value: (name) => valueNow.get(name),
     onValue(name, fn) {
       let set = valueSubs.get(name);
@@ -1913,8 +2069,14 @@ export function createStage(opts: StageOptions = {}): Stage {
       set.add(fn);
       return () => void set.delete(fn);
     },
-    bind: (el, owner, cueId, write) => bindings.add(el, owner, cueId, write),
-    bindAnimations: (root, owner, cueId) => bindings.add(root, owner, cueId, writeAnimations),
+    bind: (el, owner, cueId, write) => {
+      rouse();
+      return bindings.add(el, owner, cueId, write);
+    },
+    bindAnimations: (root, owner, cueId) => {
+      rouse();
+      return bindings.add(root, owner, cueId, writeAnimations);
+    },
     bound: () => bindings.elements(),
     player(sheet, hooks) {
       const id = sheet.scene;
@@ -1925,8 +2087,9 @@ export function createStage(opts: StageOptions = {}): Stage {
       if (hooks) playerHooks.set(id, hooks);
       trackBeats();
       wake(id);
+      rouse();
       return {
-        clock: logNavigation(pc, id, note, () => clock.t),
+        clock: logNavigation(pc, id, note, () => clock.t, rouse),
         dispose() {
           if (players.get(id) === pc) {
             players.delete(id);
@@ -1939,6 +2102,8 @@ export function createStage(opts: StageOptions = {}): Stage {
     },
     seek: seekTo,
     pending(work, label = "work") {
+      // Awake while work is pending: under the gate's log feed the loop holds the clock then, and work that lands changes the stage.
+      rouse();
       pendingWork.add(work, label);
     },
     seekScene,
@@ -1961,6 +2126,8 @@ export function createStage(opts: StageOptions = {}): Stage {
       if (disposed) return;
       disposed = true;
       cancelAnimationFrame(raf);
+      wakeWatch.dispose();
+      offSchedWatch();
       window.removeEventListener("scroll", onScroll);
       inputLog.clear();
       source.clear();

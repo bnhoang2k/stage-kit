@@ -323,7 +323,7 @@ describe("beat clock k(cueId)", () => {
       peak = Math.max(peak, c.k("pop"));
     }
     expect(peak).toBeGreaterThan(1);
-    expect(Math.abs(c.k("pop") - 1)).toBeLessThan(0.001);
+    expect(c.k("pop")).toBe(1);
     expect(c.at()).toBeCloseTo(sp.dur, 9); // the beat's dur is the spring's own dur
   });
 
@@ -366,5 +366,84 @@ describe("beat clock place", () => {
 
   it("throws for a beat the sheet does not have", () => {
     expect(() => createBeatClock(threeTime()).place(3, 0)).toThrow(RangeError);
+  });
+});
+
+describe("beat clock: still (a step of any length changes nothing)", () => {
+  /** Steps `c` by `dt` and says whether p, the beat or anything a later step reads moved. */
+  const moves = (c: ReturnType<typeof createBeatClock>, dt: number): boolean => {
+    const before = JSON.stringify({ p: [...c.p], beat: c.beat, at: c.at() });
+    c.step(dt);
+    return JSON.stringify({ p: [...c.p], beat: c.beat, at: c.at() }) !== before;
+  };
+
+  it("a time beat that plays is not still", () => {
+    const c = createBeatClock(threeTime());
+    expect(c.still).toBe(false);
+    c.step(0.3);
+    expect(c.still).toBe(false);
+  });
+
+  it("a time beat at its end, in its hold, is not still: the hold ends in a move on to the next beat", () => {
+    const c = createBeatClock(threeTime());
+    c.step(0.7);
+    expect(c.p[0]).toBe(1);
+    expect(c.beat).toBe(0);
+    expect(c.still).toBe(false);
+    // the proof: a long step moves on
+    expect(moves(c, 3)).toBe(true);
+    expect(c.beat).toBe(1);
+  });
+
+  it("the last time beat at its end is still, and no step moves it", () => {
+    const c = createBeatClock(threeTime());
+    c.go(2);
+    for (let i = 0; i < 20; i++) c.step(0.1);
+    expect(c.still).toBe(true);
+    expect(moves(c, 10)).toBe(false);
+  });
+
+  it("a step beat at its end waits for advance(): still", () => {
+    const c = createBeatClock(sheetOf(beat("a", "step", 0.6), beat("b", "step", 0.6)));
+    expect(c.still).toBe(false);
+    c.step(0.7);
+    expect(c.still).toBe(true);
+    expect(moves(c, 10)).toBe(false);
+    c.advance();
+    expect(c.still).toBe(false);
+  });
+
+  it("an input beat that waits is still; once triggered it plays", () => {
+    const c = createBeatClock(sheetOf(beat("a", "input", 0.6), beat("b", "time", 0.6)));
+    expect(c.waiting).toBe(true);
+    expect(c.still).toBe(true);
+    c.input();
+    expect(c.still).toBe(false);
+  });
+
+  it("a scroll beat is still: its p moves only by scroll()", () => {
+    const c = createBeatClock(sheetOf(beat("a", "scroll", 1), beat("b", "time", 0.6)));
+    c.scroll(0.4);
+    expect(c.still).toBe(true);
+    expect(moves(c, 1)).toBe(false);
+  });
+
+  it("a beat entered backward holds at its end (no auto-advance): still once the later beats drained", () => {
+    const c = createBeatClock(threeTime());
+    c.go(1);
+    for (let i = 0; i < 30; i++) c.step(0.1);
+    c.back();
+    expect(c.still).toBe(false);
+    for (let i = 0; i < 30; i++) c.step(0.1);
+    expect(c.beat).toBe(0);
+    expect(c.still).toBe(true);
+    expect(moves(c, 10)).toBe(false);
+  });
+
+  it("a beat with a delay is not still before it starts", () => {
+    const c = createBeatClock(sheetOf(beat("a", "step", 0.6, { delay: 1 })));
+    c.step(0.5);
+    expect(c.p[0]).toBe(0);
+    expect(c.still).toBe(false);
   });
 });

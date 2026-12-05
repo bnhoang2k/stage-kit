@@ -1,5 +1,9 @@
-/** Longest step one frame may advance, seconds. src: the source site at 1cc8568, `Math.min(0.1, Math.max(0, now - last))`. */
-export const MAX_DT = 0.1;
+/**
+ * Longest step one frame may advance, seconds. src: motion-kit v0.5.0, knob `scroll.maxStep` (`dist/src/core/knob-values.js`, base 0.05;
+ * `kinds/scroll/dials.json`, `maxStepMs: 50`). motion-kit's `realClockGap` gives each value a one-frame budget of 4 seek frames
+ * (`BUDGET_MARGIN` in `dist/src/gate/self-checks.js`: "a 50 ms cap passes"), so a page on this clock passes it.
+ */
+export const MAX_DT = 0.05;
 
 /** Fixed step for seeked or stepped playback, seconds. src: 60 Hz display frame, 1/60 s. */
 export const STEP = 1 / 60;
