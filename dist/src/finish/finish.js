@@ -1,0 +1,157 @@
+import * as THREE from "three";
+import { BOX_VERT, createQuad } from "../stage/composite.js";
+import { TENT_GLSL, createBloom, levelWeights } from "./bloom.js";
+import { GRAIN_GLSL, LUMA_GLSL } from "./grain.js";
+import { PLAIN_GRADE } from "./stock.js";
+import { TONE_GLSL, TONE_ID } from "./tone.js";
+/**
+ * Steps 2 to 4 of the finishing pass, per view over the part of its box on screen. The frame holds premultiplied
+ * linear light; this un-premultiplies, adds the bloom, applies exposure and the tone curve, encodes to sRGB, then
+ * grades (contrast, saturation, lift and gain, vignette) and premultiplies again (as three's OutputPass does). Grain, dither and the white snap come last, on the stored value.
+ *
+ * The encode sits right after the tone curve, not after grain: grain takes its luma after the sRGB encode,
+ * and the dither's 1/255 is one step of the 8-bit value the canvas stores.
+ * Contrast, saturation, lift, gain and vignette then work on display values, around contrast's 0.5 pivot.
+ */
+const FILM_FRAG = /* glsl */ `
+  uniform sampler2D uFrame;
+  uniform vec2 uRes;        // canvas size, buffer px
+  uniform vec2 uWin;        // window size, CSS px
+  uniform sampler2D uBloom;
+  uniform vec2 uBloomTexel;
+  uniform float uBloomGain; // strength over the view's total level weight; 0 for no bloom
+  uniform vec4 uView;       // the view's whole box, CSS px, for the vignette
+  uniform float uExposure;
+  uniform int uTone;
+  uniform float uContrast;
+  uniform float uSaturation;
+  uniform float uLift;
+  uniform float uGain;
+  uniform float uVignette;
+  uniform float uGrain;
+  uniform uint uSeed;
+  ${LUMA_GLSL}
+  ${TONE_GLSL}
+  ${TENT_GLSL}
+  ${GRAIN_GLSL}
+  void main() {
+    vec2 uv = gl_FragCoord.xy / uRes;
+    vec4 f = texture2D(uFrame, uv);
+    float a = clamp(f.a, 0.0, 1.0);
+    vec3 c = a > 0.0 ? f.rgb / a : vec3(0.0);
+    if (uBloomGain > 0.0) c += uBloomGain * skTent9(uBloom, uv, uBloomTexel);
+    c = skTone(c * uExposure, uTone);
+    c = skEncodeSRGB(c);
+    c = (c - 0.5) * uContrast + 0.5;
+    c = mix(vec3(dot(c, SK_LUMA)), c, uSaturation);
+    c = uLift + c * (uGain - uLift);
+    // Vignette relative to the box: d is 0 at its centre and dot(d, d) is 0.5 at a corner, so the corner darkens by uVignette.
+    vec2 css = vec2(gl_FragCoord.x, uRes.y - gl_FragCoord.y) * uWin / uRes;
+    vec2 d = (css - uView.xy) / uView.zw - 0.5;
+    c *= 1.0 - uVignette * 2.0 * dot(d, d);
+    c = clamp(c, 0.0, 1.0);
+    gl_FragColor = vec4(skFilm(c * a, a, uGrain, uSeed), a);
+  }
+`;
+// A bypass view's pixels as they are: premultiplied, linear, no film.
+const RAW_FRAG = /* glsl */ `
+  uniform sampler2D uFrame;
+  uniform vec2 uRes;
+  void main() { gl_FragColor = texture2D(uFrame, gl_FragCoord.xy / uRes); }
+`;
+function intersect(a, b) {
+    const x0 = Math.max(a.x, b.x);
+    const y0 = Math.max(a.y, b.y);
+    const x1 = Math.min(a.x + a.w, b.x + b.w);
+    const y1 = Math.min(a.y + a.h, b.y + b.h);
+    return { x: x0, y: y0, w: Math.max(0, x1 - x0), h: Math.max(0, y1 - y0) };
+}
+/** The finishing pass. With `float` off no bloom pyramid is made. */
+export function createFinish(renderer, opts) {
+    const quad = createQuad();
+    const bloom = opts.float ? createBloom(quad) : null;
+    const box = { uBox: { value: new THREE.Vector4() }, uWin: { value: new THREE.Vector2() } };
+    const shared = { uFrame: { value: null }, uRes: { value: new THREE.Vector2() } };
+    const pass = (fragmentShader, uniforms) => new THREE.ShaderMaterial({ vertexShader: BOX_VERT, fragmentShader, uniforms, blending: THREE.NoBlending, depthTest: false, depthWrite: false, side: THREE.DoubleSide });
+    const film = pass(FILM_FRAG, {
+        ...box,
+        ...shared,
+        uBloom: { value: null },
+        uBloomTexel: { value: new THREE.Vector2() },
+        uBloomGain: { value: 0 },
+        uView: { value: new THREE.Vector4() },
+        uExposure: { value: 1 },
+        uTone: { value: 0 },
+        uContrast: { value: 1 },
+        uSaturation: { value: 1 },
+        uLift: { value: 0 },
+        uGain: { value: 1 },
+        uVignette: { value: 0 },
+        uGrain: { value: 0 },
+        uSeed: { value: 0 },
+    });
+    const raw = pass(RAW_FRAG, { ...box, ...shared });
+    const size = new THREE.Vector2();
+    const res = new THREE.Vector2();
+    return {
+        run(frame, views, fallback, seed) {
+            renderer.getSize(size);
+            const win = { w: size.x, h: size.y };
+            const screen = { x: 0, y: 0, w: win.w, h: win.h };
+            const shown = views
+                .map((v) => {
+                const seen = v.cutout.clip ? intersect(v.cutout.box, v.cutout.clip) : v.cutout.box;
+                return { ...v, rect: intersect(seen, screen) };
+            })
+                .filter((v) => v.rect.w > 0 && v.rect.h > 0);
+            // Everything outside the views' rects is the cleared, transparent canvas.
+            renderer.setRenderTarget(null);
+            renderer.clear(true, false, false);
+            box.uWin.value.set(win.w, win.h);
+            shared.uFrame.value = frame.texture;
+            // The canvas size, not the frame's: the governor may draw the frame smaller than the canvas, and the pass reads it by uv.
+            renderer.getDrawingBufferSize(res);
+            shared.uRes.value.copy(res);
+            const fu = film.uniforms;
+            for (const v of shown) {
+                box.uBox.value.set(v.rect.x, v.rect.y, v.rect.w, v.rect.h);
+                if (v.finish === "bypass") {
+                    quad.draw(renderer, raw, null);
+                    continue;
+                }
+                const g = v.finish === "plain" ? PLAIN_GRADE : v.grade;
+                const weights = levelWeights(g.bloom.radius);
+                const total = weights.reduce((s, w) => s + w, 0);
+                // 1. This view's own bloom: its pyramid is built from its rect alone and lands on it alone.
+                const bv = { rect: v.rect, threshold: g.bloom.threshold, weights };
+                const glow = bloom && !fallback && g.bloom.strength > 0 ? bloom.run(renderer, frame, bv, win) : null;
+                const blooms = glow !== null && total > 0;
+                // 2 to 4, over the view's on-screen rect.
+                fu["uBloom"].value = blooms ? glow.texture : null;
+                if (blooms)
+                    (fu["uBloomTexel"]?.value).set(1 / glow.width, 1 / glow.height);
+                fu["uBloomGain"].value = blooms ? g.bloom.strength / total : 0;
+                (fu["uView"]?.value).set(v.cutout.box.x, v.cutout.box.y, v.cutout.box.w, v.cutout.box.h);
+                fu["uExposure"].value = g.exposure;
+                fu["uTone"].value = TONE_ID[g.tone];
+                fu["uContrast"].value = g.contrast;
+                fu["uSaturation"].value = g.saturation;
+                fu["uLift"].value = g.lift;
+                fu["uGain"].value = g.gain;
+                fu["uVignette"].value = g.vignette;
+                fu["uGrain"].value = g.grain;
+                fu["uSeed"].value = seed >>> 0;
+                quad.draw(renderer, film, null);
+            }
+        },
+        get bloomRuns() {
+            return bloom?.runs ?? 0;
+        },
+        dispose() {
+            bloom?.dispose();
+            film.dispose();
+            raw.dispose();
+            quad.dispose();
+        },
+    };
+}
