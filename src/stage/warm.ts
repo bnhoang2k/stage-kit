@@ -1,7 +1,6 @@
 // Warm-up and the parking distances. Warm-up draws a scene before its first visible frame, so every shader it needs is compiled ahead
 // and the first frame does not stall. The stage runs it when a view comes within one screen of what the canvas draws: the window plus
 // the riding canvas's margin above and below it (the drawn band). Parking measures from the same band.
-// src: a frame-by-frame study of a reference slide deck: its shader pre-warming and its off-screen resource parking.
 import type * as THREE from "three";
 import { createBeatClock } from "../clock/beat-clock.js";
 import type { BeatClock } from "../clock/beat-clock.js";
@@ -12,12 +11,12 @@ export const PARK_SCREENS = 2;
 /** A view within this many window heights of the window is warmed. Warm-up: a view within about one screen. */
 export const WARM_SCREENS = 1;
 /**
- * Where in a beat a warm draw sits: its start and its middle. src: each beat's start and middle; 0.5 is the deck study, "once at full beat progress and once at 0.5".
+ * Where in a beat a warm draw sits: its start and its middle. Once at the beat's start and once at 0.5.
  */
 export const WARM_BEAT_AT = [0, 0.5] as const;
-/** The hand-off progress values a warm draw uses. src: the deck study, "transition probe p [0.2,0.5,0.8]". */
+/** The hand-off progress values a warm draw uses. */
 export const WARM_PROBES = [0.2, 0.5, 0.8] as const;
-/** The step a warm draw gives a scene, seconds. src: the deck study, "steps by 1e-4 s". */
+/** The step a warm draw gives a scene, seconds. */
 export const WARM_DT = 1e-4;
 
 /**
@@ -60,7 +59,7 @@ export type WarmView = {
 
 /**
  * A fresh clock put at the start (`at` 0) or part-way (`at` 0.5) through beat `beat`, every earlier beat complete, then given one
- * step of `WARM_DT`. src: the deck study, "resets state to complete, steps by 1e-4 s and renders".
+ * step of `WARM_DT`. The draw resets the state to complete, steps by 1e-4 s and renders.
  */
 export function clockAt(sheet: CueSheet, beat: number, at: number): BeatClock {
   const c = createBeatClock(sheet);

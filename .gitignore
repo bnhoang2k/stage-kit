@@ -3,3 +3,4 @@ dist/
 out/
 .DS_Store
 test-results/
+bars/*/film/*.mp4

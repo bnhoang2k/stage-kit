@@ -2,7 +2,7 @@ import type { Check } from "./check.js";
 import { readState, showView } from "./check.js";
 import { compareStills } from "./handoff-read.js";
 
-/** src: spec "Checks", `reverse-mirror` (the same 1/255 as `endpoint-identity`: both compare two pictures of one view target). */
+/** The tolerance (the same 1/255 as `endpoint-identity`: both compare two pictures of one view target). */
 const TOLERANCE = 1 / 255;
 
 /** src: `test/pages/handoff.test.ts` `reverse-mirror` (0.3 and 0.7). Not 0.5: there a reverse and a forward run are the same picture with no mirror at all. */

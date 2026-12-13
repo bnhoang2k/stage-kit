@@ -1,9 +1,8 @@
 import * as THREE from "three";
 
-// src: a frame-by-frame study of a reference slide deck: "total pixels are capped to about 2560x1600".
-// The deck also capped the device ratio at 2. The stage does not: it draws at the device's own ratio (a deliberate choice: phones draw at
-// their own ratio), so a dpr-3 phone draws as sharp as its screen. The pixel count is the window's: the deck's canvas was the window, and
-// the riding canvas's margin is not counted, so a margin never softens the picture.
+// Total pixels are capped to about 2560x1600. The device ratio is not capped at 2: it draws at the device's own ratio (a deliberate choice: phones draw at
+// their own ratio), so a dpr-3 phone draws as sharp as its screen. The pixel count is the window's: the riding canvas's margin is not
+// counted, so a margin never softens the picture.
 const MAX_PIXELS = 2560 * 1600;
 
 /** Samples for a view target where multisampled float buffers work. 4-sample MSAA. */

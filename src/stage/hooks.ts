@@ -1,7 +1,7 @@
 import type { Sampler } from "../probe/sampler.js";
 import type { InputEvent } from "./input-log.js";
 
-/** What motion-kit's `window.__state()` returns (motion-kit `kinds/choreo/rules.md`, REFERENCE.md "The objects a page reports"). */
+/** What motion-kit's `window.__state()` returns (REFERENCE.md "The objects a page reports"). */
 export type SeekState = {
   values: Record<string, number>;
   events: Record<string, number>;
@@ -12,6 +12,12 @@ export type SeekState = {
 /** The part of the stage the hooks reach. The stage supplies it; this file touches no stage state itself. */
 export type HookHost = {
   seek(ms: number, log?: readonly InputEvent[]): Promise<void>;
+  /** A seek that goes on from where the last seek or step left the page, drawing once at `ms`. Rejects with a RangeError for a time behind it. */
+  stepTo(ms: number): Promise<void>;
+  /** The renderer's program count (`renderer.info.programs.length`). */
+  programs(): number;
+  /** The state of the page's film (`Stage.film`): "off" when it has none or it is off. */
+  film(): string;
   seekScene(sceneId: string, beat: number, t: number): void;
   handoff(id: string, p: number | null, reverse: boolean): boolean;
   input(events: InputEvent[]): void;
@@ -67,6 +73,16 @@ export function installHooks(host: HookHost, flags: HookFlags, win: Window): () 
       probe: host.probe,
       /** Resolves once the seek has drawn: at once when no work is pending, later when it held at the pending barrier. */
       seek: (ms: number) => host.seek(ms),
+      /**
+       * Forward only: goes on from the last seek or step and draws once at `ms`, so a film of N frames costs N short runs, not N replays from 0.
+       * The frame equals the one `seek(ms)` draws. A time behind the page rejects; after anything that is not a seek (a still, a fed event) or
+       * a step that was not a whole 1/60 s one, it replays from 0 as `seek` does.
+       */
+      stepTo: (ms: number) => host.stepTo(ms),
+      /** The renderer's program count now. It only grows: a recorder reads it to see which frames compile a shader. */
+      programs: () => host.programs(),
+      /** The film's state now: "video", "live", "video-final" or "off". A test, seek or headless page runs no film, so it reads "off". */
+      film: () => host.film(),
       seekScene: (sceneId: string, beat: number, t: number) => host.seekScene(sceneId, beat, t),
       /** Holds hand-off `id` at progress `p` (a reverse run at its own progress `p`), or with null lets it go on. */
       handoff: (id: string, p: number | null, reverse = false) => host.handoff(id, p, reverse),

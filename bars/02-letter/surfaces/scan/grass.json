@@ -1,0 +1,34 @@
+{
+  "set": "grass",
+  "polyhaven_id": "leafy_grass",
+  "name": "Leafy Grass",
+  "author": "Charlotte Baglioni",
+  "licence": "CC0",
+  "licence_url": "https://polyhaven.com/license",
+  "page": "https://polyhaven.com/a/leafy_grass",
+  "source_files": {
+    "Diffuse": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/leafy_grass/leafy_grass_diff_2k.jpg",
+    "AO": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/leafy_grass/leafy_grass_ao_2k.jpg",
+    "Normal (GL)": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/leafy_grass/leafy_grass_nor_gl_2k.jpg",
+    "Rough": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/leafy_grass/leafy_grass_rough_2k.jpg"
+  },
+  "source_md5": {
+    "Diffuse": "8014f4dace676a62ed71b3dd76119dae",
+    "AO": "f25065162a26693b29a10587582df688",
+    "Normal (GL)": "ea5e91abe01dc5e5d7028c68c3bc9194",
+    "Rough": "b5c551ed91162aab5afbfb03b73ae3f5"
+  },
+  "fetched": "2026-12-11",
+  "metres": 2,
+  "files": {
+    "color": "grass_color.webp",
+    "normal": "grass_normal.webp",
+    "rough": "grass_rough.webp"
+  },
+  "packing": "colour: the diffuse with its AO multiplied in (in linear light), sRGB; normal: the OpenGL normal as it is; rough: the roughness in every channel. Each resized from 2048 to 1024 px (Lanczos), WebP.",
+  "size_px": 1024,
+  "linear_mean": [0.2398, 0.1766, 0.0791],
+  "linear_mean_of": "the colour picture (AO multiplied in), linear light",
+  "used_by": "the kit coast's ground (scene/kitcoast.ts, ?look=kit-sun only)",
+  "made_by": "scan/pack_grass.py (PIL, WebP quality 85 colour and roughness, 90 normal)"
+}

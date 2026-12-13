@@ -1,0 +1,28 @@
+{
+  "set": "rubble",
+  "polyhaven_id": "rustic_stone_wall",
+  "name": "Rustic Stone Wall",
+  "author": "Dimitrios Savva",
+  "licence": "CC0",
+  "licence_url": "https://polyhaven.com/license",
+  "page": "https://polyhaven.com/a/rustic_stone_wall",
+  "source_files": {
+    "Diffuse": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rustic_stone_wall/rustic_stone_wall_diff_1k.jpg",
+    "AO": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rustic_stone_wall/rustic_stone_wall_ao_1k.jpg",
+    "Displacement": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rustic_stone_wall/rustic_stone_wall_disp_1k.jpg",
+    "Rough": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rustic_stone_wall/rustic_stone_wall_rough_1k.jpg"
+  },
+  "fetched": "2026-12-10",
+  "metres": 1.52,
+  "files": {
+    "detail": "rubble_detail.webp"
+  },
+  "packing": "a detail map: R tone (linear luminance over its mean, times 0.5, clipped at 0.85), G ambient occlusion, B height",
+  "size_px": 1024,
+  "rolled_rows": 167,
+  "rolled_why": "rolled down so a full-width bed joint lies on the tile edge; the shader shifts each tile row along the wall without a seam",
+  "mean_luminance": 0.4987,
+  "mean_luminance_of": "the R (tone) channel, 0 to 1",
+  "bytes": 194322,
+  "made_by": "a packing script, PIL, WebP quality 80"
+}

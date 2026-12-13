@@ -18,8 +18,18 @@ afterAll(async () => {
 });
 
 const PAGE = "/test/pages/fixtures/idle.html";
-/** How long the fixture takes to come to rest after load: its first frames build and draw the view. Generous for software GL. */
+/** How long the tests that expect the stage to stay awake wait after load before they count its frames. */
 const SETTLE_MS = 800;
+/** How long a stage may take to fall asleep before a test calls it awake for good: long, so a loaded machine's slow first frames still fit. */
+const SLEEP_LIMIT_MS = 15_000;
+
+/**
+ * Waits until the stage reports it sleeps (`state().asleep`), not a fixed time: under load the fixture's first frames can outlast any fixed wait,
+ * and a count taken then reads those frames. A stage that never sleeps fails here on the limit.
+ */
+async function settle(h: PageHandle): Promise<void> {
+  await h.page.waitForFunction("window.__stage.state().asleep === true", undefined, { timeout: SLEEP_LIMIT_MS, polling: 50 });
+}
 
 async function open(query = ""): Promise<PageHandle> {
   const h = await openPage(`${server.url}${PAGE}?stage-test&headless${query ? `&${query}` : ""}`, { viewport: { width: 1280, height: 720 } });
@@ -37,6 +47,8 @@ async function over(h: PageHandle, ms: number): Promise<Count> {
   return { frames: b.frames - a.frames, draws: b.draws - a.draws };
 }
 const pageT = (h: PageHandle): Promise<number> => h.page.evaluate("window.__stage.state().t");
+/** The grain and dither seed of the last finishing pass. */
+const grainSeed = (h: PageHandle): Promise<number> => h.page.evaluate("window.__stage.state().grainSeed");
 type ViewBox = { box: { x: number; y: number } | null; rect: { x: number; y: number } };
 const boxes = (h: PageHandle): Promise<ViewBox> =>
   h.page.evaluate(() => {
@@ -49,7 +61,7 @@ describe("idle: the stage sleeps at rest", () => {
   it("at rest the stage requests no frame and makes no draw call for a second", async () => {
     const h = await open();
     try {
-      await h.page.waitForTimeout(SETTLE_MS);
+      await settle(h);
       expect(await over(h, 1000)).toEqual({ frames: 0, draws: 0 });
     } finally {
       await h.close();
@@ -59,7 +71,7 @@ describe("idle: the stage sleeps at rest", () => {
   it("while it sleeps the page clock follows the wall clock", async () => {
     const h = await open();
     try {
-      await h.page.waitForTimeout(SETTLE_MS);
+      await settle(h);
       const t0 = await pageT(h);
       await h.page.waitForTimeout(1000);
       const t1 = await pageT(h);
@@ -73,7 +85,7 @@ describe("idle: the stage sleeps at rest", () => {
   it("a flag set while it sleeps is logged at the wall-clock page time, wakes it to draw the change, and it sleeps again", async () => {
     const h = await open();
     try {
-      await h.page.waitForTimeout(SETTLE_MS);
+      await settle(h);
       const renders0 = (await h.page.evaluate("window.__fx.log.renders")) as number;
       const t0 = await pageT(h);
       await h.page.waitForTimeout(500);
@@ -98,7 +110,7 @@ describe("idle: the stage sleeps at rest", () => {
   it("a scroll while it sleeps wakes it: the drawn box follows the placeholder, then it sleeps again", async () => {
     const h = await open();
     try {
-      await h.page.waitForTimeout(SETTLE_MS);
+      await settle(h);
       await h.page.evaluate(() => scrollTo({ top: 200, behavior: "instant" }));
       await h.page.waitForTimeout(500);
       const b = await boxes(h);
@@ -113,7 +125,7 @@ describe("idle: the stage sleeps at rest", () => {
   it("a style change that moves the placeholder wakes it, and the drawn box follows", async () => {
     const h = await open();
     try {
-      await h.page.waitForTimeout(SETTLE_MS);
+      await settle(h);
       await h.page.evaluate(() => void ((document.getElementById("wrap") as HTMLElement).style.left = "140px"));
       await h.page.waitForTimeout(300);
       const b = await boxes(h);
@@ -127,7 +139,7 @@ describe("idle: the stage sleeps at rest", () => {
   it("a CSS transition that moves the placeholder's parent keeps it awake while it runs, so the drawn box follows every frame", async () => {
     const h = await open();
     try {
-      await h.page.waitForTimeout(SETTLE_MS);
+      await settle(h);
       await h.page.evaluate(() => {
         const wrap = document.getElementById("wrap") as HTMLElement;
         wrap.style.transition = "left 800ms linear";
@@ -171,7 +183,7 @@ describe("idle: the stage sleeps at rest", () => {
     }
     const resting = await open("player=rest");
     try {
-      await resting.page.waitForTimeout(SETTLE_MS);
+      await settle(resting);
       expect(await over(resting, 1000)).toEqual({ frames: 0, draws: 0 });
     } finally {
       await resting.close();
@@ -188,10 +200,49 @@ describe("idle: the stage sleeps at rest", () => {
     }
   });
 
+  it("ambient motion: a view that answers `rest` keeps one grain seed frame to frame, and the stage stays awake", async () => {
+    const h = await open("sway");
+    try {
+      await h.page.waitForTimeout(SETTLE_MS);
+      const s0 = await grainSeed(h);
+      const run = await over(h, 500);
+      expect(run.frames).toBeGreaterThan(5);
+      expect(await grainSeed(h)).toBe(s0);
+    } finally {
+      await h.close();
+    }
+  });
+
+  it("real change: a view that answers neither `same` nor `rest` gets a new grain seed every frame", async () => {
+    const h = await open("move");
+    try {
+      await h.page.waitForTimeout(SETTLE_MS);
+      const s0 = await grainSeed(h);
+      const run = await over(h, 500);
+      expect(run.frames).toBeGreaterThan(5);
+      expect((await grainSeed(h)) - s0).toBeGreaterThan(5);
+    } finally {
+      await h.close();
+    }
+  });
+
+  it("`restGrain: \"live\"`: a view whose rest motion covers the picture keeps live grain", async () => {
+    const h = await open("sway=live");
+    try {
+      await h.page.waitForTimeout(SETTLE_MS);
+      const s0 = await grainSeed(h);
+      const run = await over(h, 500);
+      expect(run.frames).toBeGreaterThan(5);
+      expect((await grainSeed(h)) - s0).toBeGreaterThan(5);
+    } finally {
+      await h.close();
+    }
+  });
+
   it("a hidden tab while it sleeps: the hidden time is not counted on the page clock", async () => {
     const h = await open();
     try {
-      await h.page.waitForTimeout(SETTLE_MS);
+      await settle(h);
       const d = await h.page.evaluate(async () => {
         const w = window as unknown as { __stage: { state(): { t: number } } };
         const t0 = w.__stage.state().t;
@@ -211,9 +262,12 @@ describe("idle: the stage sleeps at rest", () => {
   it("a seek after a rest and a flag lands the picture live play had", async () => {
     const h = await open();
     try {
-      await h.page.waitForTimeout(SETTLE_MS);
+      await settle(h);
+      const renders0 = (await h.page.evaluate("window.__fx.log.renders")) as number;
       await h.page.evaluate("window.__fx.stage.setFlag('open', true)");
-      await h.page.waitForTimeout(SETTLE_MS);
+      // the flag wakes it: wait for the frame that draws the change, then for sleep again
+      await h.page.waitForFunction(`window.__fx.log.renders > ${renders0}`, undefined, { timeout: SLEEP_LIMIT_MS, polling: 50 });
+      await settle(h);
       const center = (): Promise<number[]> =>
         h.page.evaluate(() => {
           const t = (window as unknown as { __stage: { target(id: string): { w: number; h: number; data: ArrayLike<number> } | null } }).__stage.target("a");

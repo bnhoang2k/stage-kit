@@ -1,0 +1,3910 @@
+{
+  "pack": "lane_ground",
+  "units_per_metre": 0.2364687,
+  "pieces": {
+    "LaneGround": {
+      "frame": {
+        "axes": "gltf",
+        "origin": "the channel's middle (town x -2.6) at the pavement's level (town y -8.82) on the end wall's face (town z -34); +z toward the camera"
+      },
+      "recipe": {
+        "kind": "assembly",
+        "source": "bars/02-letter/models/lane/lane_ground_build.py: no model-kit bar covers a street; built from the assembly rules"
+      },
+      "listed": [
+        {
+          "id": "g01",
+          "text": "The end wall across the lane: a plane of coursed ashlar, with the culvert's round hole",
+          "source": "The code's wall (street.ts): 15.0 m wide, 5.7 m over the pavement, 2.54 m deep, at 0.2364687 units a metre. Its courses are the paint-kit ashlar picture. min_thickness is its depth.",
+          "min_thickness": 2.537
+        },
+        {
+          "id": "g02",
+          "text": "Coping: separate stones on the wall's top, standing 0.254 m proud",
+          "source": "The code's coping (0.381 m thick, 0.254 m proud); the 0.9 m depth and the 0.8 to 1.2 m lengths are a choice. Mortared, so bonded. min_thickness is its thickness.",
+          "min_thickness": 0.381,
+          "held": "bonded"
+        },
+        {
+          "id": "g03",
+          "text": "The culvert's arch ring: 33 cut voussoirs and a keystone standing 60 mm proud",
+          "source": "Ring 0.55 m deep for a 4.65 m span (span over ring 8.5, under the APTI screening limit of about 20 for a semicircle); ring stones 0.44 m at the soffit, 0.6 m into the wall (Building Construction: 1 to 2 ft wide, 1 to 3 ft deep). Mortared into the wall, so bonded. min_thickness is the ring's depth.",
+          "min_thickness": 0.55,
+          "held": "bonded"
+        },
+        {
+          "id": "g04",
+          "text": "The culvert's barrel: three rings of 33 stones behind the arch, joints staggered",
+          "source": "A modelling choice (lane/SIZES.md). The bore is the code pipe's (PIPE_R, 2.326 m), so the code pipe carries on from it. Built into the wall's mass, so bonded. min_thickness is the ring's depth.",
+          "min_thickness": 0.55,
+          "held": "bonded"
+        },
+        {
+          "id": "g05",
+          "text": "Benching: the channel's two sides carried into the barrel at the kerbs' level",
+          "source": "A modelling choice (lane/SIZES.md). Laid on the barrel's stones and mortared, so bonded. min_thickness is the thin edge by the bore.",
+          "min_thickness": 0.02,
+          "held": "bonded"
+        },
+        {
+          "id": "g06",
+          "text": "Plinth course at the wall's foot, 0.45 m over the street, 60 mm proud",
+          "source": "A modelling choice (lane/SIZES.md). Set against the wall's face in mortar, so bonded; their feet sit on a 1 mm bed over the road and the pavement, which are laid up to them. min_thickness is its projection.",
+          "min_thickness": 0.06,
+          "held": "bonded"
+        },
+        {
+          "id": "c01",
+          "text": "The channel's bed under the water",
+          "source": "A modelling choice (lane/SIZES.md). 0.126 m slab, under the water, never seen clearly. min_thickness is its thickness.",
+          "min_thickness": 0.126
+        },
+        {
+          "id": "c02",
+          "text": "The channel's walls: one course of large stones each side",
+          "source": "A modelling choice (lane/SIZES.md). 0.31 m high, 0.4 m deep, 0.9 to 1.4 m long. min_thickness is the course height.",
+          "min_thickness": 0.31
+        },
+        {
+          "id": "c03",
+          "text": "The channel's lip: a 150 mm stone on each wall, standing 25 mm over the water's edge",
+          "source": "A modelling choice (lane/SIZES.md). min_thickness is its height.",
+          "min_thickness": 0.15
+        },
+        {
+          "id": "k01",
+          "text": "Kerbs: on edge (250 x 300 mm) on the pavement's side, laid flat (250 x 156 mm) on the road's",
+          "source": "Edinburgh detail 11002, natural stone road kerb 150 x 300 mm; stone kerbs are sold 300 x 150 x 600 to 1200 mm (CED). 200 mm wide, its face flush with the lip's. Lengths 0.45 to 1.05 m; each settled on its own (top +-5 mm at each end), worn round 12 to 30 mm, and some with a lost corner over the water. Bedded on the lip in mortar, so bonded. min_thickness is the flat kerb's height.",
+          "min_thickness": 0.156,
+          "held": "bonded"
+        },
+        {
+          "id": "r01",
+          "text": "The road: one slab whose setts are the paint-kit picture, with a 50 mm parabolic crown",
+          "source": "A modelling choice (lane/SIZES.md). min_thickness is its thickness at the edge.",
+          "min_thickness": 0.231
+        },
+        {
+          "id": "r02",
+          "text": "One row of real setts along the road-side kerb",
+          "source": "Granite setts are sold 100 to 200 mm on plan and 100 mm deep (CED, London Stone); 140 x 200 to 250 x 131 mm here, the larger old size. Bedded on the lip, so bonded. min_thickness is the depth.",
+          "min_thickness": 0.13,
+          "held": "bonded"
+        },
+        {
+          "id": "p01",
+          "text": "The pavement: one slab whose flags are the paint-kit picture, rising 1 in 80 to the houses",
+          "source": "A modelling choice (lane/SIZES.md). Flags are sold 600 to 900 mm, 63 mm thick (Aggregate Industries); the slab is 0.15 m with its bed. min_thickness is its thickness.",
+          "min_thickness": 0.15
+        }
+      ],
+      "parts": [
+        {
+          "name": "base_wall",
+          "listed": "g01",
+          "shape": "extrude",
+          "on": null,
+          "group": "g01",
+          "role": "solid"
+        },
+        {
+          "name": "coping_01",
+          "listed": "g02",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "g02",
+          "role": "solid"
+        },
+        {
+          "name": "coping_02",
+          "listed": "g02",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "g02",
+          "role": "solid"
+        },
+        {
+          "name": "coping_03",
+          "listed": "g02",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "g02",
+          "role": "solid"
+        },
+        {
+          "name": "coping_04",
+          "listed": "g02",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "g02",
+          "role": "solid"
+        },
+        {
+          "name": "coping_05",
+          "listed": "g02",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "g02",
+          "role": "solid"
+        },
+        {
+          "name": "coping_06",
+          "listed": "g02",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "g02",
+          "role": "solid"
+        },
+        {
+          "name": "coping_07",
+          "listed": "g02",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "g02",
+          "role": "solid"
+        },
+        {
+          "name": "coping_08",
+          "listed": "g02",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "g02",
+          "role": "solid"
+        },
+        {
+          "name": "coping_09",
+          "listed": "g02",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "g02",
+          "role": "solid"
+        },
+        {
+          "name": "coping_10",
+          "listed": "g02",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "g02",
+          "role": "solid"
+        },
+        {
+          "name": "coping_11",
+          "listed": "g02",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "g02",
+          "role": "solid"
+        },
+        {
+          "name": "coping_12",
+          "listed": "g02",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "g02",
+          "role": "solid"
+        },
+        {
+          "name": "coping_13",
+          "listed": "g02",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "g02",
+          "role": "solid"
+        },
+        {
+          "name": "coping_14",
+          "listed": "g02",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "g02",
+          "role": "solid"
+        },
+        {
+          "name": "coping_15",
+          "listed": "g02",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "g02",
+          "role": "solid"
+        },
+        {
+          "name": "keystone",
+          "listed": "g03",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "g03",
+          "role": "solid"
+        },
+        {
+          "name": "voussoir_01",
+          "listed": "g03",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "g03",
+          "role": "solid"
+        },
+        {
+          "name": "voussoir_02",
+          "listed": "g03",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "g03",
+          "role": "solid"
+        },
+        {
+          "name": "voussoir_03",
+          "listed": "g03",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "g03",
+          "role": "solid"
+        },
+        {
+          "name": "voussoir_04",
+          "listed": "g03",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "g03",
+          "role": "solid"
+        },
+        {
+          "name": "voussoir_05",
+          "listed": "g03",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "g03",
+          "role": "solid"
+        },
+        {
+          "name": "voussoir_06",
+          "listed": "g03",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "g03",
+          "role": "solid"
+        },
+        {
+          "name": "voussoir_07",
+          "listed": "g03",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "g03",
+          "role": "solid"
+        },
+        {
+          "name": "voussoir_08",
+          "listed": "g03",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "g03",
+          "role": "solid"
+        },
+        {
+          "name": "voussoir_09",
+          "listed": "g03",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "g03",
+          "role": "solid"
+        },
+        {
+          "name": "voussoir_10",
+          "listed": "g03",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "g03",
+          "role": "solid"
+        },
+        {
+          "name": "voussoir_11",
+          "listed": "g03",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "g03",
+          "role": "solid"
+        },
+        {
+          "name": "voussoir_12",
+          "listed": "g03",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "g03",
+          "role": "solid"
+        },
+        {
+          "name": "voussoir_13",
+          "listed": "g03",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "g03",
+          "role": "solid"
+        },
+        {
+          "name": "voussoir_14",
+          "listed": "g03",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "g03",
+          "role": "solid"
+        },
+        {
+          "name": "voussoir_15",
+          "listed": "g03",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "g03",
+          "role": "solid"
+        },
+        {
+          "name": "voussoir_16",
+          "listed": "g03",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "g03",
+          "role": "solid"
+        },
+        {
+          "name": "voussoir_17",
+          "listed": "g03",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "g03",
+          "role": "solid"
+        },
+        {
+          "name": "voussoir_18",
+          "listed": "g03",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "g03",
+          "role": "solid"
+        },
+        {
+          "name": "voussoir_19",
+          "listed": "g03",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "g03",
+          "role": "solid"
+        },
+        {
+          "name": "voussoir_20",
+          "listed": "g03",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "g03",
+          "role": "solid"
+        },
+        {
+          "name": "voussoir_21",
+          "listed": "g03",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "g03",
+          "role": "solid"
+        },
+        {
+          "name": "voussoir_22",
+          "listed": "g03",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "g03",
+          "role": "solid"
+        },
+        {
+          "name": "voussoir_23",
+          "listed": "g03",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "g03",
+          "role": "solid"
+        },
+        {
+          "name": "voussoir_24",
+          "listed": "g03",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "g03",
+          "role": "solid"
+        },
+        {
+          "name": "voussoir_25",
+          "listed": "g03",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "g03",
+          "role": "solid"
+        },
+        {
+          "name": "voussoir_26",
+          "listed": "g03",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "g03",
+          "role": "solid"
+        },
+        {
+          "name": "voussoir_27",
+          "listed": "g03",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "g03",
+          "role": "solid"
+        },
+        {
+          "name": "voussoir_28",
+          "listed": "g03",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "g03",
+          "role": "solid"
+        },
+        {
+          "name": "voussoir_29",
+          "listed": "g03",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "g03",
+          "role": "solid"
+        },
+        {
+          "name": "voussoir_30",
+          "listed": "g03",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "g03",
+          "role": "solid"
+        },
+        {
+          "name": "voussoir_31",
+          "listed": "g03",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "g03",
+          "role": "solid"
+        },
+        {
+          "name": "voussoir_32",
+          "listed": "g03",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "g03",
+          "role": "solid"
+        },
+        {
+          "name": "barrel_1_01",
+          "listed": "g04",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "g04",
+          "role": "solid"
+        },
+        {
+          "name": "barrel_1_02",
+          "listed": "g04",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "g04",
+          "role": "solid"
+        },
+        {
+          "name": "barrel_1_03",
+          "listed": "g04",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "g04",
+          "role": "solid"
+        },
+        {
+          "name": "barrel_1_04",
+          "listed": "g04",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "g04",
+          "role": "solid"
+        },
+        {
+          "name": "barrel_1_05",
+          "listed": "g04",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "g04",
+          "role": "solid"
+        },
+        {
+          "name": "barrel_1_06",
+          "listed": "g04",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "g04",
+          "role": "solid"
+        },
+        {
+          "name": "barrel_1_07",
+          "listed": "g04",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "g04",
+          "role": "solid"
+        },
+        {
+          "name": "barrel_1_08",
+          "listed": "g04",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "g04",
+          "role": "solid"
+        },
+        {
+          "name": "barrel_1_09",
+          "listed": "g04",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "g04",
+          "role": "solid"
+        },
+        {
+          "name": "barrel_1_10",
+          "listed": "g04",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "g04",
+          "role": "solid"
+        },
+        {
+          "name": "barrel_1_11",
+          "listed": "g04",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "g04",
+          "role": "solid"
+        },
+        {
+          "name": "barrel_1_12",
+          "listed": "g04",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "g04",
+          "role": "solid"
+        },
+        {
+          "name": "barrel_1_13",
+          "listed": "g04",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "g04",
+          "role": "solid"
+        },
+        {
+          "name": "barrel_1_14",
+          "listed": "g04",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "g04",
+          "role": "solid"
+        },
+        {
+          "name": "barrel_1_15",
+          "listed": "g04",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "g04",
+          "role": "solid"
+        },
+        {
+          "name": "barrel_1_16",
+          "listed": "g04",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "g04",
+          "role": "solid"
+        },
+        {
+          "name": "barrel_1_17",
+          "listed": "g04",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "g04",
+          "role": "solid"
+        },
+        {
+          "name": "barrel_1_18",
+          "listed": "g04",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "g04",
+          "role": "solid"
+        },
+        {
+          "name": "barrel_1_19",
+          "listed": "g04",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "g04",
+          "role": "solid"
+        },
+        {
+          "name": "barrel_1_20",
+          "listed": "g04",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "g04",
+          "role": "solid"
+        },
+        {
+          "name": "barrel_1_21",
+          "listed": "g04",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "g04",
+          "role": "solid"
+        },
+        {
+          "name": "barrel_1_22",
+          "listed": "g04",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "g04",
+          "role": "solid"
+        },
+        {
+          "name": "barrel_1_23",
+          "listed": "g04",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "g04",
+          "role": "solid"
+        },
+        {
+          "name": "barrel_1_24",
+          "listed": "g04",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "g04",
+          "role": "solid"
+        },
+        {
+          "name": "barrel_1_25",
+          "listed": "g04",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "g04",
+          "role": "solid"
+        },
+        {
+          "name": "barrel_1_26",
+          "listed": "g04",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "g04",
+          "role": "solid"
+        },
+        {
+          "name": "barrel_1_27",
+          "listed": "g04",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "g04",
+          "role": "solid"
+        },
+        {
+          "name": "barrel_1_28",
+          "listed": "g04",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "g04",
+          "role": "solid"
+        },
+        {
+          "name": "barrel_1_29",
+          "listed": "g04",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "g04",
+          "role": "solid"
+        },
+        {
+          "name": "barrel_1_30",
+          "listed": "g04",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "g04",
+          "role": "solid"
+        },
+        {
+          "name": "barrel_1_31",
+          "listed": "g04",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "g04",
+          "role": "solid"
+        },
+        {
+          "name": "barrel_1_32",
+          "listed": "g04",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "g04",
+          "role": "solid"
+        },
+        {
+          "name": "barrel_1_33",
+          "listed": "g04",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "g04",
+          "role": "solid"
+        },
+        {
+          "name": "barrel_2_01",
+          "listed": "g04",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "g04",
+          "role": "solid"
+        },
+        {
+          "name": "barrel_2_02",
+          "listed": "g04",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "g04",
+          "role": "solid"
+        },
+        {
+          "name": "barrel_2_03",
+          "listed": "g04",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "g04",
+          "role": "solid"
+        },
+        {
+          "name": "barrel_2_04",
+          "listed": "g04",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "g04",
+          "role": "solid"
+        },
+        {
+          "name": "barrel_2_05",
+          "listed": "g04",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "g04",
+          "role": "solid"
+        },
+        {
+          "name": "barrel_2_06",
+          "listed": "g04",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "g04",
+          "role": "solid"
+        },
+        {
+          "name": "barrel_2_07",
+          "listed": "g04",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "g04",
+          "role": "solid"
+        },
+        {
+          "name": "barrel_2_08",
+          "listed": "g04",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "g04",
+          "role": "solid"
+        },
+        {
+          "name": "barrel_2_09",
+          "listed": "g04",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "g04",
+          "role": "solid"
+        },
+        {
+          "name": "barrel_2_10",
+          "listed": "g04",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "g04",
+          "role": "solid"
+        },
+        {
+          "name": "barrel_2_11",
+          "listed": "g04",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "g04",
+          "role": "solid"
+        },
+        {
+          "name": "barrel_2_12",
+          "listed": "g04",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "g04",
+          "role": "solid"
+        },
+        {
+          "name": "barrel_2_13",
+          "listed": "g04",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "g04",
+          "role": "solid"
+        },
+        {
+          "name": "barrel_2_14",
+          "listed": "g04",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "g04",
+          "role": "solid"
+        },
+        {
+          "name": "barrel_2_15",
+          "listed": "g04",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "g04",
+          "role": "solid"
+        },
+        {
+          "name": "barrel_2_16",
+          "listed": "g04",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "g04",
+          "role": "solid"
+        },
+        {
+          "name": "barrel_2_17",
+          "listed": "g04",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "g04",
+          "role": "solid"
+        },
+        {
+          "name": "barrel_2_18",
+          "listed": "g04",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "g04",
+          "role": "solid"
+        },
+        {
+          "name": "barrel_2_19",
+          "listed": "g04",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "g04",
+          "role": "solid"
+        },
+        {
+          "name": "barrel_2_20",
+          "listed": "g04",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "g04",
+          "role": "solid"
+        },
+        {
+          "name": "barrel_2_21",
+          "listed": "g04",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "g04",
+          "role": "solid"
+        },
+        {
+          "name": "barrel_2_22",
+          "listed": "g04",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "g04",
+          "role": "solid"
+        },
+        {
+          "name": "barrel_2_23",
+          "listed": "g04",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "g04",
+          "role": "solid"
+        },
+        {
+          "name": "barrel_2_24",
+          "listed": "g04",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "g04",
+          "role": "solid"
+        },
+        {
+          "name": "barrel_2_25",
+          "listed": "g04",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "g04",
+          "role": "solid"
+        },
+        {
+          "name": "barrel_2_26",
+          "listed": "g04",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "g04",
+          "role": "solid"
+        },
+        {
+          "name": "barrel_2_27",
+          "listed": "g04",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "g04",
+          "role": "solid"
+        },
+        {
+          "name": "barrel_2_28",
+          "listed": "g04",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "g04",
+          "role": "solid"
+        },
+        {
+          "name": "barrel_2_29",
+          "listed": "g04",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "g04",
+          "role": "solid"
+        },
+        {
+          "name": "barrel_2_30",
+          "listed": "g04",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "g04",
+          "role": "solid"
+        },
+        {
+          "name": "barrel_2_31",
+          "listed": "g04",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "g04",
+          "role": "solid"
+        },
+        {
+          "name": "barrel_2_32",
+          "listed": "g04",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "g04",
+          "role": "solid"
+        },
+        {
+          "name": "barrel_2_33",
+          "listed": "g04",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "g04",
+          "role": "solid"
+        },
+        {
+          "name": "barrel_3_01",
+          "listed": "g04",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "g04",
+          "role": "solid"
+        },
+        {
+          "name": "barrel_3_02",
+          "listed": "g04",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "g04",
+          "role": "solid"
+        },
+        {
+          "name": "barrel_3_03",
+          "listed": "g04",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "g04",
+          "role": "solid"
+        },
+        {
+          "name": "barrel_3_04",
+          "listed": "g04",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "g04",
+          "role": "solid"
+        },
+        {
+          "name": "barrel_3_05",
+          "listed": "g04",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "g04",
+          "role": "solid"
+        },
+        {
+          "name": "barrel_3_06",
+          "listed": "g04",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "g04",
+          "role": "solid"
+        },
+        {
+          "name": "barrel_3_07",
+          "listed": "g04",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "g04",
+          "role": "solid"
+        },
+        {
+          "name": "barrel_3_08",
+          "listed": "g04",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "g04",
+          "role": "solid"
+        },
+        {
+          "name": "barrel_3_09",
+          "listed": "g04",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "g04",
+          "role": "solid"
+        },
+        {
+          "name": "barrel_3_10",
+          "listed": "g04",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "g04",
+          "role": "solid"
+        },
+        {
+          "name": "barrel_3_11",
+          "listed": "g04",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "g04",
+          "role": "solid"
+        },
+        {
+          "name": "barrel_3_12",
+          "listed": "g04",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "g04",
+          "role": "solid"
+        },
+        {
+          "name": "barrel_3_13",
+          "listed": "g04",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "g04",
+          "role": "solid"
+        },
+        {
+          "name": "barrel_3_14",
+          "listed": "g04",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "g04",
+          "role": "solid"
+        },
+        {
+          "name": "barrel_3_15",
+          "listed": "g04",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "g04",
+          "role": "solid"
+        },
+        {
+          "name": "barrel_3_16",
+          "listed": "g04",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "g04",
+          "role": "solid"
+        },
+        {
+          "name": "barrel_3_17",
+          "listed": "g04",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "g04",
+          "role": "solid"
+        },
+        {
+          "name": "barrel_3_18",
+          "listed": "g04",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "g04",
+          "role": "solid"
+        },
+        {
+          "name": "barrel_3_19",
+          "listed": "g04",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "g04",
+          "role": "solid"
+        },
+        {
+          "name": "barrel_3_20",
+          "listed": "g04",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "g04",
+          "role": "solid"
+        },
+        {
+          "name": "barrel_3_21",
+          "listed": "g04",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "g04",
+          "role": "solid"
+        },
+        {
+          "name": "barrel_3_22",
+          "listed": "g04",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "g04",
+          "role": "solid"
+        },
+        {
+          "name": "barrel_3_23",
+          "listed": "g04",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "g04",
+          "role": "solid"
+        },
+        {
+          "name": "barrel_3_24",
+          "listed": "g04",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "g04",
+          "role": "solid"
+        },
+        {
+          "name": "barrel_3_25",
+          "listed": "g04",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "g04",
+          "role": "solid"
+        },
+        {
+          "name": "barrel_3_26",
+          "listed": "g04",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "g04",
+          "role": "solid"
+        },
+        {
+          "name": "barrel_3_27",
+          "listed": "g04",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "g04",
+          "role": "solid"
+        },
+        {
+          "name": "barrel_3_28",
+          "listed": "g04",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "g04",
+          "role": "solid"
+        },
+        {
+          "name": "barrel_3_29",
+          "listed": "g04",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "g04",
+          "role": "solid"
+        },
+        {
+          "name": "barrel_3_30",
+          "listed": "g04",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "g04",
+          "role": "solid"
+        },
+        {
+          "name": "barrel_3_31",
+          "listed": "g04",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "g04",
+          "role": "solid"
+        },
+        {
+          "name": "barrel_3_32",
+          "listed": "g04",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "g04",
+          "role": "solid"
+        },
+        {
+          "name": "barrel_3_33",
+          "listed": "g04",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "g04",
+          "role": "solid"
+        },
+        {
+          "name": "bench_left",
+          "listed": "g05",
+          "shape": "extrude",
+          "on": null,
+          "group": "g05",
+          "role": "solid",
+          "rests_on": [
+            "barrel_1_13",
+            "barrel_2_13",
+            "barrel_2_14",
+            "barrel_3_13",
+            "voussoir_12",
+            "voussoir_13"
+          ]
+        },
+        {
+          "name": "bench_right",
+          "listed": "g05",
+          "shape": "extrude",
+          "on": null,
+          "group": "g05",
+          "role": "solid",
+          "rests_on": [
+            "barrel_1_21",
+            "barrel_1_22",
+            "barrel_2_21",
+            "barrel_2_22",
+            "barrel_3_21",
+            "barrel_3_22",
+            "voussoir_20",
+            "voussoir_21"
+          ]
+        },
+        {
+          "name": "channel_bed",
+          "listed": "c01",
+          "shape": "box",
+          "on": null,
+          "group": "c01",
+          "role": "solid"
+        },
+        {
+          "name": "chwall_left_01",
+          "listed": "c02",
+          "shape": "box",
+          "on": null,
+          "group": "c02",
+          "role": "solid"
+        },
+        {
+          "name": "chwall_left_02",
+          "listed": "c02",
+          "shape": "box",
+          "on": null,
+          "group": "c02",
+          "role": "solid"
+        },
+        {
+          "name": "chwall_left_03",
+          "listed": "c02",
+          "shape": "box",
+          "on": null,
+          "group": "c02",
+          "role": "solid"
+        },
+        {
+          "name": "chwall_left_04",
+          "listed": "c02",
+          "shape": "box",
+          "on": null,
+          "group": "c02",
+          "role": "solid"
+        },
+        {
+          "name": "chwall_left_05",
+          "listed": "c02",
+          "shape": "box",
+          "on": null,
+          "group": "c02",
+          "role": "solid"
+        },
+        {
+          "name": "chwall_left_06",
+          "listed": "c02",
+          "shape": "box",
+          "on": null,
+          "group": "c02",
+          "role": "solid"
+        },
+        {
+          "name": "chwall_left_07",
+          "listed": "c02",
+          "shape": "box",
+          "on": null,
+          "group": "c02",
+          "role": "solid"
+        },
+        {
+          "name": "chwall_left_08",
+          "listed": "c02",
+          "shape": "box",
+          "on": null,
+          "group": "c02",
+          "role": "solid"
+        },
+        {
+          "name": "chwall_left_09",
+          "listed": "c02",
+          "shape": "box",
+          "on": null,
+          "group": "c02",
+          "role": "solid"
+        },
+        {
+          "name": "chwall_left_10",
+          "listed": "c02",
+          "shape": "box",
+          "on": null,
+          "group": "c02",
+          "role": "solid"
+        },
+        {
+          "name": "chwall_left_11",
+          "listed": "c02",
+          "shape": "box",
+          "on": null,
+          "group": "c02",
+          "role": "solid"
+        },
+        {
+          "name": "chwall_left_12",
+          "listed": "c02",
+          "shape": "box",
+          "on": null,
+          "group": "c02",
+          "role": "solid"
+        },
+        {
+          "name": "chwall_left_13",
+          "listed": "c02",
+          "shape": "box",
+          "on": null,
+          "group": "c02",
+          "role": "solid"
+        },
+        {
+          "name": "chwall_left_14",
+          "listed": "c02",
+          "shape": "box",
+          "on": null,
+          "group": "c02",
+          "role": "solid"
+        },
+        {
+          "name": "chwall_left_15",
+          "listed": "c02",
+          "shape": "box",
+          "on": null,
+          "group": "c02",
+          "role": "solid"
+        },
+        {
+          "name": "chwall_left_16",
+          "listed": "c02",
+          "shape": "box",
+          "on": null,
+          "group": "c02",
+          "role": "solid"
+        },
+        {
+          "name": "chwall_left_17",
+          "listed": "c02",
+          "shape": "box",
+          "on": null,
+          "group": "c02",
+          "role": "solid"
+        },
+        {
+          "name": "chwall_left_18",
+          "listed": "c02",
+          "shape": "box",
+          "on": null,
+          "group": "c02",
+          "role": "solid"
+        },
+        {
+          "name": "chwall_left_19",
+          "listed": "c02",
+          "shape": "box",
+          "on": null,
+          "group": "c02",
+          "role": "solid"
+        },
+        {
+          "name": "chwall_left_20",
+          "listed": "c02",
+          "shape": "box",
+          "on": null,
+          "group": "c02",
+          "role": "solid"
+        },
+        {
+          "name": "chwall_left_21",
+          "listed": "c02",
+          "shape": "box",
+          "on": null,
+          "group": "c02",
+          "role": "solid"
+        },
+        {
+          "name": "chwall_right_01",
+          "listed": "c02",
+          "shape": "box",
+          "on": null,
+          "group": "c02",
+          "role": "solid"
+        },
+        {
+          "name": "chwall_right_02",
+          "listed": "c02",
+          "shape": "box",
+          "on": null,
+          "group": "c02",
+          "role": "solid"
+        },
+        {
+          "name": "chwall_right_03",
+          "listed": "c02",
+          "shape": "box",
+          "on": null,
+          "group": "c02",
+          "role": "solid"
+        },
+        {
+          "name": "chwall_right_04",
+          "listed": "c02",
+          "shape": "box",
+          "on": null,
+          "group": "c02",
+          "role": "solid"
+        },
+        {
+          "name": "chwall_right_05",
+          "listed": "c02",
+          "shape": "box",
+          "on": null,
+          "group": "c02",
+          "role": "solid"
+        },
+        {
+          "name": "chwall_right_06",
+          "listed": "c02",
+          "shape": "box",
+          "on": null,
+          "group": "c02",
+          "role": "solid"
+        },
+        {
+          "name": "chwall_right_07",
+          "listed": "c02",
+          "shape": "box",
+          "on": null,
+          "group": "c02",
+          "role": "solid"
+        },
+        {
+          "name": "chwall_right_08",
+          "listed": "c02",
+          "shape": "box",
+          "on": null,
+          "group": "c02",
+          "role": "solid"
+        },
+        {
+          "name": "chwall_right_09",
+          "listed": "c02",
+          "shape": "box",
+          "on": null,
+          "group": "c02",
+          "role": "solid"
+        },
+        {
+          "name": "chwall_right_10",
+          "listed": "c02",
+          "shape": "box",
+          "on": null,
+          "group": "c02",
+          "role": "solid"
+        },
+        {
+          "name": "chwall_right_11",
+          "listed": "c02",
+          "shape": "box",
+          "on": null,
+          "group": "c02",
+          "role": "solid"
+        },
+        {
+          "name": "chwall_right_12",
+          "listed": "c02",
+          "shape": "box",
+          "on": null,
+          "group": "c02",
+          "role": "solid"
+        },
+        {
+          "name": "chwall_right_13",
+          "listed": "c02",
+          "shape": "box",
+          "on": null,
+          "group": "c02",
+          "role": "solid"
+        },
+        {
+          "name": "chwall_right_14",
+          "listed": "c02",
+          "shape": "box",
+          "on": null,
+          "group": "c02",
+          "role": "solid"
+        },
+        {
+          "name": "chwall_right_15",
+          "listed": "c02",
+          "shape": "box",
+          "on": null,
+          "group": "c02",
+          "role": "solid"
+        },
+        {
+          "name": "chwall_right_16",
+          "listed": "c02",
+          "shape": "box",
+          "on": null,
+          "group": "c02",
+          "role": "solid"
+        },
+        {
+          "name": "chwall_right_17",
+          "listed": "c02",
+          "shape": "box",
+          "on": null,
+          "group": "c02",
+          "role": "solid"
+        },
+        {
+          "name": "chwall_right_18",
+          "listed": "c02",
+          "shape": "box",
+          "on": null,
+          "group": "c02",
+          "role": "solid"
+        },
+        {
+          "name": "chwall_right_19",
+          "listed": "c02",
+          "shape": "box",
+          "on": null,
+          "group": "c02",
+          "role": "solid"
+        },
+        {
+          "name": "chwall_right_20",
+          "listed": "c02",
+          "shape": "box",
+          "on": null,
+          "group": "c02",
+          "role": "solid"
+        },
+        {
+          "name": "chwall_right_21",
+          "listed": "c02",
+          "shape": "box",
+          "on": null,
+          "group": "c02",
+          "role": "solid"
+        },
+        {
+          "name": "lip_left_01",
+          "listed": "c03",
+          "shape": "extrude",
+          "on": "chwall_left_01",
+          "group": "c03",
+          "role": "solid"
+        },
+        {
+          "name": "lip_left_02",
+          "listed": "c03",
+          "shape": "extrude",
+          "on": null,
+          "group": "c03",
+          "role": "solid",
+          "rests_on": [
+            "chwall_left_01",
+            "chwall_left_02",
+            "chwall_left_03"
+          ]
+        },
+        {
+          "name": "lip_left_03",
+          "listed": "c03",
+          "shape": "extrude",
+          "on": null,
+          "group": "c03",
+          "role": "solid",
+          "rests_on": [
+            "chwall_left_03",
+            "chwall_left_04"
+          ]
+        },
+        {
+          "name": "lip_left_04",
+          "listed": "c03",
+          "shape": "extrude",
+          "on": null,
+          "group": "c03",
+          "role": "solid",
+          "rests_on": [
+            "chwall_left_04",
+            "chwall_left_05"
+          ]
+        },
+        {
+          "name": "lip_left_05",
+          "listed": "c03",
+          "shape": "extrude",
+          "on": null,
+          "group": "c03",
+          "role": "solid",
+          "rests_on": [
+            "chwall_left_05",
+            "chwall_left_06"
+          ]
+        },
+        {
+          "name": "lip_left_06",
+          "listed": "c03",
+          "shape": "extrude",
+          "on": null,
+          "group": "c03",
+          "role": "solid",
+          "rests_on": [
+            "chwall_left_06",
+            "chwall_left_07"
+          ]
+        },
+        {
+          "name": "lip_left_07",
+          "listed": "c03",
+          "shape": "extrude",
+          "on": null,
+          "group": "c03",
+          "role": "solid",
+          "rests_on": [
+            "chwall_left_07",
+            "chwall_left_08"
+          ]
+        },
+        {
+          "name": "lip_left_08",
+          "listed": "c03",
+          "shape": "extrude",
+          "on": null,
+          "group": "c03",
+          "role": "solid",
+          "rests_on": [
+            "chwall_left_08",
+            "chwall_left_09"
+          ]
+        },
+        {
+          "name": "lip_left_09",
+          "listed": "c03",
+          "shape": "extrude",
+          "on": null,
+          "group": "c03",
+          "role": "solid",
+          "rests_on": [
+            "chwall_left_09",
+            "chwall_left_10"
+          ]
+        },
+        {
+          "name": "lip_left_10",
+          "listed": "c03",
+          "shape": "extrude",
+          "on": null,
+          "group": "c03",
+          "role": "solid",
+          "rests_on": [
+            "chwall_left_10",
+            "chwall_left_11"
+          ]
+        },
+        {
+          "name": "lip_left_11",
+          "listed": "c03",
+          "shape": "extrude",
+          "on": null,
+          "group": "c03",
+          "role": "solid",
+          "rests_on": [
+            "chwall_left_11",
+            "chwall_left_12"
+          ]
+        },
+        {
+          "name": "lip_left_12",
+          "listed": "c03",
+          "shape": "extrude",
+          "on": null,
+          "group": "c03",
+          "role": "solid",
+          "rests_on": [
+            "chwall_left_12",
+            "chwall_left_13"
+          ]
+        },
+        {
+          "name": "lip_left_13",
+          "listed": "c03",
+          "shape": "extrude",
+          "on": null,
+          "group": "c03",
+          "role": "solid",
+          "rests_on": [
+            "chwall_left_13",
+            "chwall_left_14"
+          ]
+        },
+        {
+          "name": "lip_left_14",
+          "listed": "c03",
+          "shape": "extrude",
+          "on": null,
+          "group": "c03",
+          "role": "solid",
+          "rests_on": [
+            "chwall_left_14",
+            "chwall_left_15"
+          ]
+        },
+        {
+          "name": "lip_left_15",
+          "listed": "c03",
+          "shape": "extrude",
+          "on": "chwall_left_15",
+          "group": "c03",
+          "role": "solid"
+        },
+        {
+          "name": "lip_left_16",
+          "listed": "c03",
+          "shape": "extrude",
+          "on": null,
+          "group": "c03",
+          "role": "solid",
+          "rests_on": [
+            "chwall_left_15",
+            "chwall_left_16"
+          ]
+        },
+        {
+          "name": "lip_left_17",
+          "listed": "c03",
+          "shape": "extrude",
+          "on": null,
+          "group": "c03",
+          "role": "solid",
+          "rests_on": [
+            "chwall_left_16",
+            "chwall_left_17"
+          ]
+        },
+        {
+          "name": "lip_left_18",
+          "listed": "c03",
+          "shape": "extrude",
+          "on": null,
+          "group": "c03",
+          "role": "solid",
+          "rests_on": [
+            "chwall_left_17",
+            "chwall_left_18"
+          ]
+        },
+        {
+          "name": "lip_left_19",
+          "listed": "c03",
+          "shape": "extrude",
+          "on": null,
+          "group": "c03",
+          "role": "solid",
+          "rests_on": [
+            "chwall_left_18",
+            "chwall_left_19"
+          ]
+        },
+        {
+          "name": "lip_left_20",
+          "listed": "c03",
+          "shape": "extrude",
+          "on": null,
+          "group": "c03",
+          "role": "solid",
+          "rests_on": [
+            "chwall_left_19",
+            "chwall_left_20"
+          ]
+        },
+        {
+          "name": "lip_left_21",
+          "listed": "c03",
+          "shape": "extrude",
+          "on": null,
+          "group": "c03",
+          "role": "solid",
+          "rests_on": [
+            "chwall_left_20",
+            "chwall_left_21"
+          ]
+        },
+        {
+          "name": "lip_left_22",
+          "listed": "c03",
+          "shape": "extrude",
+          "on": "chwall_left_21",
+          "group": "c03",
+          "role": "solid"
+        },
+        {
+          "name": "lip_right_01",
+          "listed": "c03",
+          "shape": "extrude",
+          "on": "chwall_right_01",
+          "group": "c03",
+          "role": "solid"
+        },
+        {
+          "name": "lip_right_02",
+          "listed": "c03",
+          "shape": "extrude",
+          "on": null,
+          "group": "c03",
+          "role": "solid",
+          "rests_on": [
+            "chwall_right_01",
+            "chwall_right_02"
+          ]
+        },
+        {
+          "name": "lip_right_03",
+          "listed": "c03",
+          "shape": "extrude",
+          "on": null,
+          "group": "c03",
+          "role": "solid",
+          "rests_on": [
+            "chwall_right_02",
+            "chwall_right_03"
+          ]
+        },
+        {
+          "name": "lip_right_04",
+          "listed": "c03",
+          "shape": "extrude",
+          "on": null,
+          "group": "c03",
+          "role": "solid",
+          "rests_on": [
+            "chwall_right_03",
+            "chwall_right_04"
+          ]
+        },
+        {
+          "name": "lip_right_05",
+          "listed": "c03",
+          "shape": "extrude",
+          "on": null,
+          "group": "c03",
+          "role": "solid",
+          "rests_on": [
+            "chwall_right_04",
+            "chwall_right_05"
+          ]
+        },
+        {
+          "name": "lip_right_06",
+          "listed": "c03",
+          "shape": "extrude",
+          "on": null,
+          "group": "c03",
+          "role": "solid",
+          "rests_on": [
+            "chwall_right_05",
+            "chwall_right_06"
+          ]
+        },
+        {
+          "name": "lip_right_07",
+          "listed": "c03",
+          "shape": "extrude",
+          "on": null,
+          "group": "c03",
+          "role": "solid",
+          "rests_on": [
+            "chwall_right_06",
+            "chwall_right_07"
+          ]
+        },
+        {
+          "name": "lip_right_08",
+          "listed": "c03",
+          "shape": "extrude",
+          "on": null,
+          "group": "c03",
+          "role": "solid",
+          "rests_on": [
+            "chwall_right_07",
+            "chwall_right_08"
+          ]
+        },
+        {
+          "name": "lip_right_09",
+          "listed": "c03",
+          "shape": "extrude",
+          "on": null,
+          "group": "c03",
+          "role": "solid",
+          "rests_on": [
+            "chwall_right_08",
+            "chwall_right_09",
+            "chwall_right_10"
+          ]
+        },
+        {
+          "name": "lip_right_10",
+          "listed": "c03",
+          "shape": "extrude",
+          "on": null,
+          "group": "c03",
+          "role": "solid",
+          "rests_on": [
+            "chwall_right_10",
+            "chwall_right_11"
+          ]
+        },
+        {
+          "name": "lip_right_11",
+          "listed": "c03",
+          "shape": "extrude",
+          "on": null,
+          "group": "c03",
+          "role": "solid",
+          "rests_on": [
+            "chwall_right_11",
+            "chwall_right_12"
+          ]
+        },
+        {
+          "name": "lip_right_12",
+          "listed": "c03",
+          "shape": "extrude",
+          "on": null,
+          "group": "c03",
+          "role": "solid",
+          "rests_on": [
+            "chwall_right_12",
+            "chwall_right_13"
+          ]
+        },
+        {
+          "name": "lip_right_13",
+          "listed": "c03",
+          "shape": "extrude",
+          "on": null,
+          "group": "c03",
+          "role": "solid",
+          "rests_on": [
+            "chwall_right_13",
+            "chwall_right_14"
+          ]
+        },
+        {
+          "name": "lip_right_14",
+          "listed": "c03",
+          "shape": "extrude",
+          "on": null,
+          "group": "c03",
+          "role": "solid",
+          "rests_on": [
+            "chwall_right_14",
+            "chwall_right_15"
+          ]
+        },
+        {
+          "name": "lip_right_15",
+          "listed": "c03",
+          "shape": "extrude",
+          "on": null,
+          "group": "c03",
+          "role": "solid",
+          "rests_on": [
+            "chwall_right_15",
+            "chwall_right_16"
+          ]
+        },
+        {
+          "name": "lip_right_16",
+          "listed": "c03",
+          "shape": "extrude",
+          "on": null,
+          "group": "c03",
+          "role": "solid",
+          "rests_on": [
+            "chwall_right_16",
+            "chwall_right_17"
+          ]
+        },
+        {
+          "name": "lip_right_17",
+          "listed": "c03",
+          "shape": "extrude",
+          "on": null,
+          "group": "c03",
+          "role": "solid",
+          "rests_on": [
+            "chwall_right_17",
+            "chwall_right_18"
+          ]
+        },
+        {
+          "name": "lip_right_18",
+          "listed": "c03",
+          "shape": "extrude",
+          "on": null,
+          "group": "c03",
+          "role": "solid",
+          "rests_on": [
+            "chwall_right_18",
+            "chwall_right_19"
+          ]
+        },
+        {
+          "name": "lip_right_19",
+          "listed": "c03",
+          "shape": "extrude",
+          "on": null,
+          "group": "c03",
+          "role": "solid",
+          "rests_on": [
+            "chwall_right_19",
+            "chwall_right_20"
+          ]
+        },
+        {
+          "name": "lip_right_20",
+          "listed": "c03",
+          "shape": "extrude",
+          "on": null,
+          "group": "c03",
+          "role": "solid",
+          "rests_on": [
+            "chwall_right_20",
+            "chwall_right_21"
+          ]
+        },
+        {
+          "name": "lip_right_21",
+          "listed": "c03",
+          "shape": "extrude",
+          "on": "chwall_right_21",
+          "group": "c03",
+          "role": "solid"
+        },
+        {
+          "name": "kerb_left_01",
+          "listed": "k01",
+          "shape": "box",
+          "on": "lip_left_01",
+          "group": "k01",
+          "role": "solid"
+        },
+        {
+          "name": "kerb_left_02",
+          "listed": "k01",
+          "shape": "box",
+          "on": null,
+          "group": "k01",
+          "role": "solid",
+          "rests_on": [
+            "lip_left_01",
+            "lip_left_02"
+          ]
+        },
+        {
+          "name": "kerb_left_03",
+          "listed": "k01",
+          "shape": "box",
+          "on": null,
+          "group": "k01",
+          "role": "solid",
+          "rests_on": [
+            "lip_left_02",
+            "lip_left_03"
+          ]
+        },
+        {
+          "name": "kerb_left_04",
+          "listed": "k01",
+          "shape": "box",
+          "on": "lip_left_03",
+          "group": "k01",
+          "role": "solid"
+        },
+        {
+          "name": "kerb_left_05",
+          "listed": "k01",
+          "shape": "box",
+          "on": null,
+          "group": "k01",
+          "role": "solid",
+          "rests_on": [
+            "lip_left_03",
+            "lip_left_04"
+          ]
+        },
+        {
+          "name": "kerb_left_06",
+          "listed": "k01",
+          "shape": "box",
+          "on": "lip_left_04",
+          "group": "k01",
+          "role": "solid"
+        },
+        {
+          "name": "kerb_left_07",
+          "listed": "k01",
+          "shape": "box",
+          "on": null,
+          "group": "k01",
+          "role": "solid",
+          "rests_on": [
+            "lip_left_04",
+            "lip_left_05"
+          ]
+        },
+        {
+          "name": "kerb_left_08",
+          "listed": "k01",
+          "shape": "box",
+          "on": "lip_left_05",
+          "group": "k01",
+          "role": "solid"
+        },
+        {
+          "name": "kerb_left_09",
+          "listed": "k01",
+          "shape": "box",
+          "on": null,
+          "group": "k01",
+          "role": "solid",
+          "rests_on": [
+            "lip_left_05",
+            "lip_left_06"
+          ]
+        },
+        {
+          "name": "kerb_left_10",
+          "listed": "k01",
+          "shape": "box",
+          "on": "lip_left_06",
+          "group": "k01",
+          "role": "solid"
+        },
+        {
+          "name": "kerb_left_11",
+          "listed": "k01",
+          "shape": "box",
+          "on": null,
+          "group": "k01",
+          "role": "solid",
+          "rests_on": [
+            "lip_left_06",
+            "lip_left_07"
+          ]
+        },
+        {
+          "name": "kerb_left_12",
+          "listed": "k01",
+          "shape": "box",
+          "on": "lip_left_07",
+          "group": "k01",
+          "role": "solid"
+        },
+        {
+          "name": "kerb_left_13",
+          "listed": "k01",
+          "shape": "box",
+          "on": null,
+          "group": "k01",
+          "role": "solid",
+          "rests_on": [
+            "lip_left_07",
+            "lip_left_08"
+          ]
+        },
+        {
+          "name": "kerb_left_14",
+          "listed": "k01",
+          "shape": "box",
+          "on": null,
+          "group": "k01",
+          "role": "solid",
+          "rests_on": [
+            "lip_left_08",
+            "lip_left_09"
+          ]
+        },
+        {
+          "name": "kerb_left_15",
+          "listed": "k01",
+          "shape": "box",
+          "on": null,
+          "group": "k01",
+          "role": "solid",
+          "rests_on": [
+            "lip_left_09",
+            "lip_left_10"
+          ]
+        },
+        {
+          "name": "kerb_left_16",
+          "listed": "k01",
+          "shape": "box",
+          "on": "lip_left_10",
+          "group": "k01",
+          "role": "solid"
+        },
+        {
+          "name": "kerb_left_17",
+          "listed": "k01",
+          "shape": "box",
+          "on": null,
+          "group": "k01",
+          "role": "solid",
+          "rests_on": [
+            "lip_left_10",
+            "lip_left_11"
+          ]
+        },
+        {
+          "name": "kerb_left_18",
+          "listed": "k01",
+          "shape": "box",
+          "on": null,
+          "group": "k01",
+          "role": "solid",
+          "rests_on": [
+            "lip_left_11",
+            "lip_left_12"
+          ]
+        },
+        {
+          "name": "kerb_left_19",
+          "listed": "k01",
+          "shape": "box",
+          "on": null,
+          "group": "k01",
+          "role": "solid",
+          "rests_on": [
+            "lip_left_12",
+            "lip_left_13"
+          ]
+        },
+        {
+          "name": "kerb_left_20",
+          "listed": "k01",
+          "shape": "box",
+          "on": "lip_left_13",
+          "group": "k01",
+          "role": "solid"
+        },
+        {
+          "name": "kerb_left_21",
+          "listed": "k01",
+          "shape": "box",
+          "on": null,
+          "group": "k01",
+          "role": "solid",
+          "rests_on": [
+            "lip_left_13",
+            "lip_left_14"
+          ]
+        },
+        {
+          "name": "kerb_left_22",
+          "listed": "k01",
+          "shape": "box",
+          "on": null,
+          "group": "k01",
+          "role": "solid",
+          "rests_on": [
+            "lip_left_14",
+            "lip_left_15"
+          ]
+        },
+        {
+          "name": "kerb_left_23",
+          "listed": "k01",
+          "shape": "box",
+          "on": "lip_left_15",
+          "group": "k01",
+          "role": "solid"
+        },
+        {
+          "name": "kerb_left_24",
+          "listed": "k01",
+          "shape": "box",
+          "on": null,
+          "group": "k01",
+          "role": "solid",
+          "rests_on": [
+            "lip_left_15",
+            "lip_left_16"
+          ]
+        },
+        {
+          "name": "kerb_left_25",
+          "listed": "k01",
+          "shape": "box",
+          "on": null,
+          "group": "k01",
+          "role": "solid",
+          "rests_on": [
+            "lip_left_16",
+            "lip_left_17"
+          ]
+        },
+        {
+          "name": "kerb_left_26",
+          "listed": "k01",
+          "shape": "box",
+          "on": null,
+          "group": "k01",
+          "role": "solid",
+          "rests_on": [
+            "lip_left_17",
+            "lip_left_18"
+          ]
+        },
+        {
+          "name": "kerb_left_27",
+          "listed": "k01",
+          "shape": "box",
+          "on": null,
+          "group": "k01",
+          "role": "solid",
+          "rests_on": [
+            "lip_left_18",
+            "lip_left_19"
+          ]
+        },
+        {
+          "name": "kerb_left_28",
+          "listed": "k01",
+          "shape": "box",
+          "on": "lip_left_19",
+          "group": "k01",
+          "role": "solid"
+        },
+        {
+          "name": "kerb_left_29",
+          "listed": "k01",
+          "shape": "box",
+          "on": null,
+          "group": "k01",
+          "role": "solid",
+          "rests_on": [
+            "lip_left_19",
+            "lip_left_20"
+          ]
+        },
+        {
+          "name": "kerb_left_30",
+          "listed": "k01",
+          "shape": "box",
+          "on": "lip_left_20",
+          "group": "k01",
+          "role": "solid"
+        },
+        {
+          "name": "kerb_left_31",
+          "listed": "k01",
+          "shape": "box",
+          "on": null,
+          "group": "k01",
+          "role": "solid",
+          "rests_on": [
+            "lip_left_20",
+            "lip_left_21"
+          ]
+        },
+        {
+          "name": "kerb_left_32",
+          "listed": "k01",
+          "shape": "box",
+          "on": null,
+          "group": "k01",
+          "role": "solid",
+          "rests_on": [
+            "lip_left_21",
+            "lip_left_22"
+          ]
+        },
+        {
+          "name": "kerb_right_01",
+          "listed": "k01",
+          "shape": "box",
+          "on": "lip_right_01",
+          "group": "k01",
+          "role": "solid"
+        },
+        {
+          "name": "kerb_right_02",
+          "listed": "k01",
+          "shape": "box",
+          "on": null,
+          "group": "k01",
+          "role": "solid",
+          "rests_on": [
+            "lip_right_01",
+            "lip_right_02"
+          ]
+        },
+        {
+          "name": "kerb_right_03",
+          "listed": "k01",
+          "shape": "box",
+          "on": "lip_right_02",
+          "group": "k01",
+          "role": "solid"
+        },
+        {
+          "name": "kerb_right_04",
+          "listed": "k01",
+          "shape": "box",
+          "on": null,
+          "group": "k01",
+          "role": "solid",
+          "rests_on": [
+            "lip_right_02",
+            "lip_right_03"
+          ]
+        },
+        {
+          "name": "kerb_right_05",
+          "listed": "k01",
+          "shape": "box",
+          "on": null,
+          "group": "k01",
+          "role": "solid",
+          "rests_on": [
+            "lip_right_03",
+            "lip_right_04"
+          ]
+        },
+        {
+          "name": "kerb_right_06",
+          "listed": "k01",
+          "shape": "box",
+          "on": null,
+          "group": "k01",
+          "role": "solid",
+          "rests_on": [
+            "lip_right_04",
+            "lip_right_05"
+          ]
+        },
+        {
+          "name": "kerb_right_07",
+          "listed": "k01",
+          "shape": "box",
+          "on": null,
+          "group": "k01",
+          "role": "solid",
+          "rests_on": [
+            "lip_right_05",
+            "lip_right_06"
+          ]
+        },
+        {
+          "name": "kerb_right_08",
+          "listed": "k01",
+          "shape": "box",
+          "on": null,
+          "group": "k01",
+          "role": "solid",
+          "rests_on": [
+            "lip_right_06",
+            "lip_right_07"
+          ]
+        },
+        {
+          "name": "kerb_right_09",
+          "listed": "k01",
+          "shape": "box",
+          "on": "lip_right_07",
+          "group": "k01",
+          "role": "solid"
+        },
+        {
+          "name": "kerb_right_10",
+          "listed": "k01",
+          "shape": "box",
+          "on": null,
+          "group": "k01",
+          "role": "solid",
+          "rests_on": [
+            "lip_right_07",
+            "lip_right_08"
+          ]
+        },
+        {
+          "name": "kerb_right_11",
+          "listed": "k01",
+          "shape": "box",
+          "on": null,
+          "group": "k01",
+          "role": "solid",
+          "rests_on": [
+            "lip_right_08",
+            "lip_right_09"
+          ]
+        },
+        {
+          "name": "kerb_right_12",
+          "listed": "k01",
+          "shape": "box",
+          "on": null,
+          "group": "k01",
+          "role": "solid",
+          "rests_on": [
+            "lip_right_09",
+            "lip_right_10"
+          ]
+        },
+        {
+          "name": "kerb_right_13",
+          "listed": "k01",
+          "shape": "box",
+          "on": "lip_right_10",
+          "group": "k01",
+          "role": "solid"
+        },
+        {
+          "name": "kerb_right_14",
+          "listed": "k01",
+          "shape": "box",
+          "on": null,
+          "group": "k01",
+          "role": "solid",
+          "rests_on": [
+            "lip_right_10",
+            "lip_right_11"
+          ]
+        },
+        {
+          "name": "kerb_right_15",
+          "listed": "k01",
+          "shape": "box",
+          "on": null,
+          "group": "k01",
+          "role": "solid",
+          "rests_on": [
+            "lip_right_11",
+            "lip_right_12"
+          ]
+        },
+        {
+          "name": "kerb_right_16",
+          "listed": "k01",
+          "shape": "box",
+          "on": "lip_right_12",
+          "group": "k01",
+          "role": "solid"
+        },
+        {
+          "name": "kerb_right_17",
+          "listed": "k01",
+          "shape": "box",
+          "on": null,
+          "group": "k01",
+          "role": "solid",
+          "rests_on": [
+            "lip_right_12",
+            "lip_right_13"
+          ]
+        },
+        {
+          "name": "kerb_right_18",
+          "listed": "k01",
+          "shape": "box",
+          "on": null,
+          "group": "k01",
+          "role": "solid",
+          "rests_on": [
+            "lip_right_13",
+            "lip_right_14"
+          ]
+        },
+        {
+          "name": "kerb_right_19",
+          "listed": "k01",
+          "shape": "box",
+          "on": "lip_right_14",
+          "group": "k01",
+          "role": "solid"
+        },
+        {
+          "name": "kerb_right_20",
+          "listed": "k01",
+          "shape": "box",
+          "on": null,
+          "group": "k01",
+          "role": "solid",
+          "rests_on": [
+            "lip_right_14",
+            "lip_right_15"
+          ]
+        },
+        {
+          "name": "kerb_right_21",
+          "listed": "k01",
+          "shape": "box",
+          "on": null,
+          "group": "k01",
+          "role": "solid",
+          "rests_on": [
+            "lip_right_15",
+            "lip_right_16"
+          ]
+        },
+        {
+          "name": "kerb_right_22",
+          "listed": "k01",
+          "shape": "box",
+          "on": "lip_right_16",
+          "group": "k01",
+          "role": "solid"
+        },
+        {
+          "name": "kerb_right_23",
+          "listed": "k01",
+          "shape": "box",
+          "on": null,
+          "group": "k01",
+          "role": "solid",
+          "rests_on": [
+            "lip_right_16",
+            "lip_right_17"
+          ]
+        },
+        {
+          "name": "kerb_right_24",
+          "listed": "k01",
+          "shape": "box",
+          "on": null,
+          "group": "k01",
+          "role": "solid",
+          "rests_on": [
+            "lip_right_17",
+            "lip_right_18"
+          ]
+        },
+        {
+          "name": "kerb_right_25",
+          "listed": "k01",
+          "shape": "box",
+          "on": "lip_right_18",
+          "group": "k01",
+          "role": "solid"
+        },
+        {
+          "name": "kerb_right_26",
+          "listed": "k01",
+          "shape": "box",
+          "on": null,
+          "group": "k01",
+          "role": "solid",
+          "rests_on": [
+            "lip_right_18",
+            "lip_right_19"
+          ]
+        },
+        {
+          "name": "kerb_right_27",
+          "listed": "k01",
+          "shape": "box",
+          "on": null,
+          "group": "k01",
+          "role": "solid",
+          "rests_on": [
+            "lip_right_19",
+            "lip_right_20"
+          ]
+        },
+        {
+          "name": "kerb_right_28",
+          "listed": "k01",
+          "shape": "box",
+          "on": null,
+          "group": "k01",
+          "role": "solid",
+          "rests_on": [
+            "lip_right_20",
+            "lip_right_21"
+          ]
+        },
+        {
+          "name": "kerb_right_29",
+          "listed": "k01",
+          "shape": "box",
+          "on": "lip_right_21",
+          "group": "k01",
+          "role": "solid"
+        },
+        {
+          "name": "road_slab",
+          "listed": "r01",
+          "shape": "extrude",
+          "on": null,
+          "group": "r01",
+          "role": "solid"
+        },
+        {
+          "name": "sett_001",
+          "listed": "r02",
+          "shape": "box",
+          "on": "lip_left_01",
+          "group": "r02",
+          "role": "solid"
+        },
+        {
+          "name": "sett_002",
+          "listed": "r02",
+          "shape": "box",
+          "on": "lip_left_01",
+          "group": "r02",
+          "role": "solid"
+        },
+        {
+          "name": "sett_003",
+          "listed": "r02",
+          "shape": "box",
+          "on": "lip_left_01",
+          "group": "r02",
+          "role": "solid"
+        },
+        {
+          "name": "sett_004",
+          "listed": "r02",
+          "shape": "box",
+          "on": "lip_left_01",
+          "group": "r02",
+          "role": "solid"
+        },
+        {
+          "name": "sett_005",
+          "listed": "r02",
+          "shape": "box",
+          "on": null,
+          "group": "r02",
+          "role": "solid",
+          "rests_on": [
+            "lip_left_01",
+            "lip_left_02"
+          ]
+        },
+        {
+          "name": "sett_006",
+          "listed": "r02",
+          "shape": "box",
+          "on": "lip_left_02",
+          "group": "r02",
+          "role": "solid"
+        },
+        {
+          "name": "sett_007",
+          "listed": "r02",
+          "shape": "box",
+          "on": "lip_left_02",
+          "group": "r02",
+          "role": "solid"
+        },
+        {
+          "name": "sett_008",
+          "listed": "r02",
+          "shape": "box",
+          "on": "lip_left_02",
+          "group": "r02",
+          "role": "solid"
+        },
+        {
+          "name": "sett_009",
+          "listed": "r02",
+          "shape": "box",
+          "on": "lip_left_02",
+          "group": "r02",
+          "role": "solid"
+        },
+        {
+          "name": "sett_010",
+          "listed": "r02",
+          "shape": "box",
+          "on": null,
+          "group": "r02",
+          "role": "solid",
+          "rests_on": [
+            "lip_left_02",
+            "lip_left_03"
+          ]
+        },
+        {
+          "name": "sett_011",
+          "listed": "r02",
+          "shape": "box",
+          "on": "lip_left_03",
+          "group": "r02",
+          "role": "solid"
+        },
+        {
+          "name": "sett_012",
+          "listed": "r02",
+          "shape": "box",
+          "on": "lip_left_03",
+          "group": "r02",
+          "role": "solid"
+        },
+        {
+          "name": "sett_013",
+          "listed": "r02",
+          "shape": "box",
+          "on": "lip_left_03",
+          "group": "r02",
+          "role": "solid"
+        },
+        {
+          "name": "sett_014",
+          "listed": "r02",
+          "shape": "box",
+          "on": "lip_left_03",
+          "group": "r02",
+          "role": "solid"
+        },
+        {
+          "name": "sett_015",
+          "listed": "r02",
+          "shape": "box",
+          "on": null,
+          "group": "r02",
+          "role": "solid",
+          "rests_on": [
+            "lip_left_03",
+            "lip_left_04"
+          ]
+        },
+        {
+          "name": "sett_016",
+          "listed": "r02",
+          "shape": "box",
+          "on": "lip_left_04",
+          "group": "r02",
+          "role": "solid"
+        },
+        {
+          "name": "sett_017",
+          "listed": "r02",
+          "shape": "box",
+          "on": "lip_left_04",
+          "group": "r02",
+          "role": "solid"
+        },
+        {
+          "name": "sett_018",
+          "listed": "r02",
+          "shape": "box",
+          "on": "lip_left_04",
+          "group": "r02",
+          "role": "solid"
+        },
+        {
+          "name": "sett_019",
+          "listed": "r02",
+          "shape": "box",
+          "on": "lip_left_04",
+          "group": "r02",
+          "role": "solid"
+        },
+        {
+          "name": "sett_020",
+          "listed": "r02",
+          "shape": "box",
+          "on": "lip_left_04",
+          "group": "r02",
+          "role": "solid"
+        },
+        {
+          "name": "sett_021",
+          "listed": "r02",
+          "shape": "box",
+          "on": null,
+          "group": "r02",
+          "role": "solid",
+          "rests_on": [
+            "lip_left_04",
+            "lip_left_05"
+          ]
+        },
+        {
+          "name": "sett_022",
+          "listed": "r02",
+          "shape": "box",
+          "on": "lip_left_05",
+          "group": "r02",
+          "role": "solid"
+        },
+        {
+          "name": "sett_023",
+          "listed": "r02",
+          "shape": "box",
+          "on": "lip_left_05",
+          "group": "r02",
+          "role": "solid"
+        },
+        {
+          "name": "sett_024",
+          "listed": "r02",
+          "shape": "box",
+          "on": "lip_left_05",
+          "group": "r02",
+          "role": "solid"
+        },
+        {
+          "name": "sett_025",
+          "listed": "r02",
+          "shape": "box",
+          "on": "lip_left_05",
+          "group": "r02",
+          "role": "solid"
+        },
+        {
+          "name": "sett_026",
+          "listed": "r02",
+          "shape": "box",
+          "on": null,
+          "group": "r02",
+          "role": "solid",
+          "rests_on": [
+            "lip_left_05",
+            "lip_left_06"
+          ]
+        },
+        {
+          "name": "sett_027",
+          "listed": "r02",
+          "shape": "box",
+          "on": "lip_left_06",
+          "group": "r02",
+          "role": "solid"
+        },
+        {
+          "name": "sett_028",
+          "listed": "r02",
+          "shape": "box",
+          "on": "lip_left_06",
+          "group": "r02",
+          "role": "solid"
+        },
+        {
+          "name": "sett_029",
+          "listed": "r02",
+          "shape": "box",
+          "on": "lip_left_06",
+          "group": "r02",
+          "role": "solid"
+        },
+        {
+          "name": "sett_030",
+          "listed": "r02",
+          "shape": "box",
+          "on": "lip_left_06",
+          "group": "r02",
+          "role": "solid"
+        },
+        {
+          "name": "sett_031",
+          "listed": "r02",
+          "shape": "box",
+          "on": null,
+          "group": "r02",
+          "role": "solid",
+          "rests_on": [
+            "lip_left_06",
+            "lip_left_07"
+          ]
+        },
+        {
+          "name": "sett_032",
+          "listed": "r02",
+          "shape": "box",
+          "on": "lip_left_07",
+          "group": "r02",
+          "role": "solid"
+        },
+        {
+          "name": "sett_033",
+          "listed": "r02",
+          "shape": "box",
+          "on": "lip_left_07",
+          "group": "r02",
+          "role": "solid"
+        },
+        {
+          "name": "sett_034",
+          "listed": "r02",
+          "shape": "box",
+          "on": "lip_left_07",
+          "group": "r02",
+          "role": "solid"
+        },
+        {
+          "name": "sett_035",
+          "listed": "r02",
+          "shape": "box",
+          "on": "lip_left_07",
+          "group": "r02",
+          "role": "solid"
+        },
+        {
+          "name": "sett_036",
+          "listed": "r02",
+          "shape": "box",
+          "on": null,
+          "group": "r02",
+          "role": "solid",
+          "rests_on": [
+            "lip_left_07",
+            "lip_left_08"
+          ]
+        },
+        {
+          "name": "sett_037",
+          "listed": "r02",
+          "shape": "box",
+          "on": "lip_left_08",
+          "group": "r02",
+          "role": "solid"
+        },
+        {
+          "name": "sett_038",
+          "listed": "r02",
+          "shape": "box",
+          "on": "lip_left_08",
+          "group": "r02",
+          "role": "solid"
+        },
+        {
+          "name": "sett_039",
+          "listed": "r02",
+          "shape": "box",
+          "on": "lip_left_08",
+          "group": "r02",
+          "role": "solid"
+        },
+        {
+          "name": "sett_040",
+          "listed": "r02",
+          "shape": "box",
+          "on": "lip_left_08",
+          "group": "r02",
+          "role": "solid"
+        },
+        {
+          "name": "sett_041",
+          "listed": "r02",
+          "shape": "box",
+          "on": null,
+          "group": "r02",
+          "role": "solid",
+          "rests_on": [
+            "lip_left_08",
+            "lip_left_09"
+          ]
+        },
+        {
+          "name": "sett_042",
+          "listed": "r02",
+          "shape": "box",
+          "on": "lip_left_09",
+          "group": "r02",
+          "role": "solid"
+        },
+        {
+          "name": "sett_043",
+          "listed": "r02",
+          "shape": "box",
+          "on": "lip_left_09",
+          "group": "r02",
+          "role": "solid"
+        },
+        {
+          "name": "sett_044",
+          "listed": "r02",
+          "shape": "box",
+          "on": "lip_left_09",
+          "group": "r02",
+          "role": "solid"
+        },
+        {
+          "name": "sett_045",
+          "listed": "r02",
+          "shape": "box",
+          "on": "lip_left_09",
+          "group": "r02",
+          "role": "solid"
+        },
+        {
+          "name": "sett_046",
+          "listed": "r02",
+          "shape": "box",
+          "on": null,
+          "group": "r02",
+          "role": "solid",
+          "rests_on": [
+            "lip_left_09",
+            "lip_left_10"
+          ]
+        },
+        {
+          "name": "sett_047",
+          "listed": "r02",
+          "shape": "box",
+          "on": "lip_left_10",
+          "group": "r02",
+          "role": "solid"
+        },
+        {
+          "name": "sett_048",
+          "listed": "r02",
+          "shape": "box",
+          "on": "lip_left_10",
+          "group": "r02",
+          "role": "solid"
+        },
+        {
+          "name": "sett_049",
+          "listed": "r02",
+          "shape": "box",
+          "on": "lip_left_10",
+          "group": "r02",
+          "role": "solid"
+        },
+        {
+          "name": "sett_050",
+          "listed": "r02",
+          "shape": "box",
+          "on": "lip_left_10",
+          "group": "r02",
+          "role": "solid"
+        },
+        {
+          "name": "sett_051",
+          "listed": "r02",
+          "shape": "box",
+          "on": null,
+          "group": "r02",
+          "role": "solid",
+          "rests_on": [
+            "lip_left_10",
+            "lip_left_11"
+          ]
+        },
+        {
+          "name": "sett_052",
+          "listed": "r02",
+          "shape": "box",
+          "on": "lip_left_11",
+          "group": "r02",
+          "role": "solid"
+        },
+        {
+          "name": "sett_053",
+          "listed": "r02",
+          "shape": "box",
+          "on": "lip_left_11",
+          "group": "r02",
+          "role": "solid"
+        },
+        {
+          "name": "sett_054",
+          "listed": "r02",
+          "shape": "box",
+          "on": "lip_left_11",
+          "group": "r02",
+          "role": "solid"
+        },
+        {
+          "name": "sett_055",
+          "listed": "r02",
+          "shape": "box",
+          "on": "lip_left_11",
+          "group": "r02",
+          "role": "solid"
+        },
+        {
+          "name": "sett_056",
+          "listed": "r02",
+          "shape": "box",
+          "on": null,
+          "group": "r02",
+          "role": "solid",
+          "rests_on": [
+            "lip_left_11",
+            "lip_left_12"
+          ]
+        },
+        {
+          "name": "sett_057",
+          "listed": "r02",
+          "shape": "box",
+          "on": "lip_left_12",
+          "group": "r02",
+          "role": "solid"
+        },
+        {
+          "name": "sett_058",
+          "listed": "r02",
+          "shape": "box",
+          "on": "lip_left_12",
+          "group": "r02",
+          "role": "solid"
+        },
+        {
+          "name": "sett_059",
+          "listed": "r02",
+          "shape": "box",
+          "on": "lip_left_12",
+          "group": "r02",
+          "role": "solid"
+        },
+        {
+          "name": "sett_060",
+          "listed": "r02",
+          "shape": "box",
+          "on": "lip_left_12",
+          "group": "r02",
+          "role": "solid"
+        },
+        {
+          "name": "sett_061",
+          "listed": "r02",
+          "shape": "box",
+          "on": null,
+          "group": "r02",
+          "role": "solid",
+          "rests_on": [
+            "lip_left_12",
+            "lip_left_13"
+          ]
+        },
+        {
+          "name": "sett_062",
+          "listed": "r02",
+          "shape": "box",
+          "on": "lip_left_13",
+          "group": "r02",
+          "role": "solid"
+        },
+        {
+          "name": "sett_063",
+          "listed": "r02",
+          "shape": "box",
+          "on": "lip_left_13",
+          "group": "r02",
+          "role": "solid"
+        },
+        {
+          "name": "sett_064",
+          "listed": "r02",
+          "shape": "box",
+          "on": "lip_left_13",
+          "group": "r02",
+          "role": "solid"
+        },
+        {
+          "name": "sett_065",
+          "listed": "r02",
+          "shape": "box",
+          "on": "lip_left_13",
+          "group": "r02",
+          "role": "solid"
+        },
+        {
+          "name": "sett_066",
+          "listed": "r02",
+          "shape": "box",
+          "on": null,
+          "group": "r02",
+          "role": "solid",
+          "rests_on": [
+            "lip_left_13",
+            "lip_left_14"
+          ]
+        },
+        {
+          "name": "sett_067",
+          "listed": "r02",
+          "shape": "box",
+          "on": "lip_left_14",
+          "group": "r02",
+          "role": "solid"
+        },
+        {
+          "name": "sett_068",
+          "listed": "r02",
+          "shape": "box",
+          "on": "lip_left_14",
+          "group": "r02",
+          "role": "solid"
+        },
+        {
+          "name": "sett_069",
+          "listed": "r02",
+          "shape": "box",
+          "on": "lip_left_14",
+          "group": "r02",
+          "role": "solid"
+        },
+        {
+          "name": "sett_070",
+          "listed": "r02",
+          "shape": "box",
+          "on": null,
+          "group": "r02",
+          "role": "solid",
+          "rests_on": [
+            "lip_left_14",
+            "lip_left_15"
+          ]
+        },
+        {
+          "name": "sett_071",
+          "listed": "r02",
+          "shape": "box",
+          "on": "lip_left_15",
+          "group": "r02",
+          "role": "solid"
+        },
+        {
+          "name": "sett_072",
+          "listed": "r02",
+          "shape": "box",
+          "on": "lip_left_15",
+          "group": "r02",
+          "role": "solid"
+        },
+        {
+          "name": "sett_073",
+          "listed": "r02",
+          "shape": "box",
+          "on": "lip_left_15",
+          "group": "r02",
+          "role": "solid"
+        },
+        {
+          "name": "sett_074",
+          "listed": "r02",
+          "shape": "box",
+          "on": "lip_left_15",
+          "group": "r02",
+          "role": "solid"
+        },
+        {
+          "name": "sett_075",
+          "listed": "r02",
+          "shape": "box",
+          "on": null,
+          "group": "r02",
+          "role": "solid",
+          "rests_on": [
+            "lip_left_15",
+            "lip_left_16"
+          ]
+        },
+        {
+          "name": "sett_076",
+          "listed": "r02",
+          "shape": "box",
+          "on": "lip_left_16",
+          "group": "r02",
+          "role": "solid"
+        },
+        {
+          "name": "sett_077",
+          "listed": "r02",
+          "shape": "box",
+          "on": "lip_left_16",
+          "group": "r02",
+          "role": "solid"
+        },
+        {
+          "name": "sett_078",
+          "listed": "r02",
+          "shape": "box",
+          "on": "lip_left_16",
+          "group": "r02",
+          "role": "solid"
+        },
+        {
+          "name": "sett_079",
+          "listed": "r02",
+          "shape": "box",
+          "on": null,
+          "group": "r02",
+          "role": "solid",
+          "rests_on": [
+            "lip_left_16",
+            "lip_left_17"
+          ]
+        },
+        {
+          "name": "sett_080",
+          "listed": "r02",
+          "shape": "box",
+          "on": "lip_left_17",
+          "group": "r02",
+          "role": "solid"
+        },
+        {
+          "name": "sett_081",
+          "listed": "r02",
+          "shape": "box",
+          "on": "lip_left_17",
+          "group": "r02",
+          "role": "solid"
+        },
+        {
+          "name": "sett_082",
+          "listed": "r02",
+          "shape": "box",
+          "on": "lip_left_17",
+          "group": "r02",
+          "role": "solid"
+        },
+        {
+          "name": "sett_083",
+          "listed": "r02",
+          "shape": "box",
+          "on": "lip_left_17",
+          "group": "r02",
+          "role": "solid"
+        },
+        {
+          "name": "sett_084",
+          "listed": "r02",
+          "shape": "box",
+          "on": null,
+          "group": "r02",
+          "role": "solid",
+          "rests_on": [
+            "lip_left_17",
+            "lip_left_18"
+          ]
+        },
+        {
+          "name": "sett_085",
+          "listed": "r02",
+          "shape": "box",
+          "on": "lip_left_18",
+          "group": "r02",
+          "role": "solid"
+        },
+        {
+          "name": "sett_086",
+          "listed": "r02",
+          "shape": "box",
+          "on": "lip_left_18",
+          "group": "r02",
+          "role": "solid"
+        },
+        {
+          "name": "sett_087",
+          "listed": "r02",
+          "shape": "box",
+          "on": "lip_left_18",
+          "group": "r02",
+          "role": "solid"
+        },
+        {
+          "name": "sett_088",
+          "listed": "r02",
+          "shape": "box",
+          "on": "lip_left_18",
+          "group": "r02",
+          "role": "solid"
+        },
+        {
+          "name": "sett_089",
+          "listed": "r02",
+          "shape": "box",
+          "on": null,
+          "group": "r02",
+          "role": "solid",
+          "rests_on": [
+            "lip_left_18",
+            "lip_left_19"
+          ]
+        },
+        {
+          "name": "sett_090",
+          "listed": "r02",
+          "shape": "box",
+          "on": "lip_left_19",
+          "group": "r02",
+          "role": "solid"
+        },
+        {
+          "name": "sett_091",
+          "listed": "r02",
+          "shape": "box",
+          "on": "lip_left_19",
+          "group": "r02",
+          "role": "solid"
+        },
+        {
+          "name": "sett_092",
+          "listed": "r02",
+          "shape": "box",
+          "on": "lip_left_19",
+          "group": "r02",
+          "role": "solid"
+        },
+        {
+          "name": "sett_093",
+          "listed": "r02",
+          "shape": "box",
+          "on": "lip_left_19",
+          "group": "r02",
+          "role": "solid"
+        },
+        {
+          "name": "sett_094",
+          "listed": "r02",
+          "shape": "box",
+          "on": null,
+          "group": "r02",
+          "role": "solid",
+          "rests_on": [
+            "lip_left_19",
+            "lip_left_20"
+          ]
+        },
+        {
+          "name": "sett_095",
+          "listed": "r02",
+          "shape": "box",
+          "on": "lip_left_20",
+          "group": "r02",
+          "role": "solid"
+        },
+        {
+          "name": "sett_096",
+          "listed": "r02",
+          "shape": "box",
+          "on": "lip_left_20",
+          "group": "r02",
+          "role": "solid"
+        },
+        {
+          "name": "sett_097",
+          "listed": "r02",
+          "shape": "box",
+          "on": "lip_left_20",
+          "group": "r02",
+          "role": "solid"
+        },
+        {
+          "name": "sett_098",
+          "listed": "r02",
+          "shape": "box",
+          "on": "lip_left_20",
+          "group": "r02",
+          "role": "solid"
+        },
+        {
+          "name": "sett_099",
+          "listed": "r02",
+          "shape": "box",
+          "on": null,
+          "group": "r02",
+          "role": "solid",
+          "rests_on": [
+            "lip_left_20",
+            "lip_left_21"
+          ]
+        },
+        {
+          "name": "sett_100",
+          "listed": "r02",
+          "shape": "box",
+          "on": "lip_left_21",
+          "group": "r02",
+          "role": "solid"
+        },
+        {
+          "name": "sett_101",
+          "listed": "r02",
+          "shape": "box",
+          "on": "lip_left_21",
+          "group": "r02",
+          "role": "solid"
+        },
+        {
+          "name": "sett_102",
+          "listed": "r02",
+          "shape": "box",
+          "on": null,
+          "group": "r02",
+          "role": "solid",
+          "rests_on": [
+            "lip_left_21",
+            "lip_left_22"
+          ]
+        },
+        {
+          "name": "sett_103",
+          "listed": "r02",
+          "shape": "box",
+          "on": "lip_left_22",
+          "group": "r02",
+          "role": "solid"
+        },
+        {
+          "name": "sett_104",
+          "listed": "r02",
+          "shape": "box",
+          "on": "lip_left_22",
+          "group": "r02",
+          "role": "solid"
+        },
+        {
+          "name": "sett_105",
+          "listed": "r02",
+          "shape": "box",
+          "on": "lip_left_22",
+          "group": "r02",
+          "role": "solid"
+        },
+        {
+          "name": "pavement",
+          "listed": "p01",
+          "shape": "extrude",
+          "on": null,
+          "group": "p01",
+          "role": "solid"
+        },
+        {
+          "name": "plinth_left_01",
+          "listed": "g06",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "g06",
+          "role": "solid"
+        },
+        {
+          "name": "plinth_left_02",
+          "listed": "g06",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "g06",
+          "role": "solid"
+        },
+        {
+          "name": "plinth_left_03",
+          "listed": "g06",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "g06",
+          "role": "solid"
+        },
+        {
+          "name": "plinth_left_04",
+          "listed": "g06",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "g06",
+          "role": "solid"
+        },
+        {
+          "name": "plinth_left_05",
+          "listed": "g06",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "g06",
+          "role": "solid"
+        },
+        {
+          "name": "plinth_right_01",
+          "listed": "g06",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "g06",
+          "role": "solid"
+        },
+        {
+          "name": "plinth_right_02",
+          "listed": "g06",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "g06",
+          "role": "solid"
+        }
+      ],
+      "uses": [],
+      "holds": [],
+      "seats": [],
+      "mounts": [],
+      "done": "The lane's end in stone: a retaining wall with a plinth and a coping, a round culvert with a voussoir arch and a barrel of stone rings, a stone channel with a lip, kerbs on both sides, a cambered road of setts with one row of real setts, and a flagged pavement.",
+      "size_class": "piece",
+      "measured": {
+        "kind": "street",
+        "zones": [
+          "d"
+        ],
+        "snap": "free",
+        "foot": {
+          "w": 3.5499,
+          "d": 6.2752
+        },
+        "bounds": {
+          "X0": -2.25,
+          "X1": 1.2999,
+          "Z0": -0.5999,
+          "Z1": 5.6752
+        },
+        "heights": {
+          "top": 1.4408
+        },
+        "surfaces": [],
+        "slots": [
+          "Ashlar",
+          "Dressed",
+          "Flags",
+          "Granite",
+          "Setts"
+        ],
+        "tris": 57488,
+        "export": {
+          "position_bits": null
+        },
+        "hosts": [
+          "base_wall",
+          "channel_bed",
+          "road_slab",
+          "pavement",
+          "chwall_left_01",
+          "chwall_left_02",
+          "chwall_left_03",
+          "chwall_left_04",
+          "chwall_left_05",
+          "chwall_left_06",
+          "chwall_left_07",
+          "chwall_left_08",
+          "chwall_left_09",
+          "chwall_left_10",
+          "chwall_left_11",
+          "chwall_left_12",
+          "chwall_left_13",
+          "chwall_left_14",
+          "chwall_left_15",
+          "chwall_left_16",
+          "chwall_left_17",
+          "chwall_left_18",
+          "chwall_left_19",
+          "chwall_left_20",
+          "chwall_left_21",
+          "chwall_right_01",
+          "chwall_right_02",
+          "chwall_right_03",
+          "chwall_right_04",
+          "chwall_right_05",
+          "chwall_right_06",
+          "chwall_right_07",
+          "chwall_right_08",
+          "chwall_right_09",
+          "chwall_right_10",
+          "chwall_right_11",
+          "chwall_right_12",
+          "chwall_right_13",
+          "chwall_right_14",
+          "chwall_right_15",
+          "chwall_right_16",
+          "chwall_right_17",
+          "chwall_right_18",
+          "chwall_right_19",
+          "chwall_right_20",
+          "chwall_right_21"
+        ]
+      },
+      "view": {
+        "nearest_m": 1.7,
+        "why": "The take's camera at 19 to 21 s (bar 02 route.ts lateCamera): at 21 s the eye is 0.84 m over the pavement's level above the channel's middle, 1.48 m beside the right kerb's edge, so about 1.7 m from it.",
+        "hidden": [
+          "back",
+          "bottom"
+        ],
+        "hidden_why": "the camera stays in the lane in front of the wall and above the ground: the wall's back and every underside are never seen",
+        "farthest_m": 31.5,
+        "farthest_why": "from the 19 s eye to the coping's far left corner, 31.2 m (lane/SIZES.md)"
+      }
+    }
+  }
+}

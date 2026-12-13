@@ -1,0 +1,53 @@
+{
+  "set": "ashlar",
+  "polyhaven_id": "sandstone_blocks_05",
+  "name": "Sandstone Blocks 05",
+  "author": "Rob Tuytel",
+  "licence": "CC0",
+  "licence_url": "https://polyhaven.com/license",
+  "page": "https://polyhaven.com/a/sandstone_blocks_05",
+  "source_files": {
+    "Diffuse": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/sandstone_blocks_05/sandstone_blocks_05_diff_1k.jpg",
+    "AO": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/sandstone_blocks_05/sandstone_blocks_05_ao_1k.jpg",
+    "Displacement": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/sandstone_blocks_05/sandstone_blocks_05_disp_1k.jpg",
+    "Rough": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/sandstone_blocks_05/sandstone_blocks_05_rough_1k.jpg"
+  },
+  "fetched": "2026-12-10",
+  "metres": 3.0,
+  "files": {
+    "detail": "ashlar_detail.webp"
+  },
+  "packing": "a detail map: R tone (linear luminance over its mean, times 0.5, clipped at 0.85; each course's stone tone brought to the scan's mean, joints kept dark), G ambient occlusion, B height, A each stone's identity",
+  "size_px": 1024,
+  "rolled_rows": 763,
+  "rolled_why": "rolled down so a full-width bed joint lies on the tile edge; the shader shifts each tile row along the wall without a seam",
+  "mean_luminance": 0.4985,
+  "mean_luminance_of": "the R (tone) channel, 0 to 1",
+  "bytes": 247428,
+  "made_by": "a packing script with a course flattening, now pack_ashlar_id.py beside this file (the same roll and flattening, plus the stone identity in alpha), PIL, WebP quality 80, alpha lossless",
+  "rows_flattened": "the scan's seven courses differ in tone (their R means ran 105 to 154, a spread of 16.8, against 4.4 across 16 column bands); tiled, that stacked up a wall as a ladder of light and dark bands one tile (about a storey) apart. Each course's stone rows are scaled to the scan's mean as a whole (joint rows by the stone level either side), so a course keeps its own top-to-foot shading and its stones' differences, and the course means now run 130 to 132 (spread 0.7). The shader gives each course its own tone instead, by tile row and house, so nothing repeats at the tile's height",
+  "courses": [
+    0.1172,
+    0.2725,
+    0.4268,
+    0.5801,
+    0.7324,
+    0.8848
+  ],
+  "courses_are": "the bed joints' centres as v up the tile, as the shader samples it (0 to 1; the one on the tile's edge left out). three.js loads the picture flipped, so v = 1 - row / 1024; the joints lie at rows 0, 118, 274, 430, 587, 745 and 904 from the picture's top (from the AO's row means). The shader's per-course tone steps at these",
+  "alpha": "each stone's identity (pack_ashlar_id.py): alpha = 128 + 127 v, lossless (the WebP ALPH chunk beside the lossy VP8 colour bitstream, which is unchanged, so R, G and B read back byte-identical without it); v 0 in the joints (the bed joints' band and each head joint's run, 19% of the tile), 0.10 to 0.45 for the 7 stones the tile's vertical edge cuts (the shader hashes the tile edge they straddle, so their two halves match), 0.55 to 1 for the other 24 (hashed per tile); stratified in each band and shuffled by numpy default_rng(20261210). The shader (scene/coded.ts, the wall's ashlar branch) decodes v = (a - 128/255) * 255/127 and gives each stone its own value, hue and soot pick from it",
+  "stones": {
+    "count": 31,
+    "edge_stones": 7,
+    "head_joints_per_course": [
+      4,
+      4,
+      5,
+      3,
+      5,
+      5,
+      5
+    ],
+    "found_by": "head joints: in each course's middle rows, columns dark in the AO (under the course median - .15, within a pixel either side) in more than 60% of the rows, local maxima merged within 30 px"
+  }
+}

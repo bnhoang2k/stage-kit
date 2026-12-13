@@ -1,7 +1,7 @@
 // One sheet that folds three ways. Every number here is by eye.
 // Creases are rigid for the plane and the half fold (points turn about a crease). The boat is a stand-in: its points move straight to place.
 import type * as T from "three";
-import type { Skin } from "./surfaces.js";
+import type { PictureSet, Skin } from "./surfaces.js";
 
 type P3 = [number, number, number];
 type Op = { move: number[]; axis: [number, number]; angle: number; from: number; to: number };
@@ -60,7 +60,9 @@ export type Paper = { group: T.Group; set(f: Fold): void; tint(hex: number): voi
 export function makePaper(THREE: typeof T, skin?: Skin): Paper {
   const group = new THREE.Group();
   const mat = new THREE.MeshStandardMaterial({ color: 0xf3ead8, roughness: 0.7, side: THREE.DoubleSide, flatShading: true, emissive: 0x6b6456, emissiveIntensity: 0.35 });
-  const faceOf = (map: T.Texture, side: T.Side): T.MeshStandardMaterial => new THREE.MeshStandardMaterial({ map, roughness: 0.85, side, flatShading: true });
+  // Each face carries colour, normal and roughness pictures; `roughness: 1` leaves the roughness picture in charge.
+  const faceOf = (set: PictureSet, side: T.Side): T.MeshStandardMaterial =>
+    new THREE.MeshStandardMaterial({ map: set.color, normalMap: set.normal, roughnessMap: set.rough, roughness: 1, side, flatShading: true });
   const faces = skin ? [faceOf(skin.front, THREE.FrontSide), faceOf(skin.back, THREE.BackSide)] : [mat];
   const ink = new THREE.LineBasicMaterial({ color: 0x8f8573 });
   const forms = { plane: planeForm(), boat: boatForm(), half: halfForm() };

@@ -1,0 +1,856 @@
+{
+  "pack": "coast_redbud",
+  "units_per_metre": 1.0,
+  "spacing": 12.0,
+  "pieces": {
+    "Redbud_A": {
+      "frame": {
+        "axes": "gltf",
+        "origin": "centre of the base"
+      },
+      "recipe": {
+        "kind": "branching",
+        "source": "redbud.rules.json, seed 6, 5.0 m"
+      },
+      "listed": [
+        {
+          "id": "trunk_roots",
+          "text": "Trunk and Roots: trunk: the continuation chain from the seedling: at each fork it runs on through the thickest child; structural roots at the trunk base: 5, flaring into the soil",
+          "source": "redbud.rules.json: trunk.chain, roots.flares",
+          "min_thickness": 0.0017854640520828591
+        },
+        {
+          "id": "leaders",
+          "text": "Leaders: leaders: chains seated on the trunk chain; a low fork gives several stems",
+          "source": "redbud.rules.json: leaders.chain",
+          "min_thickness": 0.0017854640520828591
+        },
+        {
+          "id": "branches",
+          "text": "Branches: branches: chains seated on a leader",
+          "source": "redbud.rules.json: branches.chain",
+          "min_thickness": 0.0017854640520828591
+        },
+        {
+          "id": "twigs",
+          "text": "Twigs: twigs: chains seated on a branch; slender and zigzag, from the relay of a side bud each year",
+          "source": "redbud.rules.json: twigs.chain",
+          "min_thickness": 0.0017854640520828591
+        },
+        {
+          "id": "shoots",
+          "text": "Shoots: shoots: every chain of a higher order: the youngest shoots, which carry most leaves",
+          "source": "redbud.rules.json: shoots.chain",
+          "min_thickness": 0.0017854640520828591
+        },
+        {
+          "id": "leaves_leaf",
+          "text": "leaves, shade Leaf: leaves on the current year: 1: a deciduous tree carries leaves only on the current year's shoots; arrangement: two-ranked (orthodistichous), 180 degrees from one leaf to the next; leaves at a node: 1 (alternate); blade angle beta: a=2.1984, b=2.2862 on t = 2 theta / pi (numpy order): Cercis siliquastrum, a same-genus stand-in (no Cercis canadensis value was found); blade outline and length: heart-shaped, as wide as long; 0.07 to 0.12 m long; petiole length: 0.35 of the blade length",
+          "source": "redbud.rules.json: leaves.season, leaves.arrangement, leaves.per-node, leaves.blade-angle, leaves.blade, leaves.petiole",
+          "min_thickness": 0.0
+        }
+      ],
+      "parts": [
+        {
+          "name": "Trunk_Roots",
+          "listed": "trunk_roots",
+          "shape": "tube",
+          "on": null,
+          "group": "Trunk_Roots",
+          "role": "solid"
+        },
+        {
+          "name": "Leaders",
+          "listed": "leaders",
+          "shape": "tube",
+          "on": "Trunk_Roots",
+          "group": "Leaders",
+          "role": "solid"
+        },
+        {
+          "name": "Branches",
+          "listed": "branches",
+          "shape": "tube",
+          "on": "Leaders",
+          "group": "Branches",
+          "role": "solid"
+        },
+        {
+          "name": "Twigs",
+          "listed": "twigs",
+          "shape": "tube",
+          "on": "Branches",
+          "group": "Twigs",
+          "role": "skip_outline"
+        },
+        {
+          "name": "Shoots",
+          "listed": "shoots",
+          "shape": "tube",
+          "on": "Twigs",
+          "group": "Shoots",
+          "role": "skip_outline"
+        },
+        {
+          "name": "Leaves_Leaf",
+          "listed": "leaves_leaf",
+          "shape": "leaf",
+          "on": "Trunk_Roots",
+          "group": "Leaves_Leaf",
+          "role": "skip_outline"
+        }
+      ],
+      "uses": [],
+      "holds": [],
+      "seats": [],
+      "mounts": [],
+      "done": "At the coast camera a loose, irregular dome of leaf clusters, a little wider than tall, on a short trunk that forks low and flares into the soil. Every limb sits on its parent and every leaf on its shoot.",
+      "size_class": "piece",
+      "measured": {
+        "kind": "tree",
+        "zones": [
+          "d"
+        ],
+        "snap": "free",
+        "foot": {
+          "w": 7.0136,
+          "d": 5.8734
+        },
+        "bounds": {
+          "X0": -3.3682,
+          "X1": 3.6454,
+          "Z0": -3.0653,
+          "Z1": 2.8081
+        },
+        "heights": {
+          "top": 5.0038
+        },
+        "surfaces": [],
+        "slots": [
+          "Bark",
+          "Leaf",
+          "Twig"
+        ],
+        "tris": 376330,
+        "export": {
+          "position_bits": 14
+        }
+      },
+      "view": {
+        "nearest_m": 4.0,
+        "why": "the full tree is the card copy's source, seen as the copy is: from the boat on the brook, which passes the nearest code tree at about 4 m (coast.ts: trees 8.5 to 24.5 units, 3.7 to 10.7 m, either side of the brook's middle)",
+        "farthest_m": 60.87,
+        "farthest_why": "the coast camera's far plane, 140 coast units at 2.3 units a metre (60.87 m)"
+      }
+    },
+    "Redbud_B": {
+      "frame": {
+        "axes": "gltf",
+        "origin": "centre of the base"
+      },
+      "recipe": {
+        "kind": "branching",
+        "source": "redbud.rules.json, seed 9, 5.0 m"
+      },
+      "listed": [
+        {
+          "id": "trunk_roots",
+          "text": "Trunk and Roots: trunk: the continuation chain from the seedling: at each fork it runs on through the thickest child; structural roots at the trunk base: 5, flaring into the soil",
+          "source": "redbud.rules.json: trunk.chain, roots.flares",
+          "min_thickness": 0.0017901547800535196
+        },
+        {
+          "id": "leaders",
+          "text": "Leaders: leaders: chains seated on the trunk chain; a low fork gives several stems",
+          "source": "redbud.rules.json: leaders.chain",
+          "min_thickness": 0.0017901547800535196
+        },
+        {
+          "id": "branches",
+          "text": "Branches: branches: chains seated on a leader",
+          "source": "redbud.rules.json: branches.chain",
+          "min_thickness": 0.0017901547800535196
+        },
+        {
+          "id": "twigs",
+          "text": "Twigs: twigs: chains seated on a branch; slender and zigzag, from the relay of a side bud each year",
+          "source": "redbud.rules.json: twigs.chain",
+          "min_thickness": 0.0017901547800535196
+        },
+        {
+          "id": "shoots",
+          "text": "Shoots: shoots: every chain of a higher order: the youngest shoots, which carry most leaves",
+          "source": "redbud.rules.json: shoots.chain",
+          "min_thickness": 0.0017901547800535196
+        },
+        {
+          "id": "leaves_leaf",
+          "text": "leaves, shade Leaf: leaves on the current year: 1: a deciduous tree carries leaves only on the current year's shoots; arrangement: two-ranked (orthodistichous), 180 degrees from one leaf to the next; leaves at a node: 1 (alternate); blade angle beta: a=2.1984, b=2.2862 on t = 2 theta / pi (numpy order): Cercis siliquastrum, a same-genus stand-in (no Cercis canadensis value was found); blade outline and length: heart-shaped, as wide as long; 0.07 to 0.12 m long; petiole length: 0.35 of the blade length",
+          "source": "redbud.rules.json: leaves.season, leaves.arrangement, leaves.per-node, leaves.blade-angle, leaves.blade, leaves.petiole",
+          "min_thickness": 0.0
+        }
+      ],
+      "parts": [
+        {
+          "name": "Trunk_Roots",
+          "listed": "trunk_roots",
+          "shape": "tube",
+          "on": null,
+          "group": "Trunk_Roots",
+          "role": "solid"
+        },
+        {
+          "name": "Leaders",
+          "listed": "leaders",
+          "shape": "tube",
+          "on": "Trunk_Roots",
+          "group": "Leaders",
+          "role": "solid"
+        },
+        {
+          "name": "Branches",
+          "listed": "branches",
+          "shape": "tube",
+          "on": "Leaders",
+          "group": "Branches",
+          "role": "solid"
+        },
+        {
+          "name": "Twigs",
+          "listed": "twigs",
+          "shape": "tube",
+          "on": "Branches",
+          "group": "Twigs",
+          "role": "skip_outline"
+        },
+        {
+          "name": "Shoots",
+          "listed": "shoots",
+          "shape": "tube",
+          "on": "Twigs",
+          "group": "Shoots",
+          "role": "skip_outline"
+        },
+        {
+          "name": "Leaves_Leaf",
+          "listed": "leaves_leaf",
+          "shape": "leaf",
+          "on": "Trunk_Roots",
+          "group": "Leaves_Leaf",
+          "role": "skip_outline"
+        }
+      ],
+      "uses": [],
+      "holds": [],
+      "seats": [],
+      "mounts": [],
+      "done": "At the coast camera a loose, irregular dome of leaf clusters, a little wider than tall, on a short trunk that forks low and flares into the soil. Every limb sits on its parent and every leaf on its shoot.",
+      "size_class": "piece",
+      "measured": {
+        "kind": "tree",
+        "zones": [
+          "d"
+        ],
+        "snap": "free",
+        "foot": {
+          "w": 5.6753,
+          "d": 6.545
+        },
+        "bounds": {
+          "X0": -2.7806,
+          "X1": 2.8947,
+          "Z0": -3.0863,
+          "Z1": 3.4587
+        },
+        "heights": {
+          "top": 5.0032
+        },
+        "surfaces": [],
+        "slots": [
+          "Bark",
+          "Leaf",
+          "Twig"
+        ],
+        "tris": 318882,
+        "export": {
+          "position_bits": 14
+        }
+      },
+      "view": {
+        "nearest_m": 4.0,
+        "why": "the full tree is the card copy's source, seen as the copy is: from the boat on the brook, which passes the nearest code tree at about 4 m (coast.ts: trees 8.5 to 24.5 units, 3.7 to 10.7 m, either side of the brook's middle)",
+        "farthest_m": 60.87,
+        "farthest_why": "the coast camera's far plane, 140 coast units at 2.3 units a metre (60.87 m)"
+      }
+    },
+    "Redbud_C": {
+      "frame": {
+        "axes": "gltf",
+        "origin": "centre of the base"
+      },
+      "recipe": {
+        "kind": "branching",
+        "source": "redbud.rules.json, seed 7, 4.2 m"
+      },
+      "listed": [
+        {
+          "id": "trunk_roots",
+          "text": "Trunk and Roots: trunk: the continuation chain from the seedling: at each fork it runs on through the thickest child; structural roots at the trunk base: 5, flaring into the soil",
+          "source": "redbud.rules.json: trunk.chain, roots.flares",
+          "min_thickness": 0.0018248103121808602
+        },
+        {
+          "id": "leaders",
+          "text": "Leaders: leaders: chains seated on the trunk chain; a low fork gives several stems",
+          "source": "redbud.rules.json: leaders.chain",
+          "min_thickness": 0.0018248103121808602
+        },
+        {
+          "id": "branches",
+          "text": "Branches: branches: chains seated on a leader",
+          "source": "redbud.rules.json: branches.chain",
+          "min_thickness": 0.0018248103121808602
+        },
+        {
+          "id": "twigs",
+          "text": "Twigs: twigs: chains seated on a branch; slender and zigzag, from the relay of a side bud each year",
+          "source": "redbud.rules.json: twigs.chain",
+          "min_thickness": 0.0018248103121808602
+        },
+        {
+          "id": "shoots",
+          "text": "Shoots: shoots: every chain of a higher order: the youngest shoots, which carry most leaves",
+          "source": "redbud.rules.json: shoots.chain",
+          "min_thickness": 0.0018248103121808602
+        },
+        {
+          "id": "leaves_leaf",
+          "text": "leaves, shade Leaf: leaves on the current year: 1: a deciduous tree carries leaves only on the current year's shoots; arrangement: two-ranked (orthodistichous), 180 degrees from one leaf to the next; leaves at a node: 1 (alternate); blade angle beta: a=2.1984, b=2.2862 on t = 2 theta / pi (numpy order): Cercis siliquastrum, a same-genus stand-in (no Cercis canadensis value was found); blade outline and length: heart-shaped, as wide as long; 0.07 to 0.12 m long; petiole length: 0.35 of the blade length",
+          "source": "redbud.rules.json: leaves.season, leaves.arrangement, leaves.per-node, leaves.blade-angle, leaves.blade, leaves.petiole",
+          "min_thickness": 0.0
+        }
+      ],
+      "parts": [
+        {
+          "name": "Trunk_Roots",
+          "listed": "trunk_roots",
+          "shape": "tube",
+          "on": null,
+          "group": "Trunk_Roots",
+          "role": "solid"
+        },
+        {
+          "name": "Leaders",
+          "listed": "leaders",
+          "shape": "tube",
+          "on": "Trunk_Roots",
+          "group": "Leaders",
+          "role": "solid"
+        },
+        {
+          "name": "Branches",
+          "listed": "branches",
+          "shape": "tube",
+          "on": "Leaders",
+          "group": "Branches",
+          "role": "solid"
+        },
+        {
+          "name": "Twigs",
+          "listed": "twigs",
+          "shape": "tube",
+          "on": "Branches",
+          "group": "Twigs",
+          "role": "skip_outline"
+        },
+        {
+          "name": "Shoots",
+          "listed": "shoots",
+          "shape": "tube",
+          "on": "Twigs",
+          "group": "Shoots",
+          "role": "skip_outline"
+        },
+        {
+          "name": "Leaves_Leaf",
+          "listed": "leaves_leaf",
+          "shape": "leaf",
+          "on": "Trunk_Roots",
+          "group": "Leaves_Leaf",
+          "role": "skip_outline"
+        }
+      ],
+      "uses": [],
+      "holds": [],
+      "seats": [],
+      "mounts": [],
+      "done": "At the coast camera a loose, irregular dome of leaf clusters, a little wider than tall, on a short trunk that forks low and flares into the soil. Every limb sits on its parent and every leaf on its shoot.",
+      "size_class": "piece",
+      "measured": {
+        "kind": "tree",
+        "zones": [
+          "d"
+        ],
+        "snap": "free",
+        "foot": {
+          "w": 4.6938,
+          "d": 4.5762
+        },
+        "bounds": {
+          "X0": -2.3007,
+          "X1": 2.3931,
+          "Z0": -2.3554,
+          "Z1": 2.2208
+        },
+        "heights": {
+          "top": 4.2035
+        },
+        "surfaces": [],
+        "slots": [
+          "Bark",
+          "Leaf",
+          "Twig"
+        ],
+        "tris": 191296,
+        "export": {
+          "position_bits": 14
+        }
+      },
+      "view": {
+        "nearest_m": 4.0,
+        "why": "the full tree is the card copy's source, seen as the copy is: from the boat on the brook, which passes the nearest code tree at about 4 m (coast.ts: trees 8.5 to 24.5 units, 3.7 to 10.7 m, either side of the brook's middle)",
+        "farthest_m": 60.87,
+        "farthest_why": "the coast camera's far plane, 140 coast units at 2.3 units a metre (60.87 m)"
+      }
+    },
+    "Redbud_A_Cards": {
+      "frame": {
+        "axes": "gltf",
+        "origin": "centre of the base"
+      },
+      "recipe": {
+        "kind": "branching",
+        "source": "card copy of Redbud_A: redbud.rules.json, seed 6, 5.0 m"
+      },
+      "listed": [
+        {
+          "id": "trunk_roots",
+          "text": "Trunk and Roots: trunk: the continuation chain from the seedling: at each fork it runs on through the thickest child; structural roots at the trunk base: 5, flaring into the soil",
+          "source": "redbud.rules.json: trunk.chain, roots.flares",
+          "min_thickness": 0.0017854640520828591
+        },
+        {
+          "id": "leaders",
+          "text": "Leaders: leaders: chains seated on the trunk chain; a low fork gives several stems",
+          "source": "redbud.rules.json: leaders.chain",
+          "min_thickness": 0.0017854640520828591
+        },
+        {
+          "id": "branches",
+          "text": "Branches: branches: chains seated on a leader",
+          "source": "redbud.rules.json: branches.chain",
+          "min_thickness": 0.0017854640520828591
+        },
+        {
+          "id": "twigs",
+          "text": "Twigs: twigs: chains seated on a branch; slender and zigzag, from the relay of a side bud each year",
+          "source": "redbud.rules.json: twigs.chain",
+          "min_thickness": 0.0017854640520828591
+        },
+        {
+          "id": "shoots",
+          "text": "Shoots: shoots: every chain of a higher order: the youngest shoots, which carry most leaves",
+          "source": "redbud.rules.json: shoots.chain",
+          "min_thickness": 0.0017854640520828591
+        },
+        {
+          "id": "cards_leaf",
+          "text": "leaf cards, shade Leaf: leaves on the current year: 1: a deciduous tree carries leaves only on the current year's shoots; arrangement: two-ranked (orthodistichous), 180 degrees from one leaf to the next; leaves at a node: 1 (alternate); blade angle beta: a=2.1984, b=2.2862 on t = 2 theta / pi (numpy order): Cercis siliquastrum, a same-genus stand-in (no Cercis canadensis value was found); blade outline and length: heart-shaped, as wide as long; 0.07 to 0.12 m long; petiole length: 0.35 of the blade length",
+          "source": "redbud.rules.json: leaves.season, leaves.arrangement, leaves.per-node, leaves.blade-angle, leaves.blade, leaves.petiole",
+          "min_thickness": 0.0
+        }
+      ],
+      "parts": [
+        {
+          "name": "Trunk_Roots",
+          "listed": "trunk_roots",
+          "shape": "tube",
+          "on": null,
+          "group": "Trunk_Roots",
+          "role": "solid"
+        },
+        {
+          "name": "Leaders",
+          "listed": "leaders",
+          "shape": "tube",
+          "on": "Trunk_Roots",
+          "group": "Leaders",
+          "role": "solid"
+        },
+        {
+          "name": "Branches",
+          "listed": "branches",
+          "shape": "tube",
+          "on": "Leaders",
+          "group": "Branches",
+          "role": "solid"
+        },
+        {
+          "name": "Twigs",
+          "listed": "twigs",
+          "shape": "tube",
+          "on": "Branches",
+          "group": "Twigs",
+          "role": "skip_outline"
+        },
+        {
+          "name": "Shoots",
+          "listed": "shoots",
+          "shape": "tube",
+          "on": "Twigs",
+          "group": "Shoots",
+          "role": "skip_outline"
+        },
+        {
+          "name": "Cards_Leaf",
+          "listed": "cards_leaf",
+          "shape": "leaf",
+          "on": "Trunk_Roots",
+          "group": "Cards_Leaf",
+          "role": "skip_outline"
+        }
+      ],
+      "uses": [],
+      "holds": [],
+      "seats": [],
+      "mounts": [],
+      "done": "At the coast camera a loose, irregular dome of leaf clusters, a little wider than tall, on a short trunk that forks low and flares into the soil. Every limb sits on its parent and every card on a leaf ball.",
+      "size_class": "piece",
+      "measured": {
+        "kind": "tree",
+        "zones": [
+          "d"
+        ],
+        "snap": "free",
+        "foot": {
+          "w": 7.0368,
+          "d": 5.9246
+        },
+        "bounds": {
+          "X0": -3.4333,
+          "X1": 3.6035,
+          "Z0": -3.0654,
+          "Z1": 2.8592
+        },
+        "heights": {
+          "top": 5.0007
+        },
+        "surfaces": [],
+        "slots": [
+          "Bark",
+          "Redbud_A_Cards_Leaf_Cards",
+          "Twig"
+        ],
+        "tris": 108076,
+        "export": {
+          "position_bits": 14
+        }
+      },
+      "view": {
+        "nearest_m": 4.0,
+        "why": "the boat on the brook passes the nearest tree at about 4 m (coast.ts: trees 8.5 to 24.5 coast units, 3.7 to 10.7 m, either side of the brook's middle)",
+        "farthest_m": 60.87,
+        "farthest_why": "the coast camera's far plane, 140 coast units at 2.3 units a metre (60.87 m)"
+      },
+      "outlined": false,
+      "outlined_why": "the coast draws its trees without lines: an outline on every leaf card turns the crown solid ink (a taste read)",
+      "cards_of": "Redbud_A"
+    },
+    "Redbud_B_Cards": {
+      "frame": {
+        "axes": "gltf",
+        "origin": "centre of the base"
+      },
+      "recipe": {
+        "kind": "branching",
+        "source": "card copy of Redbud_B: redbud.rules.json, seed 9, 5.0 m"
+      },
+      "listed": [
+        {
+          "id": "trunk_roots",
+          "text": "Trunk and Roots: trunk: the continuation chain from the seedling: at each fork it runs on through the thickest child; structural roots at the trunk base: 5, flaring into the soil",
+          "source": "redbud.rules.json: trunk.chain, roots.flares",
+          "min_thickness": 0.0017901547800535196
+        },
+        {
+          "id": "leaders",
+          "text": "Leaders: leaders: chains seated on the trunk chain; a low fork gives several stems",
+          "source": "redbud.rules.json: leaders.chain",
+          "min_thickness": 0.0017901547800535196
+        },
+        {
+          "id": "branches",
+          "text": "Branches: branches: chains seated on a leader",
+          "source": "redbud.rules.json: branches.chain",
+          "min_thickness": 0.0017901547800535196
+        },
+        {
+          "id": "twigs",
+          "text": "Twigs: twigs: chains seated on a branch; slender and zigzag, from the relay of a side bud each year",
+          "source": "redbud.rules.json: twigs.chain",
+          "min_thickness": 0.0017901547800535196
+        },
+        {
+          "id": "shoots",
+          "text": "Shoots: shoots: every chain of a higher order: the youngest shoots, which carry most leaves",
+          "source": "redbud.rules.json: shoots.chain",
+          "min_thickness": 0.0017901547800535196
+        },
+        {
+          "id": "cards_leaf",
+          "text": "leaf cards, shade Leaf: leaves on the current year: 1: a deciduous tree carries leaves only on the current year's shoots; arrangement: two-ranked (orthodistichous), 180 degrees from one leaf to the next; leaves at a node: 1 (alternate); blade angle beta: a=2.1984, b=2.2862 on t = 2 theta / pi (numpy order): Cercis siliquastrum, a same-genus stand-in (no Cercis canadensis value was found); blade outline and length: heart-shaped, as wide as long; 0.07 to 0.12 m long; petiole length: 0.35 of the blade length",
+          "source": "redbud.rules.json: leaves.season, leaves.arrangement, leaves.per-node, leaves.blade-angle, leaves.blade, leaves.petiole",
+          "min_thickness": 0.0
+        }
+      ],
+      "parts": [
+        {
+          "name": "Trunk_Roots",
+          "listed": "trunk_roots",
+          "shape": "tube",
+          "on": null,
+          "group": "Trunk_Roots",
+          "role": "solid"
+        },
+        {
+          "name": "Leaders",
+          "listed": "leaders",
+          "shape": "tube",
+          "on": "Trunk_Roots",
+          "group": "Leaders",
+          "role": "solid"
+        },
+        {
+          "name": "Branches",
+          "listed": "branches",
+          "shape": "tube",
+          "on": "Leaders",
+          "group": "Branches",
+          "role": "solid"
+        },
+        {
+          "name": "Twigs",
+          "listed": "twigs",
+          "shape": "tube",
+          "on": "Branches",
+          "group": "Twigs",
+          "role": "skip_outline"
+        },
+        {
+          "name": "Shoots",
+          "listed": "shoots",
+          "shape": "tube",
+          "on": "Twigs",
+          "group": "Shoots",
+          "role": "skip_outline"
+        },
+        {
+          "name": "Cards_Leaf",
+          "listed": "cards_leaf",
+          "shape": "leaf",
+          "on": "Trunk_Roots",
+          "group": "Cards_Leaf",
+          "role": "skip_outline"
+        }
+      ],
+      "uses": [],
+      "holds": [],
+      "seats": [],
+      "mounts": [],
+      "done": "At the coast camera a loose, irregular dome of leaf clusters, a little wider than tall, on a short trunk that forks low and flares into the soil. Every limb sits on its parent and every card on a leaf ball.",
+      "size_class": "piece",
+      "measured": {
+        "kind": "tree",
+        "zones": [
+          "d"
+        ],
+        "snap": "free",
+        "foot": {
+          "w": 5.6892,
+          "d": 6.5468
+        },
+        "bounds": {
+          "X0": -2.7572,
+          "X1": 2.9321,
+          "Z0": -3.1243,
+          "Z1": 3.4225
+        },
+        "heights": {
+          "top": 5.0007
+        },
+        "surfaces": [],
+        "slots": [
+          "Bark",
+          "Redbud_B_Cards_Leaf_Cards",
+          "Twig"
+        ],
+        "tris": 95742,
+        "export": {
+          "position_bits": 14
+        }
+      },
+      "view": {
+        "nearest_m": 4.0,
+        "why": "the boat on the brook passes the nearest tree at about 4 m (coast.ts: trees 8.5 to 24.5 coast units, 3.7 to 10.7 m, either side of the brook's middle)",
+        "farthest_m": 60.87,
+        "farthest_why": "the coast camera's far plane, 140 coast units at 2.3 units a metre (60.87 m)"
+      },
+      "outlined": false,
+      "outlined_why": "the coast draws its trees without lines: an outline on every leaf card turns the crown solid ink (a taste read)",
+      "cards_of": "Redbud_B"
+    },
+    "Redbud_C_Cards": {
+      "frame": {
+        "axes": "gltf",
+        "origin": "centre of the base"
+      },
+      "recipe": {
+        "kind": "branching",
+        "source": "card copy of Redbud_C: redbud.rules.json, seed 7, 4.2 m"
+      },
+      "listed": [
+        {
+          "id": "trunk_roots",
+          "text": "Trunk and Roots: trunk: the continuation chain from the seedling: at each fork it runs on through the thickest child; structural roots at the trunk base: 5, flaring into the soil",
+          "source": "redbud.rules.json: trunk.chain, roots.flares",
+          "min_thickness": 0.0018248103121808602
+        },
+        {
+          "id": "leaders",
+          "text": "Leaders: leaders: chains seated on the trunk chain; a low fork gives several stems",
+          "source": "redbud.rules.json: leaders.chain",
+          "min_thickness": 0.0018248103121808602
+        },
+        {
+          "id": "branches",
+          "text": "Branches: branches: chains seated on a leader",
+          "source": "redbud.rules.json: branches.chain",
+          "min_thickness": 0.0018248103121808602
+        },
+        {
+          "id": "twigs",
+          "text": "Twigs: twigs: chains seated on a branch; slender and zigzag, from the relay of a side bud each year",
+          "source": "redbud.rules.json: twigs.chain",
+          "min_thickness": 0.0018248103121808602
+        },
+        {
+          "id": "shoots",
+          "text": "Shoots: shoots: every chain of a higher order: the youngest shoots, which carry most leaves",
+          "source": "redbud.rules.json: shoots.chain",
+          "min_thickness": 0.0018248103121808602
+        },
+        {
+          "id": "cards_leaf",
+          "text": "leaf cards, shade Leaf: leaves on the current year: 1: a deciduous tree carries leaves only on the current year's shoots; arrangement: two-ranked (orthodistichous), 180 degrees from one leaf to the next; leaves at a node: 1 (alternate); blade angle beta: a=2.1984, b=2.2862 on t = 2 theta / pi (numpy order): Cercis siliquastrum, a same-genus stand-in (no Cercis canadensis value was found); blade outline and length: heart-shaped, as wide as long; 0.07 to 0.12 m long; petiole length: 0.35 of the blade length",
+          "source": "redbud.rules.json: leaves.season, leaves.arrangement, leaves.per-node, leaves.blade-angle, leaves.blade, leaves.petiole",
+          "min_thickness": 0.0
+        }
+      ],
+      "parts": [
+        {
+          "name": "Trunk_Roots",
+          "listed": "trunk_roots",
+          "shape": "tube",
+          "on": null,
+          "group": "Trunk_Roots",
+          "role": "solid"
+        },
+        {
+          "name": "Leaders",
+          "listed": "leaders",
+          "shape": "tube",
+          "on": "Trunk_Roots",
+          "group": "Leaders",
+          "role": "solid"
+        },
+        {
+          "name": "Branches",
+          "listed": "branches",
+          "shape": "tube",
+          "on": "Leaders",
+          "group": "Branches",
+          "role": "solid"
+        },
+        {
+          "name": "Twigs",
+          "listed": "twigs",
+          "shape": "tube",
+          "on": "Branches",
+          "group": "Twigs",
+          "role": "skip_outline"
+        },
+        {
+          "name": "Shoots",
+          "listed": "shoots",
+          "shape": "tube",
+          "on": "Twigs",
+          "group": "Shoots",
+          "role": "skip_outline"
+        },
+        {
+          "name": "Cards_Leaf",
+          "listed": "cards_leaf",
+          "shape": "leaf",
+          "on": "Trunk_Roots",
+          "group": "Cards_Leaf",
+          "role": "skip_outline"
+        }
+      ],
+      "uses": [],
+      "holds": [],
+      "seats": [],
+      "mounts": [],
+      "done": "At the coast camera a loose, irregular dome of leaf clusters, a little wider than tall, on a short trunk that forks low and flares into the soil. Every limb sits on its parent and every card on a leaf ball.",
+      "size_class": "piece",
+      "measured": {
+        "kind": "tree",
+        "zones": [
+          "d"
+        ],
+        "snap": "free",
+        "foot": {
+          "w": 4.7647,
+          "d": 4.5278
+        },
+        "bounds": {
+          "X0": -2.3901,
+          "X1": 2.3746,
+          "Z0": -2.3298,
+          "Z1": 2.1981
+        },
+        "heights": {
+          "top": 4.2007
+        },
+        "surfaces": [],
+        "slots": [
+          "Bark",
+          "Redbud_C_Cards_Leaf_Cards",
+          "Twig"
+        ],
+        "tris": 53228,
+        "export": {
+          "position_bits": 14
+        }
+      },
+      "view": {
+        "nearest_m": 4.0,
+        "why": "the boat on the brook passes the nearest tree at about 4 m (coast.ts: trees 8.5 to 24.5 coast units, 3.7 to 10.7 m, either side of the brook's middle)",
+        "farthest_m": 60.87,
+        "farthest_why": "the coast camera's far plane, 140 coast units at 2.3 units a metre (60.87 m)"
+      },
+      "outlined": false,
+      "outlined_why": "the coast draws its trees without lines: an outline on every leaf card turns the crown solid ink (a taste read)",
+      "cards_of": "Redbud_C"
+    }
+  }
+}

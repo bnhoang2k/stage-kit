@@ -1,0 +1,13 @@
+{
+  "name": "slate",
+  "metres": 1.8,
+  "repeat": true,
+  "seed": 1,
+  "size": 1024,
+  "aspect": 1,
+  "height": {
+    "min": -0.0130531,
+    "max": 0.0121674
+  },
+  "kit": "0.1.2"
+}

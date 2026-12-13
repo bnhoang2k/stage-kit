@@ -1,4 +1,4 @@
-// How reduced motion is read. src: the source site's motion kit at commit 1cc8568: the OS media query
+// How reduced motion is read: the OS media query
 // `(prefers-reduced-motion: reduce)`, or `<html data-motion="reduced">` forcing it on; both live.
 const QUERY = "(prefers-reduced-motion: reduce)";
 

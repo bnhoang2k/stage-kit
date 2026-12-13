@@ -1,0 +1,28 @@
+{
+  "set": "harl",
+  "polyhaven_id": "white_stucco_02",
+  "name": "White Stucco 02",
+  "author": "Dimitrios Savva",
+  "licence": "CC0",
+  "licence_url": "https://polyhaven.com/license",
+  "page": "https://polyhaven.com/a/white_stucco_02",
+  "source_files": {
+    "Diffuse": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/white_stucco_02/white_stucco_02_diff_1k.jpg",
+    "AO": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/white_stucco_02/white_stucco_02_ao_1k.jpg",
+    "Displacement": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/white_stucco_02/white_stucco_02_disp_1k.jpg",
+    "Rough": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/white_stucco_02/white_stucco_02_rough_1k.jpg"
+  },
+  "fetched": "2026-12-10",
+  "metres": 1.8,
+  "files": {
+    "detail": "harl_detail.webp"
+  },
+  "packing": "a detail map: R tone (linear luminance over its mean, times 0.5, clipped at 0.85), G ambient occlusion, B height",
+  "size_px": 512,
+  "rolled_rows": 0,
+  "rolled_why": "not rolled (no joints)",
+  "mean_luminance": 0.5003,
+  "mean_luminance_of": "the R (tone) channel, 0 to 1",
+  "bytes": 82180,
+  "made_by": "a packing script, PIL, WebP quality 80"
+}

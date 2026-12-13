@@ -1,0 +1,13 @@
+{
+  "name": "rubble",
+  "metres": 2,
+  "repeat": true,
+  "seed": 1,
+  "size": 1024,
+  "aspect": 1,
+  "height": {
+    "min": -0.0318604,
+    "max": 0.0480957
+  },
+  "kit": "0.1.2"
+}

@@ -35,13 +35,19 @@ const timeOf = (e: InputEvent): number => e.t;
  * work is pending, the page clock holds at that moment until the work settles, so work a logged input starts (an engine load, an async
  * `create`) lands at the same page-clock moment in every seek, however long it takes on the wall clock. With nothing pending the whole
  * seek runs in one task and returns undefined; once it holds, it returns a promise that settles when the seek has drawn (or was overtaken).
+ *
+ * `from` (a step stepping, `gridSteps`): the page already stands after `from` whole steps of this same plan, so the replay skips the reset
+ * and the events fed before step `from`, and runs the steps from `from` on. The result is the one a replay from 0 gives, step for step.
+ * It throws a RangeError when the plan has fewer than `from` steps (a time behind the page).
  */
-export function seek(host: SeekHost, ms: number, log: readonly InputEvent[] = []): void | Promise<void> {
+export function seek(host: SeekHost, ms: number, log: readonly InputEvent[] = [], from?: number): void | Promise<void> {
   const plan = seekPlan(ms, log);
   const { count, fed } = plan;
-  host.reset();
+  if (from !== undefined && count < from) throw new RangeError(`seek: ${ms} ms is behind the ${from} steps the page has run`);
+  if (from === undefined) host.reset();
   let next = 0;
-  let i = 0;
+  let i = from ?? 0;
+  while (next < fed.length && (fed[next] as Fed).step < i) next++;
   // Where step i stands: 0 = hold before its events, 1 = feed them, 2 = hold after them, 3 = step.
   let at = 0;
   const run = (): void | Promise<void> => {
@@ -65,6 +71,15 @@ export function seek(host: SeekHost, ms: number, log: readonly InputEvent[] = []
     return undefined;
   };
   return run();
+}
+
+/**
+ * How many steps a seek to `ms` runs when they are all whole 1/60 s steps, or null when the last one is shorter (a seek to 0 runs one step with no
+ * time in it). The page stands on the same picture after those steps whether a seek or a stepping run them, so a later step may go on from there.
+ */
+export function gridSteps(ms: number): number | null {
+  const plan = seekPlan(ms, []);
+  return plan.dt(plan.count - 1) === STEP ? plan.count : null;
 }
 
 /** A logged event a seek feeds, and the step it is fed before. */

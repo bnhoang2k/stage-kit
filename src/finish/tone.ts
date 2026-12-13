@@ -10,7 +10,7 @@ export const TONE_ID: Record<Tone, number> = { agx: 0, aces: 1, none: 2 };
 export const TONE_GLSL = /* glsl */ `
   // src: three r170, src/renderers/shaders/ShaderChunk/tonemapping_pars_fragment.glsl.js, AgXToneMapping
   // (Filament's port of Blender's AgX; minimal sigmoid from iolite-engine.com/blog_posts/minimal_agx_implementation).
-  // The form from a frame-by-frame study of a reference slide deck: log2 clamped to [-12.47, 4.03], then a 6th-order sigmoid. Ported as written,
+  // The form: log2 clamped to [-12.47, 4.03], then a 6th-order sigmoid. Ported as written,
   // minus three's toneMappingExposure multiply: the finishing pass applies exposure before the curve.
   const mat3 SK_SRGB_TO_REC2020 = mat3(
     vec3(0.6274, 0.0691, 0.0164),

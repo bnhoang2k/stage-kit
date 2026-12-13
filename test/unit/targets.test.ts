@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { pixelRatioFor, sceneRatioFor, viewFormat } from "../../src/stage/targets.ts";
 
 describe("pixelRatioFor", () => {
-  // the device's own ratio, no cap at 2 (a deliberate choice: phones draw at their own ratio)
+  // the device's own ratio, no cap at 2
   it("draws at the device's own ratio", () => {
     expect(pixelRatioFor(402, 874, 3)).toBe(3);
     expect(pixelRatioFor(440, 956, 3)).toBe(3);
@@ -40,7 +40,7 @@ describe("pixelRatioFor", () => {
 describe("sceneRatioFor", () => {
   // Scenes that declare maxRatio 2: their side target is
   // min(2, the device's ratio), never the window-capped stage's, and their view target stays at the stage's ratio
-  it("gives a scene that declares maxRatio 2 the old canvas's 2 on a dpr-3 phone", () => {
+  it("gives a scene that declares maxRatio 2 a ratio of 2 on a dpr-3 phone", () => {
     expect(sceneRatioFor(3, 3, 2)).toBe(2);
   });
   it("caps at the device's ratio, not the stage's: a dpr-2 desktop whose window cap holds the stage at 1.41 still gets 2", () => {

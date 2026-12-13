@@ -1,0 +1,13 @@
+{
+  "name": "ashlar",
+  "metres": 2.7,
+  "repeat": true,
+  "seed": 1,
+  "size": 1024,
+  "aspect": 1,
+  "height": {
+    "min": -0.0080183,
+    "max": 0.0025208
+  },
+  "kit": "0.1.2"
+}

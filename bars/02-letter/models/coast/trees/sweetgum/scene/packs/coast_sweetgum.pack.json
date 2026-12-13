@@ -1,0 +1,573 @@
+{
+  "pack": "coast_sweetgum",
+  "units_per_metre": 1.0,
+  "spacing": 12.0,
+  "pieces": {
+    "Sweetgum_A": {
+      "frame": {
+        "axes": "gltf",
+        "origin": "centre of the base"
+      },
+      "recipe": {
+        "kind": "branching",
+        "source": "sweetgum.rules.json, seed 7, 3.87 m"
+      },
+      "listed": [
+        {
+          "id": "trunk_roots",
+          "text": "Trunk and Roots: part: the first axis: the seedling's shoot, grown on each year from its terminal bud; age at height: 1 year at 0.46 m, 3 years at 1.77 m, 6 years at 3.87 m (planted trees, DEF site, 10 x 10 ft spacing, not open-grown); part: the structural roots that flare from the trunk base into the soil; structural roots at the trunk base: 4",
+          "source": "sweetgum.rules.json: trunk.part, trunk.age-height, roots.part, roots.count",
+          "min_thickness": 0.006100492610837435
+        },
+        {
+          "id": "leaders",
+          "text": "Leaders: part: the axes of order 1, which carry the crown's main limbs; terminal bud: present: each axis grows on from its own top bud, so the tree keeps one central leader; apical control: 0.50: the share of the resource a main axis keeps over its side shoots (the lambda of the extended Borchert-Honda model). No source gives it; fitted to the spread range on seeds 1 to 4 at the kit's alpha. A value of 0.54, fitted with an alpha of 18, grows a tree too tall here",
+          "source": "sweetgum.rules.json: leaders.part, leaders.terminal-bud, leaders.apical-control",
+          "min_thickness": 0.006100492610837435
+        },
+        {
+          "id": "branches",
+          "text": "Branches: part: the axes of order 2; angle from the parent: 40 to 50 degrees. an assumed value; no source opened for it: the beech and ash medians stand in; gravity set-point angle: 180 degrees from gravity (straight up) for the trunk, 135 for its branches, 125 for the rest. an assumed value; no source opened for it, 180 minus the beech and ash zenith angles",
+          "source": "sweetgum.rules.json: branches.part, branches.angle, branches.set-point",
+          "min_thickness": 0.006100492610837435
+        },
+        {
+          "id": "twigs",
+          "text": "Twigs: part: the axes of order 3; tip radius: 0.004 m at every shoot tip; the pipe model sums the tips down to the trunk",
+          "source": "sweetgum.rules.json: twigs.part, twigs.tip",
+          "min_thickness": 0.006100492610837435
+        },
+        {
+          "id": "shoots",
+          "text": "Shoots: part: the axes of order 4 and over; internode length: 0.05 m. an assumed value; no source opened for it",
+          "source": "sweetgum.rules.json: shoots.part, shoots.internode",
+          "min_thickness": 0.006100492610837435
+        },
+        {
+          "id": "leaves_leaf",
+          "text": "leaves, shade Leaf: leaves on the current year: 1: a deciduous tree carries leaves only on the current year's shoots; arrangement: spiral, 137.5 degrees from one leaf to the next; leaves at a node: 1; blade angle beta: a=6.1932, b=1.8352 on t = 2 theta / pi (numpy order): a mean of 69.4 deg from horizontal, SD 12.6; blade outline: a five-pointed star in blade lengths, the lobes as long as the blade is wide; drawn for this bar; blade length: 0.10 to 0.15 m. The source gives the width; the length is taken equal to it (a star leaf is about as long as wide); petiole length: 0.6 of the blade length (sweetgum petioles are long). an assumed value; no source opened for it",
+          "source": "sweetgum.rules.json: leaves.season, leaves.arrangement, leaves.per-node, leaves.blade-angle, leaves.outline, leaves.size, leaves.petiole",
+          "min_thickness": 0.0
+        }
+      ],
+      "parts": [
+        {
+          "name": "Trunk_Roots",
+          "listed": "trunk_roots",
+          "shape": "tube",
+          "on": null,
+          "group": "Trunk_Roots",
+          "role": "solid"
+        },
+        {
+          "name": "Leaders",
+          "listed": "leaders",
+          "shape": "tube",
+          "on": "Trunk_Roots",
+          "group": "Leaders",
+          "role": "solid"
+        },
+        {
+          "name": "Branches",
+          "listed": "branches",
+          "shape": "tube",
+          "on": "Leaders",
+          "group": "Branches",
+          "role": "solid"
+        },
+        {
+          "name": "Twigs",
+          "listed": "twigs",
+          "shape": "tube",
+          "on": "Branches",
+          "group": "Twigs",
+          "role": "skip_outline"
+        },
+        {
+          "name": "Shoots",
+          "listed": "shoots",
+          "shape": "tube",
+          "on": "Twigs",
+          "group": "Shoots",
+          "role": "skip_outline"
+        },
+        {
+          "name": "Leaves_Leaf",
+          "listed": "leaves_leaf",
+          "shape": "leaf",
+          "on": "Trunk_Roots",
+          "group": "Leaves_Leaf",
+          "role": "skip_outline"
+        }
+      ],
+      "uses": [],
+      "holds": [],
+      "seats": [],
+      "mounts": [],
+      "done": "At the coast camera an open young tree, taller than wide, with star leaves on upright limbs over a short flare into the soil. Every limb sits on its parent and every leaf on its shoot.",
+      "size_class": "piece",
+      "measured": {
+        "kind": "tree",
+        "zones": [
+          "d"
+        ],
+        "snap": "free",
+        "foot": {
+          "w": 3.0331,
+          "d": 2.8763
+        },
+        "bounds": {
+          "X0": -1.6528,
+          "X1": 1.3803,
+          "Z0": -1.7899,
+          "Z1": 1.0864
+        },
+        "heights": {
+          "top": 3.8724
+        },
+        "surfaces": [],
+        "slots": [
+          "Bark",
+          "Leaf",
+          "Twig"
+        ],
+        "tris": 48794,
+        "export": {
+          "position_bits": 14
+        }
+      },
+      "view": {
+        "nearest_m": 4.0,
+        "why": "the full tree is the card copy's source, seen as the copy is: from the boat on the brook, which passes the nearest code tree at about 4 m (coast.ts: trees 8.5 to 24.5 units, 3.7 to 10.7 m, either side of the brook's middle)",
+        "farthest_m": 60.87,
+        "farthest_why": "the coast camera's far plane, 140 coast units at 2.3 units a metre (60.87 m)"
+      }
+    },
+    "Sweetgum_B": {
+      "frame": {
+        "axes": "gltf",
+        "origin": "centre of the base"
+      },
+      "recipe": {
+        "kind": "branching",
+        "source": "sweetgum.rules.json, seed 6, 3.87 m"
+      },
+      "listed": [
+        {
+          "id": "trunk_roots",
+          "text": "Trunk and Roots: part: the first axis: the seedling's shoot, grown on each year from its terminal bud; age at height: 1 year at 0.46 m, 3 years at 1.77 m, 6 years at 3.87 m (planted trees, DEF site, 10 x 10 ft spacing, not open-grown); part: the structural roots that flare from the trunk base into the soil; structural roots at the trunk base: 4",
+          "source": "sweetgum.rules.json: trunk.part, trunk.age-height, roots.part, roots.count",
+          "min_thickness": 0.006100492610837435
+        },
+        {
+          "id": "leaders",
+          "text": "Leaders: part: the axes of order 1, which carry the crown's main limbs; terminal bud: present: each axis grows on from its own top bud, so the tree keeps one central leader; apical control: 0.50: the share of the resource a main axis keeps over its side shoots (the lambda of the extended Borchert-Honda model). No source gives it; fitted to the spread range on seeds 1 to 4 at the kit's alpha. A value of 0.54, fitted with an alpha of 18, grows a tree too tall here",
+          "source": "sweetgum.rules.json: leaders.part, leaders.terminal-bud, leaders.apical-control",
+          "min_thickness": 0.006100492610837435
+        },
+        {
+          "id": "branches",
+          "text": "Branches: part: the axes of order 2; angle from the parent: 40 to 50 degrees. an assumed value; no source opened for it: the beech and ash medians stand in; gravity set-point angle: 180 degrees from gravity (straight up) for the trunk, 135 for its branches, 125 for the rest. an assumed value; no source opened for it, 180 minus the beech and ash zenith angles",
+          "source": "sweetgum.rules.json: branches.part, branches.angle, branches.set-point",
+          "min_thickness": 0.006100492610837435
+        },
+        {
+          "id": "twigs",
+          "text": "Twigs: part: the axes of order 3; tip radius: 0.004 m at every shoot tip; the pipe model sums the tips down to the trunk",
+          "source": "sweetgum.rules.json: twigs.part, twigs.tip",
+          "min_thickness": 0.006100492610837435
+        },
+        {
+          "id": "shoots",
+          "text": "Shoots: part: the axes of order 4 and over; internode length: 0.05 m. an assumed value; no source opened for it",
+          "source": "sweetgum.rules.json: shoots.part, shoots.internode",
+          "min_thickness": 0.006100492610837435
+        },
+        {
+          "id": "leaves_leaf",
+          "text": "leaves, shade Leaf: leaves on the current year: 1: a deciduous tree carries leaves only on the current year's shoots; arrangement: spiral, 137.5 degrees from one leaf to the next; leaves at a node: 1; blade angle beta: a=6.1932, b=1.8352 on t = 2 theta / pi (numpy order): a mean of 69.4 deg from horizontal, SD 12.6; blade outline: a five-pointed star in blade lengths, the lobes as long as the blade is wide; drawn for this bar; blade length: 0.10 to 0.15 m. The source gives the width; the length is taken equal to it (a star leaf is about as long as wide); petiole length: 0.6 of the blade length (sweetgum petioles are long). an assumed value; no source opened for it",
+          "source": "sweetgum.rules.json: leaves.season, leaves.arrangement, leaves.per-node, leaves.blade-angle, leaves.outline, leaves.size, leaves.petiole",
+          "min_thickness": 0.0
+        }
+      ],
+      "parts": [
+        {
+          "name": "Trunk_Roots",
+          "listed": "trunk_roots",
+          "shape": "tube",
+          "on": null,
+          "group": "Trunk_Roots",
+          "role": "solid"
+        },
+        {
+          "name": "Leaders",
+          "listed": "leaders",
+          "shape": "tube",
+          "on": "Trunk_Roots",
+          "group": "Leaders",
+          "role": "solid"
+        },
+        {
+          "name": "Branches",
+          "listed": "branches",
+          "shape": "tube",
+          "on": "Leaders",
+          "group": "Branches",
+          "role": "solid"
+        },
+        {
+          "name": "Twigs",
+          "listed": "twigs",
+          "shape": "tube",
+          "on": "Branches",
+          "group": "Twigs",
+          "role": "skip_outline"
+        },
+        {
+          "name": "Shoots",
+          "listed": "shoots",
+          "shape": "tube",
+          "on": "Twigs",
+          "group": "Shoots",
+          "role": "skip_outline"
+        },
+        {
+          "name": "Leaves_Leaf",
+          "listed": "leaves_leaf",
+          "shape": "leaf",
+          "on": "Trunk_Roots",
+          "group": "Leaves_Leaf",
+          "role": "skip_outline"
+        }
+      ],
+      "uses": [],
+      "holds": [],
+      "seats": [],
+      "mounts": [],
+      "done": "At the coast camera an open young tree, taller than wide, with star leaves on upright limbs over a short flare into the soil. Every limb sits on its parent and every leaf on its shoot.",
+      "size_class": "piece",
+      "measured": {
+        "kind": "tree",
+        "zones": [
+          "d"
+        ],
+        "snap": "free",
+        "foot": {
+          "w": 3.3521,
+          "d": 2.676
+        },
+        "bounds": {
+          "X0": -1.8295,
+          "X1": 1.5226,
+          "Z0": -1.2515,
+          "Z1": 1.4246
+        },
+        "heights": {
+          "top": 3.8724
+        },
+        "surfaces": [],
+        "slots": [
+          "Bark",
+          "Leaf",
+          "Twig"
+        ],
+        "tris": 70066,
+        "export": {
+          "position_bits": 14
+        }
+      },
+      "view": {
+        "nearest_m": 4.0,
+        "why": "the full tree is the card copy's source, seen as the copy is: from the boat on the brook, which passes the nearest code tree at about 4 m (coast.ts: trees 8.5 to 24.5 units, 3.7 to 10.7 m, either side of the brook's middle)",
+        "farthest_m": 60.87,
+        "farthest_why": "the coast camera's far plane, 140 coast units at 2.3 units a metre (60.87 m)"
+      }
+    },
+    "Sweetgum_A_Cards": {
+      "frame": {
+        "axes": "gltf",
+        "origin": "centre of the base"
+      },
+      "recipe": {
+        "kind": "branching",
+        "source": "card copy of Sweetgum_A: sweetgum.rules.json, seed 7, 3.87 m"
+      },
+      "listed": [
+        {
+          "id": "trunk_roots",
+          "text": "Trunk and Roots: part: the first axis: the seedling's shoot, grown on each year from its terminal bud; age at height: 1 year at 0.46 m, 3 years at 1.77 m, 6 years at 3.87 m (planted trees, DEF site, 10 x 10 ft spacing, not open-grown); part: the structural roots that flare from the trunk base into the soil; structural roots at the trunk base: 4",
+          "source": "sweetgum.rules.json: trunk.part, trunk.age-height, roots.part, roots.count",
+          "min_thickness": 0.006100492610837435
+        },
+        {
+          "id": "leaders",
+          "text": "Leaders: part: the axes of order 1, which carry the crown's main limbs; terminal bud: present: each axis grows on from its own top bud, so the tree keeps one central leader; apical control: 0.50: the share of the resource a main axis keeps over its side shoots (the lambda of the extended Borchert-Honda model). No source gives it; fitted to the spread range on seeds 1 to 4 at the kit's alpha. A value of 0.54, fitted with an alpha of 18, grows a tree too tall here",
+          "source": "sweetgum.rules.json: leaders.part, leaders.terminal-bud, leaders.apical-control",
+          "min_thickness": 0.006100492610837435
+        },
+        {
+          "id": "branches",
+          "text": "Branches: part: the axes of order 2; angle from the parent: 40 to 50 degrees. an assumed value; no source opened for it: the beech and ash medians stand in; gravity set-point angle: 180 degrees from gravity (straight up) for the trunk, 135 for its branches, 125 for the rest. an assumed value; no source opened for it, 180 minus the beech and ash zenith angles",
+          "source": "sweetgum.rules.json: branches.part, branches.angle, branches.set-point",
+          "min_thickness": 0.006100492610837435
+        },
+        {
+          "id": "twigs",
+          "text": "Twigs: part: the axes of order 3; tip radius: 0.004 m at every shoot tip; the pipe model sums the tips down to the trunk",
+          "source": "sweetgum.rules.json: twigs.part, twigs.tip",
+          "min_thickness": 0.006100492610837435
+        },
+        {
+          "id": "shoots",
+          "text": "Shoots: part: the axes of order 4 and over; internode length: 0.05 m. an assumed value; no source opened for it",
+          "source": "sweetgum.rules.json: shoots.part, shoots.internode",
+          "min_thickness": 0.006100492610837435
+        },
+        {
+          "id": "cards_leaf",
+          "text": "leaf cards, shade Leaf: leaves on the current year: 1: a deciduous tree carries leaves only on the current year's shoots; arrangement: spiral, 137.5 degrees from one leaf to the next; leaves at a node: 1; blade angle beta: a=6.1932, b=1.8352 on t = 2 theta / pi (numpy order): a mean of 69.4 deg from horizontal, SD 12.6; blade outline: a five-pointed star in blade lengths, the lobes as long as the blade is wide; drawn for this bar; blade length: 0.10 to 0.15 m. The source gives the width; the length is taken equal to it (a star leaf is about as long as wide); petiole length: 0.6 of the blade length (sweetgum petioles are long). an assumed value; no source opened for it",
+          "source": "sweetgum.rules.json: leaves.season, leaves.arrangement, leaves.per-node, leaves.blade-angle, leaves.outline, leaves.size, leaves.petiole",
+          "min_thickness": 0.0
+        }
+      ],
+      "parts": [
+        {
+          "name": "Trunk_Roots",
+          "listed": "trunk_roots",
+          "shape": "tube",
+          "on": null,
+          "group": "Trunk_Roots",
+          "role": "solid"
+        },
+        {
+          "name": "Leaders",
+          "listed": "leaders",
+          "shape": "tube",
+          "on": "Trunk_Roots",
+          "group": "Leaders",
+          "role": "solid"
+        },
+        {
+          "name": "Branches",
+          "listed": "branches",
+          "shape": "tube",
+          "on": "Leaders",
+          "group": "Branches",
+          "role": "solid"
+        },
+        {
+          "name": "Twigs",
+          "listed": "twigs",
+          "shape": "tube",
+          "on": "Branches",
+          "group": "Twigs",
+          "role": "skip_outline"
+        },
+        {
+          "name": "Shoots",
+          "listed": "shoots",
+          "shape": "tube",
+          "on": "Twigs",
+          "group": "Shoots",
+          "role": "skip_outline"
+        },
+        {
+          "name": "Cards_Leaf",
+          "listed": "cards_leaf",
+          "shape": "leaf",
+          "on": "Trunk_Roots",
+          "group": "Cards_Leaf",
+          "role": "skip_outline"
+        }
+      ],
+      "uses": [],
+      "holds": [],
+      "seats": [],
+      "mounts": [],
+      "done": "At the coast camera an open young tree, taller than wide, with star leaves on upright limbs over a short flare into the soil. Every limb sits on its parent and every card on a leaf ball.",
+      "size_class": "piece",
+      "measured": {
+        "kind": "tree",
+        "zones": [
+          "d"
+        ],
+        "snap": "free",
+        "foot": {
+          "w": 3.2182,
+          "d": 3.0394
+        },
+        "bounds": {
+          "X0": -1.765,
+          "X1": 1.4532,
+          "Z0": -1.8729,
+          "Z1": 1.1666
+        },
+        "heights": {
+          "top": 3.8724
+        },
+        "surfaces": [],
+        "slots": [
+          "Bark",
+          "Sweetgum_A_Cards_Leaf_Cards",
+          "Twig"
+        ],
+        "tris": 22172,
+        "export": {
+          "position_bits": 14
+        }
+      },
+      "view": {
+        "nearest_m": 4.0,
+        "why": "the boat on the brook passes the nearest tree at about 4 m (coast.ts: trees 8.5 to 24.5 coast units, 3.7 to 10.7 m, either side of the brook's middle)",
+        "farthest_m": 60.87,
+        "farthest_why": "the coast camera's far plane, 140 coast units at 2.3 units a metre (60.87 m)"
+      },
+      "outlined": false,
+      "outlined_why": "the coast draws its trees without lines: an outline on every leaf card turns the crown solid ink (a taste read)",
+      "cards_of": "Sweetgum_A"
+    },
+    "Sweetgum_B_Cards": {
+      "frame": {
+        "axes": "gltf",
+        "origin": "centre of the base"
+      },
+      "recipe": {
+        "kind": "branching",
+        "source": "card copy of Sweetgum_B: sweetgum.rules.json, seed 6, 3.87 m"
+      },
+      "listed": [
+        {
+          "id": "trunk_roots",
+          "text": "Trunk and Roots: part: the first axis: the seedling's shoot, grown on each year from its terminal bud; age at height: 1 year at 0.46 m, 3 years at 1.77 m, 6 years at 3.87 m (planted trees, DEF site, 10 x 10 ft spacing, not open-grown); part: the structural roots that flare from the trunk base into the soil; structural roots at the trunk base: 4",
+          "source": "sweetgum.rules.json: trunk.part, trunk.age-height, roots.part, roots.count",
+          "min_thickness": 0.006100492610837435
+        },
+        {
+          "id": "leaders",
+          "text": "Leaders: part: the axes of order 1, which carry the crown's main limbs; terminal bud: present: each axis grows on from its own top bud, so the tree keeps one central leader; apical control: 0.50: the share of the resource a main axis keeps over its side shoots (the lambda of the extended Borchert-Honda model). No source gives it; fitted to the spread range on seeds 1 to 4 at the kit's alpha. A value of 0.54, fitted with an alpha of 18, grows a tree too tall here",
+          "source": "sweetgum.rules.json: leaders.part, leaders.terminal-bud, leaders.apical-control",
+          "min_thickness": 0.006100492610837435
+        },
+        {
+          "id": "branches",
+          "text": "Branches: part: the axes of order 2; angle from the parent: 40 to 50 degrees. an assumed value; no source opened for it: the beech and ash medians stand in; gravity set-point angle: 180 degrees from gravity (straight up) for the trunk, 135 for its branches, 125 for the rest. an assumed value; no source opened for it, 180 minus the beech and ash zenith angles",
+          "source": "sweetgum.rules.json: branches.part, branches.angle, branches.set-point",
+          "min_thickness": 0.006100492610837435
+        },
+        {
+          "id": "twigs",
+          "text": "Twigs: part: the axes of order 3; tip radius: 0.004 m at every shoot tip; the pipe model sums the tips down to the trunk",
+          "source": "sweetgum.rules.json: twigs.part, twigs.tip",
+          "min_thickness": 0.006100492610837435
+        },
+        {
+          "id": "shoots",
+          "text": "Shoots: part: the axes of order 4 and over; internode length: 0.05 m. an assumed value; no source opened for it",
+          "source": "sweetgum.rules.json: shoots.part, shoots.internode",
+          "min_thickness": 0.006100492610837435
+        },
+        {
+          "id": "cards_leaf",
+          "text": "leaf cards, shade Leaf: leaves on the current year: 1: a deciduous tree carries leaves only on the current year's shoots; arrangement: spiral, 137.5 degrees from one leaf to the next; leaves at a node: 1; blade angle beta: a=6.1932, b=1.8352 on t = 2 theta / pi (numpy order): a mean of 69.4 deg from horizontal, SD 12.6; blade outline: a five-pointed star in blade lengths, the lobes as long as the blade is wide; drawn for this bar; blade length: 0.10 to 0.15 m. The source gives the width; the length is taken equal to it (a star leaf is about as long as wide); petiole length: 0.6 of the blade length (sweetgum petioles are long). an assumed value; no source opened for it",
+          "source": "sweetgum.rules.json: leaves.season, leaves.arrangement, leaves.per-node, leaves.blade-angle, leaves.outline, leaves.size, leaves.petiole",
+          "min_thickness": 0.0
+        }
+      ],
+      "parts": [
+        {
+          "name": "Trunk_Roots",
+          "listed": "trunk_roots",
+          "shape": "tube",
+          "on": null,
+          "group": "Trunk_Roots",
+          "role": "solid"
+        },
+        {
+          "name": "Leaders",
+          "listed": "leaders",
+          "shape": "tube",
+          "on": "Trunk_Roots",
+          "group": "Leaders",
+          "role": "solid"
+        },
+        {
+          "name": "Branches",
+          "listed": "branches",
+          "shape": "tube",
+          "on": "Leaders",
+          "group": "Branches",
+          "role": "solid"
+        },
+        {
+          "name": "Twigs",
+          "listed": "twigs",
+          "shape": "tube",
+          "on": "Branches",
+          "group": "Twigs",
+          "role": "skip_outline"
+        },
+        {
+          "name": "Shoots",
+          "listed": "shoots",
+          "shape": "tube",
+          "on": "Twigs",
+          "group": "Shoots",
+          "role": "skip_outline"
+        },
+        {
+          "name": "Cards_Leaf",
+          "listed": "cards_leaf",
+          "shape": "leaf",
+          "on": "Trunk_Roots",
+          "group": "Cards_Leaf",
+          "role": "skip_outline"
+        }
+      ],
+      "uses": [],
+      "holds": [],
+      "seats": [],
+      "mounts": [],
+      "done": "At the coast camera an open young tree, taller than wide, with star leaves on upright limbs over a short flare into the soil. Every limb sits on its parent and every card on a leaf ball.",
+      "size_class": "piece",
+      "measured": {
+        "kind": "tree",
+        "zones": [
+          "d"
+        ],
+        "snap": "free",
+        "foot": {
+          "w": 3.3713,
+          "d": 2.736
+        },
+        "bounds": {
+          "X0": -1.7866,
+          "X1": 1.5847,
+          "Z0": -1.283,
+          "Z1": 1.453
+        },
+        "heights": {
+          "top": 3.8724
+        },
+        "surfaces": [],
+        "slots": [
+          "Bark",
+          "Sweetgum_B_Cards_Leaf_Cards",
+          "Twig"
+        ],
+        "tris": 27700,
+        "export": {
+          "position_bits": 14
+        }
+      },
+      "view": {
+        "nearest_m": 4.0,
+        "why": "the boat on the brook passes the nearest tree at about 4 m (coast.ts: trees 8.5 to 24.5 coast units, 3.7 to 10.7 m, either side of the brook's middle)",
+        "farthest_m": 60.87,
+        "farthest_why": "the coast camera's far plane, 140 coast units at 2.3 units a metre (60.87 m)"
+      },
+      "outlined": false,
+      "outlined_why": "the coast draws its trees without lines: an outline on every leaf card turns the crown solid ink (a taste read)",
+      "cards_of": "Sweetgum_B"
+    }
+  }
+}

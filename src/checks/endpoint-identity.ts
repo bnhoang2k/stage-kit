@@ -2,7 +2,7 @@ import type { Check } from "./check.js";
 import { readState, showView } from "./check.js";
 import { compareStills } from "./handoff-read.js";
 
-/** src: spec "Checks", `endpoint-identity`: "within 1/255". */
+/** Two endpoint pictures must match within 1/255. */
 const TOLERANCE = 1 / 255;
 
 /**

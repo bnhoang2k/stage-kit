@@ -1,0 +1,886 @@
+{
+  "nodes": [
+    {
+      "name": "Redbud_A/Branches",
+      "parent": "Redbud_A",
+      "translation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "mesh": "Redbud_A/Branches"
+    },
+    {
+      "name": "Redbud_A/Leaders",
+      "parent": "Redbud_A",
+      "translation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "mesh": "Redbud_A/Leaders"
+    },
+    {
+      "name": "Redbud_A/Leaves_Leaf",
+      "parent": "Redbud_A",
+      "translation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "mesh": "Redbud_A/Leaves_Leaf"
+    },
+    {
+      "name": "Redbud_A/Shoots",
+      "parent": "Redbud_A",
+      "translation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "mesh": "Redbud_A/Shoots"
+    },
+    {
+      "name": "Redbud_A/Trunk_Roots",
+      "parent": "Redbud_A",
+      "translation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "mesh": "Redbud_A/Trunk_Roots"
+    },
+    {
+      "name": "Redbud_A/Twigs",
+      "parent": "Redbud_A",
+      "translation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "mesh": "Redbud_A/Twigs"
+    },
+    {
+      "name": "Redbud_A",
+      "parent": null,
+      "translation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "mesh": null
+    },
+    {
+      "name": "Redbud_A_Cards/Branches",
+      "parent": "Redbud_A_Cards",
+      "translation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "mesh": "Redbud_A_Cards/Branches"
+    },
+    {
+      "name": "Redbud_A_Cards/Cards_Leaf",
+      "parent": "Redbud_A_Cards",
+      "translation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "mesh": "Redbud_A_Cards/Cards_Leaf"
+    },
+    {
+      "name": "Redbud_A_Cards/Leaders",
+      "parent": "Redbud_A_Cards",
+      "translation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "mesh": "Redbud_A_Cards/Leaders"
+    },
+    {
+      "name": "Redbud_A_Cards/Shoots",
+      "parent": "Redbud_A_Cards",
+      "translation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "mesh": "Redbud_A_Cards/Shoots"
+    },
+    {
+      "name": "Redbud_A_Cards/Trunk_Roots",
+      "parent": "Redbud_A_Cards",
+      "translation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "mesh": "Redbud_A_Cards/Trunk_Roots"
+    },
+    {
+      "name": "Redbud_A_Cards/Twigs",
+      "parent": "Redbud_A_Cards",
+      "translation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "mesh": "Redbud_A_Cards/Twigs"
+    },
+    {
+      "name": "Redbud_A_Cards",
+      "parent": null,
+      "translation": [
+        36.0,
+        0.0,
+        0.0
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "mesh": null
+    },
+    {
+      "name": "Redbud_B/Branches",
+      "parent": "Redbud_B",
+      "translation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "mesh": "Redbud_B/Branches"
+    },
+    {
+      "name": "Redbud_B/Leaders",
+      "parent": "Redbud_B",
+      "translation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "mesh": "Redbud_B/Leaders"
+    },
+    {
+      "name": "Redbud_B/Leaves_Leaf",
+      "parent": "Redbud_B",
+      "translation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "mesh": "Redbud_B/Leaves_Leaf"
+    },
+    {
+      "name": "Redbud_B/Shoots",
+      "parent": "Redbud_B",
+      "translation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "mesh": "Redbud_B/Shoots"
+    },
+    {
+      "name": "Redbud_B/Trunk_Roots",
+      "parent": "Redbud_B",
+      "translation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "mesh": "Redbud_B/Trunk_Roots"
+    },
+    {
+      "name": "Redbud_B/Twigs",
+      "parent": "Redbud_B",
+      "translation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "mesh": "Redbud_B/Twigs"
+    },
+    {
+      "name": "Redbud_B",
+      "parent": null,
+      "translation": [
+        12.0,
+        0.0,
+        0.0
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "mesh": null
+    },
+    {
+      "name": "Redbud_B_Cards/Branches",
+      "parent": "Redbud_B_Cards",
+      "translation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "mesh": "Redbud_B_Cards/Branches"
+    },
+    {
+      "name": "Redbud_B_Cards/Cards_Leaf",
+      "parent": "Redbud_B_Cards",
+      "translation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "mesh": "Redbud_B_Cards/Cards_Leaf"
+    },
+    {
+      "name": "Redbud_B_Cards/Leaders",
+      "parent": "Redbud_B_Cards",
+      "translation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "mesh": "Redbud_B_Cards/Leaders"
+    },
+    {
+      "name": "Redbud_B_Cards/Shoots",
+      "parent": "Redbud_B_Cards",
+      "translation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "mesh": "Redbud_B_Cards/Shoots"
+    },
+    {
+      "name": "Redbud_B_Cards/Trunk_Roots",
+      "parent": "Redbud_B_Cards",
+      "translation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "mesh": "Redbud_B_Cards/Trunk_Roots"
+    },
+    {
+      "name": "Redbud_B_Cards/Twigs",
+      "parent": "Redbud_B_Cards",
+      "translation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "mesh": "Redbud_B_Cards/Twigs"
+    },
+    {
+      "name": "Redbud_B_Cards",
+      "parent": null,
+      "translation": [
+        48.0,
+        0.0,
+        0.0
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "mesh": null
+    },
+    {
+      "name": "Redbud_C/Branches",
+      "parent": "Redbud_C",
+      "translation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "mesh": "Redbud_C/Branches"
+    },
+    {
+      "name": "Redbud_C/Leaders",
+      "parent": "Redbud_C",
+      "translation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "mesh": "Redbud_C/Leaders"
+    },
+    {
+      "name": "Redbud_C/Leaves_Leaf",
+      "parent": "Redbud_C",
+      "translation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "mesh": "Redbud_C/Leaves_Leaf"
+    },
+    {
+      "name": "Redbud_C/Shoots",
+      "parent": "Redbud_C",
+      "translation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "mesh": "Redbud_C/Shoots"
+    },
+    {
+      "name": "Redbud_C/Trunk_Roots",
+      "parent": "Redbud_C",
+      "translation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "mesh": "Redbud_C/Trunk_Roots"
+    },
+    {
+      "name": "Redbud_C/Twigs",
+      "parent": "Redbud_C",
+      "translation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "mesh": "Redbud_C/Twigs"
+    },
+    {
+      "name": "Redbud_C",
+      "parent": null,
+      "translation": [
+        24.0,
+        0.0,
+        0.0
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "mesh": null
+    },
+    {
+      "name": "Redbud_C_Cards/Branches",
+      "parent": "Redbud_C_Cards",
+      "translation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "mesh": "Redbud_C_Cards/Branches"
+    },
+    {
+      "name": "Redbud_C_Cards/Cards_Leaf",
+      "parent": "Redbud_C_Cards",
+      "translation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "mesh": "Redbud_C_Cards/Cards_Leaf"
+    },
+    {
+      "name": "Redbud_C_Cards/Leaders",
+      "parent": "Redbud_C_Cards",
+      "translation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "mesh": "Redbud_C_Cards/Leaders"
+    },
+    {
+      "name": "Redbud_C_Cards/Shoots",
+      "parent": "Redbud_C_Cards",
+      "translation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "mesh": "Redbud_C_Cards/Shoots"
+    },
+    {
+      "name": "Redbud_C_Cards/Trunk_Roots",
+      "parent": "Redbud_C_Cards",
+      "translation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "mesh": "Redbud_C_Cards/Trunk_Roots"
+    },
+    {
+      "name": "Redbud_C_Cards/Twigs",
+      "parent": "Redbud_C_Cards",
+      "translation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "mesh": "Redbud_C_Cards/Twigs"
+    },
+    {
+      "name": "Redbud_C_Cards",
+      "parent": null,
+      "translation": [
+        60.0,
+        0.0,
+        0.0
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "mesh": null
+    }
+  ]
+}

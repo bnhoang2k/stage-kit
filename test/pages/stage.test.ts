@@ -94,7 +94,7 @@ async function shot(h: PageHandle, x: number, y: number): Promise<number[]> {
 }
 
 describe("stage", () => {
-  // margin 120 is a test value only (a test value): the shipped default is set from an iPhone's measured maxScrollStep.
+  // margin 120 is a test value only (a test value): the shipped default is set from a phone's measured maxScrollStep.
   it.each([0, 120])("scene draws only in its box (margin %i)", async (margin) => {
     const h = await open(`&clip&margin=${margin}`);
     try {

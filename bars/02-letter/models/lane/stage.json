@@ -1,0 +1,33 @@
+{
+  "stage": 2,
+  "layout": "lane",
+  "mode": "indirect",
+  "full_layers": ["sky"],
+  "texels_per_m": 128,
+  "samples": 256,
+  "seed": 1,
+  "layers": ["sky", "lantern"],
+  "live": [],
+  "lights": {
+    "sky": {"kind": "hemisphere", "position": [-2.6, -7.0, -30.0], "sky_ground": "sky", "layer": "sky"}
+  },
+  "piece_lights": {"corner_left.lantern": {"layer": "lantern"}},
+  "looks": {
+    "dawn": {
+      "sky": {"color": [0.78, 0.84, 0.95], "strength": 1.0},
+      "lantern": {"color": [1.0, 0.72, 0.42], "strength": 0.0, "glow": 0.0}
+    },
+    "lantern_on": {
+      "sky": {"color": [0.78, 0.84, 0.95], "strength": 0.3},
+      "lantern": {"color": [1.0, 0.72, 0.42], "strength": 25.0, "glow": 4.0}
+    }
+  },
+  "cameras": {
+    "t19": {"position": [-2.5674, -8.5159, -27.9364], "target": [-2.5984, -8.8453, -29.9997],
+            "fov_deg": 38, "aspect": 1.6},
+    "t20": {"position": [-2.6037, -8.5683, -29.3503], "target": [-2.6000, -8.8558, -31.6089],
+            "fov_deg": 38, "aspect": 1.6},
+    "t21": {"position": [-2.6000, -8.6213, -31.0308], "target": [-2.6000, -8.8622, -33.5201],
+            "fov_deg": 38, "aspect": 1.6}
+  }
+}

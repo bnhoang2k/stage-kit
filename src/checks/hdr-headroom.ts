@@ -3,7 +3,7 @@ import { inputMoments, loadLog, readState, tallWindow } from "./check.js";
 import type { GateState } from "./check.js";
 import { beatEnds } from "./moments.js";
 
-/** src: spec "Checks", `hdr-headroom`: "values above 1.0". */
+/** The frame must hold values above 1.0. */
 const WHITE = 1.0;
 
 /**

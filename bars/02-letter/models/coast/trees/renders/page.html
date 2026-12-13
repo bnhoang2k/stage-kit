@@ -1,0 +1,69 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Coast trees under a low sun</title>
+<style>html,body{margin:0;background:#9fb4c8;overflow:hidden}#hud{position:fixed;left:8px;top:6px;font:13px system-ui;color:#111;background:#fffc;padding:4px 8px;border-radius:4px}</style>
+<script type="importmap">{"imports":{
+  "three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+</head><body><div id="hud">loading</div>
+<script type="module">
+import * as THREE from 'three'
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js'
+const q = new URLSearchParams(location.search)
+const names = (q.get('trees') || '').split(',').filter(Boolean)
+const dist = +(q.get('d') || 12)        // metres from the camera to the first tree
+const eye = +(q.get('eye') || 0.6)      // eye height over the ground, metres (a boat on a brook)
+const W = +(q.get('w') || 1100), H = +(q.get('h') || 689)
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true })
+renderer.setPixelRatio(1); renderer.setSize(W, H)
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap
+renderer.toneMapping = THREE.ACESFilmicToneMapping
+document.body.appendChild(renderer.domElement)
+const scene = new THREE.Scene()
+scene.background = new THREE.Color(0xc9d6df)
+scene.fog = new THREE.Fog(0xc9d6df, 40, 160)
+scene.add(new THREE.HemisphereLight(0xbfd4ee, 0x3a3226, 0.9))
+const sun = new THREE.DirectionalLight(0xffc48a, 3.2)
+// a low sun: 12 degrees up, from the camera's left and a little behind the trees
+const el = THREE.MathUtils.degToRad(12), az = THREE.MathUtils.degToRad(+(q.get('az') || -60))
+sun.position.set(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el)).multiplyScalar(60)
+sun.castShadow = true
+sun.shadow.mapSize.set(4096, 4096)
+Object.assign(sun.shadow.camera, { left: -40, right: 40, top: 40, bottom: -40, near: 1, far: 160 })
+sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.02
+scene.add(sun); scene.add(sun.target)
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(400, 400).rotateX(-Math.PI / 2),
+  new THREE.MeshStandardMaterial({ color: 0x4f6a2e, roughness: 1 }))
+ground.receiveShadow = true; scene.add(ground)
+const draco = new DRACOLoader().setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/libs/draco/gltf/')
+const gltf = await new GLTFLoader().setDRACOLoader(draco).loadAsync('coast_trees.glb')
+let tris = 0
+const lineup = names.length ? names : gltf.scene.children.map(c => c.name)
+const pieces = lineup.map(n => gltf.scene.getObjectByName(n))
+const gap = +(q.get('gap') || 7)
+pieces.forEach((p, i) => {
+  p.position.set((i - (pieces.length - 1) / 2) * gap, 0, -dist - (i % 2) * 0)
+  p.rotation.y = i * 1.3
+  p.traverse(o => {
+    if (!o.isMesh) return
+    o.castShadow = o.receiveShadow = true
+    tris += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3
+    if (o.material.map) {                       // the leaf cards: the kit's draw rules
+      o.material.side = THREE.DoubleSide
+      o.material.map.anisotropy = renderer.capabilities.getMaxAnisotropy()
+      o.material.map.needsUpdate = true
+      o.material.onBeforeCompile = (s) => {
+        s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>',
+          'float faceDirection = 1.0; vec3 normal = normalize( vNormal ); vec3 nonPerturbedNormal = normal;')
+      }
+    }
+  })
+  scene.add(p)
+})
+const cam = new THREE.PerspectiveCamera(38, W / H, 0.05, 400)
+const look = +(q.get('look') || 2.2)
+cam.position.set(0, eye, 0); cam.lookAt(0, look, -dist)
+renderer.render(scene, cam)
+document.getElementById('hud').textContent = `${lineup.join(', ')} at ${dist} m, ${Math.round(tris).toLocaleString()} triangles`
+window.__ready = true
+</script></body></html>

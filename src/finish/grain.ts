@@ -26,12 +26,12 @@ export const GRAIN_GLSL = /* glsl */ `
     // Only where the view covers the pixel. With the [0, a] clamp below, a pixel of alpha 0 stays 0 even without
     // this gate: the two guard the page independently.
     if (a > 0.0) {
-      // src: a frame-by-frame study of a reference slide deck: grain weighted 1 - |luma - .5|, luma taken after the sRGB encode. One value for all channels; grain is its peak deviation.
+      // Grain weighted 1 - |luma - .5|, luma taken after the sRGB encode. One value for all channels; grain is its peak deviation.
       float w = 1.0 - abs(dot(c, SK_LUMA) - 0.5);
       c += grain * w * (h.z * 2.0 - 1.0);
-      // src: a frame-by-frame study of a reference slide deck: TPDF dither, two hashes minus 1, over 255. Added to the stored (premultiplied) value.
+      // TPDF dither, two hashes minus 1, over 255. Added to the stored (premultiplied) value.
       float d = (h.x + h.y - 1.0) / 255.0;
-      // src: a frame-by-frame study of a reference slide deck: pixels whose channels are all above .9985 (after grain and dither) snap to 1.
+      // Pixels whose channels are all above .9985 (after grain and dither) snap to 1.
       // Clamped to [0, a], so the result stays valid premultiplied data.
       rgb = all(greaterThan(c + d, vec3(0.9985))) ? vec3(a) : clamp(c * a + d, 0.0, a);
     }

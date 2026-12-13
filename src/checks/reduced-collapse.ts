@@ -5,7 +5,7 @@ import { DEFAULT_HOLD, beatDurations } from "../clock/beat-clock.js";
 /** src: `test/pages/page.test.ts` `reduced-collapse`: two frames "0.5 s apart" of page time. */
 const APART = 0.5;
 
-/** src: spec "Checks", `reduced-collapse`: nothing but opacity changes. A colour moving by 1/255 of a channel is rounding, the spec's own tolerance for equal pictures (`endpoint-identity`). */
+/** Nothing but opacity changes. A colour moving by 1/255 of a channel is rounding, the tolerance for equal pictures (`endpoint-identity`). */
 const TOLERANCE = 1 / 255;
 
 type Moved = { max: number; x: number; y: number; n: number } | { straddled: true } | { timedOut: true } | { missing: true };

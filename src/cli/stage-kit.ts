@@ -1,19 +1,24 @@
 #!/usr/bin/env node
-import { existsSync, readFileSync, statSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import QRCode from "qrcode";
+import { filmCodeOf } from "../film/code.js";
 import { GateUsageError, formatReport, runGate } from "../checks/gate.js";
 import { serve } from "../checks/serve.js";
 import type { InputEvent } from "../stage/input-log.js";
 import { record } from "./record.js";
+import { filmRecord } from "./film-record.js";
+import type { Codec } from "./film-record.js";
 import { SAMPLE_MS } from "../probe/sampler.js";
 import { createProbeServer, headersFromVercel } from "../probe/server.js";
 
 const USAGE = `usage: stage-kit <command>
-  gate [<page.html>] [--checks a,b] [--source <dir>]... [--seek-ms N] [--views a,b] [--log <file.json>] [--headers <vercel.json>] [--check-limit-s N] [--all]   run the checks on a page, and the static scan of each --source folder (repeat it for several); --log replays a recorded input log (__stage.log()) in the replay checks; --check-limit-s bounds each check (default 900); --all prints every difference page-seek finds, not only the first (the verdict is the same)
+  gate [<page.html>] [--checks a,b] [--source <dir>]... [--seek-ms N] [--views a,b] [--log <file.json>] [--headers <vercel.json>] [--check-limit-s N] [--all]   run the checks on a page, and the static scan of each --source folder (repeat it for several); --log replays a recorded input log (__stage.log()) in the replay checks; --check-limit-s bounds each check (default 900); --all prints every difference page-seek finds, not only the first (the verdict is the same); the four film checks (film-seam, film-freeze, film-handback, film-stale) are opt-in: they run only when --checks names them, as they need the real graphics card and take minutes, and film-freeze opens a visible browser window; each answers n/a for a page with no film/ folder, and a page's ?look= picks the look they test
   probe <page-or-dir> [--port N] [--scroll] [--hand] [--walk <module>] [--headers <vercel.json>] [--out <dir>]   serve a page on the local network and save a phone speed report (default folder probes/)
   record <page> (--scene <id> | --handoff <id>) --out <dir> [--fps 24] [--size 960x540] [--beat N] [--seconds S] [--frames N]   record numbered PNGs, and clip.mp4 when ffmpeg is on the PATH
+  film <page> [--look <name>] [--fps 30] [--take 46] [--frames-dir <dir>] [--budget-s N] [--warm] [--encode av1|h264] [--keep-frames]   record a bar's take through the page's own seek into film/<look>.{av1,h264}.mp4 and film/<look>.json; with no --budget-s, --warm or --encode it does every step, else one step that a rerun carries on from (frames, then --warm, then one encode per run)
+  film-hash [<bar>]   write bars/<bar>/film/code.json, the checksum of the bar's take code; with no bar, every bar that has a film/ folder
   serve [dir] [--port N]   serve a folder with an import map and HTTP Range`;
 
 // The probe's default port. The bars are a frame-time bar for a heavy page: under 5% of frames dropped, no long task over 100 ms.
@@ -204,12 +209,75 @@ async function recordCommand(args: string[]): Promise<number> {
   return 0;
 }
 
+/** `film`: records a bar's take as video. Stages (`--budget-s`, `--encode`) are for runs that must end within a time; a plain run does all of them. */
+async function filmCommand(args: string[]): Promise<number> {
+  let page: string | undefined;
+  const o: { look?: string; fps?: number; take?: number; framesDir?: string; budgetS?: number; warm?: boolean; encode?: Codec; keepFrames?: boolean } = {};
+  let bad = false;
+  for (let i = 0; i < args.length; i++) {
+    const a = args[i]!;
+    if (a === "--look") o.look = args[++i] ?? "";
+    else if (a === "--fps") o.fps = Number(args[++i]);
+    else if (a === "--take") o.take = Number(args[++i]);
+    else if (a === "--frames-dir") o.framesDir = args[++i] ?? "";
+    else if (a === "--budget-s") o.budgetS = Number(args[++i]);
+    else if (a === "--encode") {
+      const c = args[++i];
+      if (c === "av1" || c === "h264") o.encode = c;
+      else bad = true;
+    } else if (a === "--keep-frames") o.keepFrames = true;
+    else if (a === "--warm") o.warm = true;
+    else if (a.startsWith("--")) bad = true;
+    else page = a;
+  }
+  const pos = (n: number | undefined): boolean => n === undefined || (Number.isFinite(n) && n > 0);
+  if (!page || bad || o.look === "" || o.framesDir === "" || !pos(o.fps) || !pos(o.take) || !pos(o.budgetS)) {
+    console.error("usage: stage-kit film <page> [--look <name>] [--fps 30] [--take 46] [--frames-dir <dir>] [--budget-s N] [--warm] [--encode av1|h264] [--keep-frames]");
+    return 2;
+  }
+  const r = await filmRecord({
+    root: process.cwd(),
+    page,
+    ...(o.look !== undefined && { look: o.look }),
+    ...(o.fps !== undefined && { fps: o.fps }),
+    ...(o.take !== undefined && { take: o.take }),
+    ...(o.framesDir !== undefined && { framesDir: o.framesDir }),
+    ...(o.budgetS !== undefined && { budgetS: o.budgetS }),
+    ...(o.warm && { warm: true }),
+    ...(o.encode !== undefined && { encode: o.encode }),
+    ...(o.keepFrames && { keepFrames: true }),
+  });
+  if (o.warm && r.encoded.length === 0) console.log(`warm pass saved in ${r.framesDir}; now encode with --encode av1 and --encode h264`);
+  else if (r.encoded.length === 0) console.log(r.frames >= r.total ? `all ${r.total} frames are in ${r.framesDir}; run --warm, then encode them with --encode av1 and --encode h264` : `${r.frames} of ${r.total} frames are in ${r.framesDir}; run the same command again to go on`);
+  return 0;
+}
+
+/** `film-hash`: writes `bars/<bar>/film/code.json` = `{ "code": "<hex>" }`. With no bar, it does every bar that already has a `film/` folder (none is a no-op, so the build can always run it). */
+function filmHash(args: string[]): number {
+  const root = process.cwd();
+  const bars = args.length > 0 ? args : existsSync(path.join(root, "bars")) ? readdirSync(path.join(root, "bars"), { withFileTypes: true }).filter((e) => e.isDirectory() && existsSync(path.join(root, "bars", e.name, "film"))).map((e) => e.name) : [];
+  for (const bar of bars) {
+    if (!existsSync(path.join(root, "bars", bar))) {
+      console.error(`stage-kit film-hash: bars/${bar} does not exist`);
+      return 2;
+    }
+    const dir = path.join(root, "bars", bar, "film");
+    mkdirSync(dir, { recursive: true });
+    const code = filmCodeOf(root, bar);
+    writeFileSync(path.join(dir, "code.json"), JSON.stringify({ code }) + "\n");
+    console.log(`bars/${bar}/film/code.json ${code.slice(0, 12)}`);
+  }
+  return 0;
+}
+
 /** Returns an exit code, or -1 to keep running (the server is listening). */
 async function main(argv: string[]): Promise<number> {
   const [cmd, ...rest] = argv;
   if (cmd === "gate") return gate(rest);
   if (cmd === "record") return recordCommand(rest);
   if (cmd === "probe") return probe(rest);
+  if (cmd === "film") return filmCommand(rest);
+  if (cmd === "film-hash") return filmHash(rest);
   if (cmd === "serve") {
     let dir = ".";
     let port = 0;

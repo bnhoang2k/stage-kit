@@ -1,13 +1,13 @@
 // The in-page frame sampler for the phone probe. It records requestAnimationFrame intervals, counts long tasks, and
 // summarizes them. The page clock and the stage do not use it; it only watches.
 
-/** src: the source site's frame-time probe (commit 1cc8568), `DROP_FACTOR`: a dropped frame is an interval over 1.5 x the run's median. */
+/** A dropped frame is an interval over 1.5 x the run's median. */
 export const DROP_FACTOR = 1.5;
 
-/** How long hand mode samples, ms. src: the source site's frame-time specs (commit 1cc8568), `SAMPLE_MS`: 10 s of frames. */
+/** How long hand mode samples, ms: 10 s of frames. */
 export const SAMPLE_MS = 10_000;
 
-/** src: the source site's frame-time spec (commit 1cc8568, header comment): "no long task over 100 ms". The Long Tasks API reports from 50 ms, so the count filters. */
+/** The longest task a run may show, ms: no long task over 100 ms. The Long Tasks API reports from 50 ms, so the count filters. */
 export const LONG_TASK_MS = 100;
 
 export type ProbeResult = {
@@ -43,7 +43,7 @@ export type ProbeContext = Pick<ProbeResult, "longTasks" | "renderer" | "dpr" | 
 /** Where the long-task count came from: the browser's observer, or rAF intervals over LONG_TASK_MS (iOS Safari has no Long Tasks API). */
 export type LongTaskSource = "observer" | "frame-gap";
 
-/** src: the source site's frame-time probe, `sampleFrames`: sort the intervals; p50 = sorted[floor(n / 2)], p95 = sorted[floor(n * 0.95)]. */
+/** Sort the intervals; p50 = sorted[floor(n / 2)], p95 = sorted[floor(n * 0.95)]. */
 function pick(sorted: number[], q: number): number {
   return sorted[Math.floor(sorted.length * q)] ?? 0;
 }

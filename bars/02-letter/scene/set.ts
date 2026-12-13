@@ -4,7 +4,8 @@ import type * as T from "three";
 import { makePaper, type Fold, type Paper } from "./paper.js";
 import type { Skin } from "./surfaces.js";
 
-const FOV = 38;
+/** The take's vertical field of view, in degrees (every place's camera). */
+export const FOV = 38;
 export type Pose = { p: T.Vector3; q: T.Quaternion; s: number };
 type V = [number, number, number];
 const mix = (a: number, b: number, k: number): number => a + (b - a) * k;

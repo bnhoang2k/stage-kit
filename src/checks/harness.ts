@@ -8,6 +8,8 @@ export type OpenOpts = {
   viewport?: { width: number; height: number };
   /** The page's device pixel ratio (default 1). */
   deviceScaleFactor?: number;
+  /** Use the machine's graphics card instead of software WebGL, in a browser of its own (not the shared one). The film recorder uses it: a frame costs ~0.5 s there and ~4 s in software. */
+  hardwareGl?: boolean;
   /** Scripts that run in every frame before any page script (Playwright's `addInitScript`). The gate puts its wrappers here. */
   initScripts?: string[];
 };
@@ -24,7 +26,10 @@ const GL_FLAGS = ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-
 
 let shared: Promise<Browser> | undefined;
 
-async function launch(headless: boolean): Promise<Browser> {
+// The machine's graphics card: on a Mac, ANGLE over Metal. Headless Chromium picks software WebGL unless told.
+const HARDWARE_GL_FLAGS = process.platform === "darwin" ? ["--use-gl=angle", "--use-angle=metal", "--ignore-gpu-blocklist", "--enable-webgl"] : ["--ignore-gpu-blocklist", "--enable-webgl"];
+
+async function launch(headless: boolean, hardware = false): Promise<Browser> {
   let pw: typeof import("playwright");
   try {
     pw = await import("playwright");
@@ -32,7 +37,7 @@ async function launch(headless: boolean): Promise<Browser> {
     throw new Error(PLAYWRIGHT_MISSING);
   }
   // sRGB output profile on every machine, so a rendered pixel is the CSS colour.
-  return pw.chromium.launch({ headless, args: ["--force-color-profile=srgb", ...GL_FLAGS] });
+  return pw.chromium.launch({ headless, args: ["--force-color-profile=srgb", ...(hardware ? HARDWARE_GL_FLAGS : GL_FLAGS)] });
 }
 
 /** Closes the shared headless browser. The next `openPage` starts a new one. */
@@ -45,6 +50,7 @@ export async function closeBrowser(): Promise<void> {
 /** Opens `url` in Chromium with software WebGL. Headless unless `opts.headless` is false. */
 export async function openPage(url: string, opts: OpenOpts = {}): Promise<PageHandle> {
   const headless = opts.headless ?? true;
+  if (opts.hardwareGl) return openIn(await launch(headless, true), url, opts, true);
   if (!headless) return openIn(await launch(false), url, opts, true);
   if (!shared) {
     shared = launch(true);

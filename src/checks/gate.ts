@@ -3,6 +3,7 @@ import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { check as cueSource } from "./cue-source.js";
 import { check as endpointIdentity } from "./endpoint-identity.js";
+import { filmFreeze, filmHandback, filmSeam, filmStale } from "./film.js";
 import { check as firstFrameSpike } from "./first-frame-spike.js";
 import { check as hdrHeadroom } from "./hdr-headroom.js";
 import { check as pageSeek } from "./page-seek.js";
@@ -24,7 +25,7 @@ import { serve, type HeadersFor } from "./serve.js";
 import { NoFrameError, playLog, readState, scrollAt, waitFrames } from "./check.js";
 import type { Check, Exemption, Finding, GateCtx, Opened } from "./check.js";
 
-/** The checks the gate runs on a page, in the order of the spec's "Checks" table. */
+/** The checks the gate runs on a page, in the order they run. */
 export const CHECKS: readonly Check[] = [
   noScreenWrites,
   rendererHygiene,
@@ -46,7 +47,13 @@ export const CHECKS: readonly Check[] = [
 ];
 
 /**
- * The checks in the spec's "Checks" table that no page can run, each with the reason. The gate prints them as `n/a`, never as skipped: the check
+ * The checks that run only when `--checks` names them. They need the machine's real graphics card and take minutes, and `film-freeze` opens a
+ * visible browser window, so the default run leaves them out. A page with no `film/` folder answers `n/a` to each (src/checks/film.ts).
+ */
+export const OPT_IN_CHECKS: readonly Check[] = [filmSeam, filmFreeze, filmHandback, filmStale];
+
+/**
+ * The checks that no page can run, each with the reason. The gate prints them as `n/a`, never as skipped: the check
  * has its own test elsewhere, so a pass here claims nothing about it.
  */
 export const NOT_PAGE_CHECKS: Readonly<Record<string, string>> = {
@@ -147,14 +154,14 @@ async function waitForStage(h: PageHandle): Promise<void> {
 /** Runs the gate and returns the report. It starts and stops its own server and browser. */
 export async function runGate(opts: GateOptions): Promise<GateReport> {
   const started = Date.now();
-  const names = new Set<string>([...CHECKS.map((c) => c.name), ...Object.keys(NOT_PAGE_CHECKS)]);
+  const names = new Set<string>([...CHECKS.map((c) => c.name), ...OPT_IN_CHECKS.map((c) => c.name), ...Object.keys(NOT_PAGE_CHECKS)]);
   for (const n of opts.checks ?? []) if (!names.has(n)) throw new GateUsageError(`"${n}" is no check; the checks are ${[...names].join(", ")}`);
   const sources = opts.source === undefined ? [] : typeof opts.source === "string" ? [opts.source] : [...opts.source];
   if (!opts.page && sources.length === 0) throw new GateUsageError("give a page to run, or --source <dir> for the static scan");
   const asked = opts.checks;
   if (asked && asked.length === 0) throw new GateUsageError("--checks needs at least one check name");
   // With no page, only the static half of own-loop can run.
-  const wired = CHECKS.filter((c) => (asked ? asked.includes(c.name) : true)).filter((c) => opts.page || c.name === "own-loop");
+  const wired = (asked ? [...CHECKS, ...OPT_IN_CHECKS] : CHECKS).filter((c) => (asked ? asked.includes(c.name) : true)).filter((c) => opts.page || c.name === "own-loop");
   if (wired.length === 0 && sources.length === 0) throw new GateUsageError("none of the checks asked for runs in the gate yet; " + (asked ?? []).join(", "));
   const na = Object.keys(NOT_PAGE_CHECKS)
     .filter((n) => (asked ? asked.includes(n) : opts.page !== undefined))
@@ -173,6 +180,8 @@ export async function runGate(opts: GateOptions): Promise<GateReport> {
   const limitMs = opts.checkLimitMs ?? CHECK_LIMIT_MS;
   /** The pages open now, so a check past the bound can say what they had pending, and be closed. */
   const live = new Set<PageHandle>();
+  /** What checks registered with `GateCtx.track` (a browser of their own), closed when a check passes the bound. */
+  const tracked = new Set<() => Promise<void>>();
   /** Set once a check passed the bound: every later open throws, so the check still running in the background ends. */
   let stopped = false;
   const server = opts.page ? await serve(path.resolve(opts.root), 0, opts.headers ? { headers: opts.headers } : {}) : null;
@@ -219,6 +228,10 @@ export async function runGate(opts: GateOptions): Promise<GateReport> {
           else held.push("a page that did not answer in 5 s");
           live.delete(h);
           await h.close().catch(() => undefined);
+        }
+        for (const close of [...tracked]) {
+          tracked.delete(close);
+          await Promise.race([close().catch(() => undefined), new Promise<void>((r) => setTimeout(r, 5_000))]);
         }
         return { over: `${name}: did not finish in ${limitMs / 1000} s (the gate's bound for one check, --check-limit-s); the gate stopped here. Open pages then: ${held.length > 0 ? held.join("; ") : "none"}` };
       };
@@ -279,6 +292,9 @@ export async function runGate(opts: GateOptions): Promise<GateReport> {
         }
       };
       const ctx: GateCtx = {
+        track: (close) => (tracked.add(close), () => void tracked.delete(close)),
+        url: (extra = "") => `${server.url}/${rel}?${[query, extra].filter((x) => x !== "").join("&")}`,
+        pageFile: path.resolve(opts.root, file),
         open: async (extra) => {
           const h = await open(extra);
           await waitForStage(h);

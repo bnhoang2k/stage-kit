@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>film</title>
+<style>
+  html { background: rgb(13, 13, 18); }
+  body { margin: 0; background: transparent; }
+  /* The view's box: 16:10 and rounded, small so a recorded frame is cheap. Its width follows the window up to 320 px (the resize test shrinks it). */
+  #letter { width: min(320px, calc(100vw - 32px)); aspect-ratio: 16 / 10; margin: 16px; border-radius: 10px; }
+  /* Six screens of page under the view, so scrolling there parks it. */
+  #tall { height: 600vh; }
+</style>
+</head>
+<body>
+<div id="letter" role="img" aria-label="film fixture"></div>
+<div id="tall"></div>
+<script type="module" src="/dist/test/pages/fixtures/film.js"></script>
+</body>
+</html>

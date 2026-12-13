@@ -10,13 +10,11 @@ import { TONE_GLSL, TONE_ID } from "./tone.js";
 /**
  * Steps 2 to 4 of the finishing pass, per view over the part of its box on screen. The frame holds premultiplied
  * linear light; this un-premultiplies, adds the bloom, applies exposure and the tone curve, encodes to sRGB, then
- * grades (contrast, saturation, lift and gain, vignette) and premultiplies again (as the source site at 1cc8568
- * patches three's OutputPass to do). Grain, dither and the white snap come last, on the stored value.
+ * grades (contrast, saturation, lift and gain, vignette) and premultiplies again (as three's OutputPass does). Grain, dither and the white snap come last, on the stored value.
  *
- * The encode sits right after the tone curve, not after grain: the deck takes grain's luma after its sRGB encode
- * (a correction in the study), and the dither's 1/255 is one step of the 8-bit value the canvas stores.
- * Contrast, saturation, lift, gain and vignette then work on display values, around contrast's 0.5 pivot (the same
- * study).
+ * The encode sits right after the tone curve, not after grain: grain takes its luma after the sRGB encode,
+ * and the dither's 1/255 is one step of the 8-bit value the canvas stores.
+ * Contrast, saturation, lift, gain and vignette then work on display values, around contrast's 0.5 pivot.
  */
 const FILM_FRAG = /* glsl */ `
   uniform sampler2D uFrame;

@@ -1,12 +1,11 @@
 import type { Cue, CueSheet } from "../types.js";
 import { EASES, springEase } from "./ease.js";
 
-// src: a frame-by-frame study of a reference slide deck: a beat before the current one advances 3x faster.
+// A beat before the current one advances 3x faster.
 export const CATCH_UP = 3;
-// src: a frame-by-frame study of a reference slide deck: a beat after the current one drains at dt/dur * 2.4.
+// A beat after the current one drains at dt/dur * 2.4.
 export const DRAIN = 2.4;
-// src: a frame-by-frame study of a reference slide deck: advance when
-// since > delay + dur + hold, with a default hold of 3 s.
+// A beat advances when since > delay + dur + hold, with a default hold of 3 s.
 export const DEFAULT_HOLD = 3;
 
 export type BeatClock = {
@@ -78,7 +77,7 @@ export function createBeatClock(sheet: CueSheet): BeatClock {
   let beat = 0;
   let dir: -1 | 0 | 1 = 0;
   // A beat entered backward does not auto-advance until the next forward navigation or input().
-  // src: a frame-by-frame study of a reference slide deck: auto-advance belongs to auto mode, not to the beat.
+  // Auto-advance belongs to auto mode, not to the beat.
   let held = false;
 
   const waiting = (): boolean => beats[beat]?.drive === "input" && !triggered[beat];

@@ -96,8 +96,7 @@ export type Stock = Readonly<Partial<Record<StockKey, Band>>>;
 
 /**
  * How the finishing pass treats a view. `film`: the view's grade, then grain, dither and the display encode. `plain`: the display
- * encode and the dither only, with no grade, tone curve, bloom, vignette or grain, for a scene that keeps a look of its own (a ported
- * tour's scenes match the source site's). `bypass`: raw pixels, not even the encode (for id and match passes).
+ * encode and the dither only, with no grade, tone curve, bloom, vignette or grain, for a scene that keeps a look of its own. `bypass`: raw pixels, not even the encode (for id and match passes).
  */
 export type Finish = "film" | "plain" | "bypass";
 
@@ -185,6 +184,13 @@ export type SceneDef = {
   edges?: FadeEdges;
   /** "plain" encodes and dithers only: no grade, tone, bloom, vignette or grain. "bypass" writes the view's pixels raw: no dither or encode either. For id and match passes. */
   finish?: Finish;
+  /**
+   * What the film grain and dither do on a frame where this scene answers `rest`. "hold" (the default): the rest motion is ambient (an idle sway, a
+   * slow drift over a still picture), so the grain keeps its seed while nothing else moves, and the still parts of the picture do not shimmer.
+   * "live": the rest motion covers the picture (a sea, rain over the whole frame), so the grain moves with it, as film grain does. `same` holds
+   * the grain either way.
+   */
+  restGrain?: "hold" | "live";
   /** `0`: the view's target is not multisampled, so no pixel blends two sources (an id or match pass). Left out, the stage's own choice. */
   samples?: 0;
   /**

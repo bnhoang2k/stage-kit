@@ -1,0 +1,32 @@
+{
+  "file": "trashbag.glb",
+  "bytes": 67828,
+  "source": {
+    "polyhaven_id": "trashbag",
+    "name": "Trashbag",
+    "authors": {
+      "Benny Weimer": "All"
+    },
+    "licence": "CC0",
+    "licence_url": "https://polyhaven.com/license",
+    "page": "https://polyhaven.com/a/trashbag",
+    "api": "https://api.polyhaven.com/files/trashbag",
+    "source_files": {
+      "gltf": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/trashbag/trashbag_1k.gltf",
+      "bin": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/trashbag/trashbag.bin",
+      "diffuse": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/trashbag/trashbag_diff_1k.jpg",
+      "normal_gl": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/trashbag/trashbag_nor_gl_1k.jpg"
+    }
+  },
+  "fetched": "2026-12-10",
+  "made_by": "pack/bag.mjs: three's SimplifyModifier, the vertex count bisected so the mesh lands at or under 600 triangles (4,482 in the source); the 1k diffuse cut to 512 px and the GL normal map to 256 px (JPEG, 24 KB each), embedded in one glb with no other data",
+  "triangles": 599,
+  "vertices": 452,
+  "maps": {
+    "diffuse": "512 x 512 JPEG",
+    "normal_gl": "256 x 256 JPEG"
+  },
+  "maps_why": "the texture budget (+4 MB of GPU memory): a 512 px normal map would cost 1.4 MB more; at the bags' largest (about 290 x 180 px at 1920 wide) 256 px of normal still has a texel per screen pixel or two",
+  "metres": "the source's units are metres: 0.52 x 0.57 x 0.46; the lane draws it at 0.15 of a unit per metre (one unit is 5 m), so 0.39 m wide and 0.43 tall, the upright one slumped to 0.9 of that",
+  "used_by": "scene/props.ts makeProps (the BinBag surface, scene/surfaces.ts): two bags against house 125, between its corner and its window"
+}

@@ -1,0 +1,9 @@
+{
+  "name": "plaster",
+  "metres": 1.5,
+  "repeat": true,
+  "seed": 1,
+  "size": 1024,
+  "aspect": 1,
+  "kit": "0.1.2"
+}

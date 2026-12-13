@@ -1,0 +1,13 @@
+{
+  "name": "flags",
+  "metres": 3,
+  "repeat": true,
+  "seed": 1,
+  "size": 1024,
+  "aspect": 1,
+  "height": {
+    "min": -0.0146484,
+    "max": 0.0049725
+  },
+  "kit": "0.1.2"
+}

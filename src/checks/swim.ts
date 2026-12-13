@@ -2,7 +2,7 @@ import type { Check } from "./check.js";
 import { FRAME_WAIT_MS, NoFrameError } from "./check.js";
 import type { PageHandle } from "./harness.js";
 
-/** src: spec "Checks", `swim`: "within 1 px". */
+/** A moving part must stay within 1 px. */
 const TOLERANCE = 1;
 
 /** src: a step of 1/255 changes no 8-bit pixel, so an opacity closer than that to the placeholder's cannot be told apart on screen. */

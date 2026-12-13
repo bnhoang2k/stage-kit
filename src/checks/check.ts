@@ -1,7 +1,7 @@
 import type { InputEvent } from "../stage/input-log.js";
 import type { PageHandle } from "./harness.js";
 
-/** The names of the checks the gate runs, in the order the spec's "Checks" table lists them. */
+/** The names of the checks the gate runs, in the order the gate runs them. */
 export type CheckName =
   | "no-screen-writes"
   | "renderer-hygiene"
@@ -19,7 +19,11 @@ export type CheckName =
   | "hdr-headroom"
   | "first-frame-spike"
   | "reduced-collapse"
-  | "rest";
+  | "rest"
+  | "film-seam"
+  | "film-freeze"
+  | "film-handback"
+  | "film-stale";
 
 /**
  * What a check found. A failure line starts with the check's name. A warning does not fail the gate. `na` says why the page has nothing for
@@ -62,6 +66,18 @@ export type GateCtx = {
   /** Opens the page (as `open`) and, for a stop other than null, plays the log to it (`playLog` with `upto`). */
   openAt(stop: number | null, extra?: string): Promise<PageHandle>;
   exemptions: readonly Exemption[];
+  /**
+   * The page's address as a viewer opens it: the page's own query plus `extra`, and none of the gate's flags (`?stage-test&headless`). For the
+   * film checks, which need the page as a visitor gets it (the film is off under the gate's flags) and open it in a browser of their own.
+   */
+  url(extra?: string): string;
+  /**
+   * Registers a way to close something the check opened outside the gate's own pages (a browser of its own). Returns the call that takes it back.
+   * A check that passes the gate's bound (`--check-limit-s`) has everything still registered closed, so its pages and windows do not outlive the gate.
+   */
+  track(close: () => Promise<void>): () => void;
+  /** The page file under test, as an absolute path. The film checks read the `film/` folder beside it. */
+  pageFile: string;
   /** The moment `--seek-ms` names, in milliseconds, or null: the seek checks then go to each beat's midpoint and end, read from the page's cue sheets. */
   seekMs: number | null;
   /** The views the per-view checks look at (`--views`), or null for every view. */

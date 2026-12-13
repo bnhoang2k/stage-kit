@@ -1,7 +1,8 @@
 // Fixture for the idle tests: one view whose scene answers `same` once its picture is drawn, so the page comes to rest.
 // The scene is red, or green while flag "open" is set. Query flags: ?stage-test&headless (the hooks), ?hold (the sheet has two time beats,
 // 0.3 s each, the first held 0.6 s: the clock owes a move on until about 1.2 s), ?player (a page player with a `step` hook), ?player=rest
-// (the same player, whose hooks answer `rest()` true), ?sway (the scene answers `rest`: it moves on its clock and never sleeps).
+// (the same player, whose hooks answer `rest()` true), ?sway (the scene answers `rest`: it moves on its clock and never sleeps), ?sway=live
+// (the same, and its def asks for live grain: `restGrain: "live"`), ?move (the scene answers neither `same` nor `rest`: a real change every frame).
 // `__fx.count` counts the rAF callbacks run and the WebGL draw calls made, with the page time of each frame.
 import type * as T from "three";
 import { createStage } from "../../../src/index.js";
@@ -42,6 +43,7 @@ const def: SceneDef = {
   id: "a",
   cost: "light",
   finish: "plain",
+  ...(q.get("sway") === "live" && { restGrain: "live" as const }),
   sheet,
   create(ctx: StageContext) {
     const THREE = ctx.THREE as typeof T;
@@ -57,6 +59,7 @@ const def: SceneDef = {
       },
       update() {
         if (q.has("sway")) return { rest: true };
+        if (q.has("move")) return undefined;
         return drawn === open ? { same: true } : undefined;
       },
       render(target: T.WebGLRenderTarget) {

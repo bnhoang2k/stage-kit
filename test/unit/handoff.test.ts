@@ -15,7 +15,7 @@ function runOut(core: ReturnType<typeof createRunCore>, limit = 60): number {
 }
 
 describe("hand-off run", () => {
-  it("uses the constants measured from a reference slide deck", () => {
+  it("uses the stage's speed-up and reverse constants", () => {
     expect(SPEED_UP).toBe(3.5);
     expect(REVERSE_SCALE).toBe(0.55);
   });

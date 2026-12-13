@@ -6,7 +6,7 @@ import type { PageHandle } from "./harness.js";
 import type { ScrubPlan } from "./moments.js";
 import { REST_CAP, REST_FRAMES, restFailure, restTime, scrubPlan, tripFrom } from "./moments.js";
 
-/** src: spec "Checks", `scrub-symmetry` says "equals"; `test/pages/seek.test.ts` `scrub-symmetry` allows 1 of 255 per channel. */
+/** The two runs should be equal; `test/pages/seek.test.ts` `scrub-symmetry` allows 1 of 255 per channel. */
 const TOLERANCE = 1 / 255;
 
 type Out = { max: number; x: number; y: number; ref: number[]; got: number[]; refBeat: number; gotBeat: number } | { missing: string };

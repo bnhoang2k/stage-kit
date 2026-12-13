@@ -8,21 +8,19 @@ import { waitFrames } from "../checks/check.js";
 import { springEase } from "../clock/ease.js";
 import type { Beat, Cue } from "../types.js";
 
-// All of these come from a frame-by-frame study of a reference slide deck (its recorder was read, not copied).
-
-/** src: the study's recorder: 24 frames per second. */
+/** Frames per second of a clip. */
 export const DEFAULT_FPS = 24;
-/** src: the study's recorder: a 960 x 540 viewport at a device scale factor of 1. */
+/** A 960 x 540 viewport at a device scale factor of 1. */
 export const DEFAULT_SIZE = { w: 960, h: 540 };
-/** src: the study's recorder: a hand-off clip lasts 2 s unless told otherwise. */
+/** A hand-off clip lasts 2 s unless told otherwise. */
 export const DEFAULT_HANDOFF_SECONDS = 2;
-/** src: the study's recorder: a hand-off clip has at least 24 frames. */
+/** A hand-off clip has at least 24 frames. */
 const MIN_HANDOFF_FRAMES = 24;
-/** src: the study's recorder: a beat's clip ends `delay + dur + min(1.5, hold)` seconds in, with `hold` defaulting to 1.5, so 1.5 s after its last cue at most. */
+/** A beat's clip ends `delay + dur + min(1.5, hold)` seconds in, with `hold` defaulting to 1.5, so 1.5 s after its last cue at most. */
 const HOLD_SECONDS = 1.5;
-/** src: the study's recorder, ffmpeg arguments: `-c:v libx264 -pix_fmt yuv420p -crf 31 -preset slow -movflags +faststart`. */
+/** The ffmpeg arguments: `-c:v libx264 -pix_fmt yuv420p -crf 31 -preset slow -movflags +faststart`. */
 const FFMPEG_ARGS = ["-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "31", "-preset", "slow", "-movflags", "+faststart"];
-/** src: the study's recorder: a tolerance of 1e-6 at a clip's end. */
+/** A tolerance of 1e-6 at a clip's end. */
 const EPS = 1e-6;
 /** Stage frames drawn after the view is scrolled to, so it is built and drawn before the first still (`test/pages/handoff.test.ts` `hold`). */
 const PIN_FRAMES = 3;

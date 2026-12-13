@@ -1,0 +1,1478 @@
+{
+  "pack": "lane_fronts",
+  "units_per_metre": 0.2364687,
+  "pieces": {
+    "FrontRight": {
+      "frame": {
+        "axes": "gltf",
+        "origin": "the channel's middle (town x -2.6) at the pavement's level (town y -8.82) on the end wall's face (town z -34); +z toward the camera (as lane_ground's LaneGround)"
+      },
+      "recipe": {
+        "kind": "assembly",
+        "source": "bars/02-letter/models/lane/lane_fronts_build.py: no model-kit bar covers a house front; built from the assembly rules"
+      },
+      "listed": [
+        {
+          "id": "f01",
+          "text": "House 125's front: a brick wall 0.6 m thick with the door's and the window's openings through it",
+          "source": "Its face, ends and bays are the code's (houses.ts laneFaces, lane/SIZES.md). 0.6 m is a tenement's outer wall (a choice). Its bricks (215 x 65 mm, 10 mm joints) are the paint-kit picture. min_thickness is the wall's.",
+          "min_thickness": 0.6
+        },
+        {
+          "id": "f02",
+          "text": "Plinth: stones 0.45 m over the pavement, 50 mm proud, a weathered top",
+          "source": "A modelling choice (lane/SIZES.md). Mortared to the wall, so bonded. min_thickness is the projection.",
+          "min_thickness": 0.05,
+          "held": "bonded"
+        },
+        {
+          "id": "f03",
+          "text": "String course over the ground floor: stones 0.2 m tall, 60 mm proud, a weathered top",
+          "source": "The code's course top (3.26 m over the pavement). A modelling choice (lane/SIZES.md). Bonded. min_thickness is the projection.",
+          "min_thickness": 0.06,
+          "held": "bonded"
+        },
+        {
+          "id": "d01",
+          "text": "A door's step: one stone the wall's depth, standing 0.3 m out and about 0.17 m high",
+          "source": "A modelling choice (lane/SIZES.md). Bedded under the jambs, so bonded. min_thickness is its riser.",
+          "min_thickness": 0.17,
+          "held": "bonded"
+        },
+        {
+          "id": "d02",
+          "text": "A door's jambs: two stones each side, 160 mm wide, 40 mm proud, the wall's depth",
+          "source": "The code's dressed margin (0.022 local, 0.16 m at this scale). Mortared, bonded. min_thickness is the width.",
+          "min_thickness": 0.16,
+          "held": "bonded"
+        },
+        {
+          "id": "d03",
+          "text": "A door's lintel across its jambs",
+          "source": "A modelling choice (lane/SIZES.md). 0.26 m. Bonded.",
+          "min_thickness": 0.258,
+          "held": "bonded"
+        },
+        {
+          "id": "d04",
+          "text": "A close door: a timber leaf 50 mm thick with four sunk panels, set 0.25 m back in its reveal",
+          "source": "The opening is the code's: 2.0 m (the scale's door) by 0.91 m (house 125) or 0.85 m (house 135). The panels and the reveal are a choice. It stands on the step, hung on the jamb, so bonded. min_thickness is the panel's.",
+          "min_thickness": 0.03,
+          "held": "bonded"
+        },
+        {
+          "id": "d05",
+          "text": "A brass door knob",
+          "source": "A choice: a 60 mm rose and a 56 mm knob. Screwed, bonded.",
+          "min_thickness": 0.004,
+          "held": "bonded"
+        },
+        {
+          "id": "w01",
+          "text": "The window's stone sill: 150 mm, 60 mm proud with a weathered nose, horns 100 mm into the wall",
+          "source": "A choice; traditional sash and case windows sit in stone openings (Historic Scotland, Engine Shed). Bonded. min_thickness is its nose.",
+          "min_thickness": 0.135,
+          "held": "bonded"
+        },
+        {
+          "id": "w02",
+          "text": "The window's stone lintel: 250 mm, 30 mm proud, bearing 150 mm each side",
+          "source": "A choice. Bonded.",
+          "min_thickness": 0.25,
+          "held": "bonded"
+        },
+        {
+          "id": "w03",
+          "text": "The sash case: two jambs, a head and a sill board, 75 mm, set 100 mm back in the reveal",
+          "source": "A choice. Nailed, bonded. min_thickness is the board.",
+          "min_thickness": 0.04,
+          "held": "bonded"
+        },
+        {
+          "id": "w04",
+          "text": "Two sashes, the upper one outside the lower, each with one upright bar (2 over 2)",
+          "source": "As the first room's window (window_build.py): 35 mm sashes, 45 to 75 mm rails, a 22 mm bar. Edinburgh's guidance names two-over-two for a Victorian tenement. Hung on cords not modelled, so bonded. min_thickness is the bar.",
+          "min_thickness": 0.022,
+          "held": "bonded"
+        },
+        {
+          "id": "w05",
+          "text": "Four panes",
+          "source": "3 mm glass on the sash's outer face, as window_build.py. Bonded.",
+          "min_thickness": 0.003,
+          "held": "bonded"
+        },
+        {
+          "id": "p01",
+          "text": "A downpipe's shoe: a bend of the pipe's size throwing the water 45 degrees clear of the wall",
+          "source": "A choice of form. The lowest length stands in it, caulked, so bonded. min_thickness is its diameter.",
+          "min_thickness": 0.1,
+          "held": "bonded"
+        },
+        {
+          "id": "p02",
+          "text": "A 100 mm cast-iron downpipe in 1.83 m lengths, each with its socket at the top",
+          "source": "Camden's guide: 63, 75 or 100 mm round pipes fixed at 1.83 m centres through eared sockets; NBS: eared pipes 1.83 m long. The back stands 65 mm off the wall (a choice, clear of the 60 mm course). Hung on its ears, bonded. min_thickness is the diameter.",
+          "min_thickness": 0.1,
+          "held": "bonded"
+        },
+        {
+          "id": "p03",
+          "text": "A socket's two ears, 40 mm lugs fixed to the wall",
+          "source": "Camden's guide (eared sockets). Nailed, bonded. min_thickness is the lug's width.",
+          "min_thickness": 0.04,
+          "held": "bonded"
+        },
+        {
+          "id": "n01",
+          "text": "The street name plate: 750 x 200 mm, 10 mm thick, blank (the page draws its name)",
+          "source": "Street nameplates are 150 to 250 mm tall for one or two lines, with a 12.5 mm border (External Works Index, die-pressed plates); its place is the code's (props.ts plan.plate). Screwed, bonded.",
+          "min_thickness": 0.01,
+          "held": "bonded"
+        },
+        {
+          "id": "n02",
+          "text": "The plate's raised border, 12.5 mm wide, 4 mm proud",
+          "source": "As n01. Cast with it, bonded.",
+          "min_thickness": 0.004,
+          "held": "bonded"
+        }
+      ],
+      "parts": [
+        {
+          "name": "step_r",
+          "listed": "d01",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "d01",
+          "role": "solid"
+        },
+        {
+          "name": "jamb_r_l1",
+          "listed": "d02",
+          "shape": "box",
+          "on": "step_r",
+          "group": "d02",
+          "role": "solid"
+        },
+        {
+          "name": "jamb_r_l2",
+          "listed": "d02",
+          "shape": "box",
+          "on": "jamb_r_l1",
+          "group": "d02",
+          "role": "solid"
+        },
+        {
+          "name": "jamb_r_r1",
+          "listed": "d02",
+          "shape": "box",
+          "on": "step_r",
+          "group": "d02",
+          "role": "solid"
+        },
+        {
+          "name": "jamb_r_r2",
+          "listed": "d02",
+          "shape": "box",
+          "on": "jamb_r_r1",
+          "group": "d02",
+          "role": "solid"
+        },
+        {
+          "name": "lintel_r",
+          "listed": "d03",
+          "shape": "box",
+          "on": null,
+          "group": "d03",
+          "role": "solid",
+          "rests_on": [
+            "jamb_r_l2",
+            "jamb_r_r2"
+          ]
+        },
+        {
+          "name": "door_r",
+          "listed": "d04",
+          "shape": "box",
+          "on": "step_r",
+          "group": "d04",
+          "role": "solid"
+        },
+        {
+          "name": "knob_r",
+          "listed": "d05",
+          "shape": "lathe",
+          "on": "door_r",
+          "group": "d05",
+          "role": "solid"
+        },
+        {
+          "name": "base_wall",
+          "listed": "f01",
+          "shape": "box",
+          "on": null,
+          "group": "f01",
+          "role": "solid"
+        },
+        {
+          "name": "sill_r",
+          "listed": "w01",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "w01",
+          "role": "solid"
+        },
+        {
+          "name": "lintel_win_r",
+          "listed": "w02",
+          "shape": "extrude",
+          "on": null,
+          "group": "w02",
+          "role": "solid",
+          "rests_on": [
+            "base_wall",
+            "case_r_head"
+          ]
+        },
+        {
+          "name": "case_r_left",
+          "listed": "w03",
+          "shape": "box",
+          "on": "sill_r",
+          "group": "w03",
+          "role": "solid"
+        },
+        {
+          "name": "case_r_right",
+          "listed": "w03",
+          "shape": "box",
+          "on": "sill_r",
+          "group": "w03",
+          "role": "solid"
+        },
+        {
+          "name": "case_r_head",
+          "listed": "w03",
+          "shape": "box",
+          "on": null,
+          "group": "w03",
+          "role": "solid",
+          "rests_on": [
+            "case_r_left",
+            "case_r_right"
+          ]
+        },
+        {
+          "name": "case_r_sill",
+          "listed": "w03",
+          "shape": "box",
+          "on": "sill_r",
+          "group": "w03",
+          "role": "solid"
+        },
+        {
+          "name": "sash_r_lower",
+          "listed": "w04",
+          "shape": "box",
+          "on": "case_r_sill",
+          "group": "w04",
+          "role": "solid"
+        },
+        {
+          "name": "pane_r_lower_left",
+          "listed": "w05",
+          "shape": "box",
+          "on": "sash_r_lower",
+          "group": "w05",
+          "role": "solid"
+        },
+        {
+          "name": "pane_r_lower_right",
+          "listed": "w05",
+          "shape": "box",
+          "on": "sash_r_lower",
+          "group": "w05",
+          "role": "solid"
+        },
+        {
+          "name": "sash_r_upper",
+          "listed": "w04",
+          "shape": "box",
+          "on": "case_r_head",
+          "group": "w04",
+          "role": "solid"
+        },
+        {
+          "name": "pane_r_upper_left",
+          "listed": "w05",
+          "shape": "box",
+          "on": "sash_r_upper",
+          "group": "w05",
+          "role": "solid"
+        },
+        {
+          "name": "pane_r_upper_right",
+          "listed": "w05",
+          "shape": "box",
+          "on": "sash_r_upper",
+          "group": "w05",
+          "role": "solid"
+        },
+        {
+          "name": "plinth_r_01",
+          "listed": "f02",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "f02",
+          "role": "solid"
+        },
+        {
+          "name": "plinth_r_02",
+          "listed": "f02",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "f02",
+          "role": "solid"
+        },
+        {
+          "name": "plinth_r_03",
+          "listed": "f02",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "f02",
+          "role": "solid"
+        },
+        {
+          "name": "plinth_r_04",
+          "listed": "f02",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "f02",
+          "role": "solid"
+        },
+        {
+          "name": "plinth_r_05",
+          "listed": "f02",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "f02",
+          "role": "solid"
+        },
+        {
+          "name": "plinth_r_06",
+          "listed": "f02",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "f02",
+          "role": "solid"
+        },
+        {
+          "name": "plinth_r_07",
+          "listed": "f02",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "f02",
+          "role": "solid"
+        },
+        {
+          "name": "course_r_01",
+          "listed": "f03",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "f03",
+          "role": "solid"
+        },
+        {
+          "name": "course_r_02",
+          "listed": "f03",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "f03",
+          "role": "solid"
+        },
+        {
+          "name": "course_r_03",
+          "listed": "f03",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "f03",
+          "role": "solid"
+        },
+        {
+          "name": "course_r_04",
+          "listed": "f03",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "f03",
+          "role": "solid"
+        },
+        {
+          "name": "course_r_05",
+          "listed": "f03",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "f03",
+          "role": "solid"
+        },
+        {
+          "name": "course_r_06",
+          "listed": "f03",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "f03",
+          "role": "solid"
+        },
+        {
+          "name": "course_r_07",
+          "listed": "f03",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "f03",
+          "role": "solid"
+        },
+        {
+          "name": "shoe_r",
+          "listed": "p01",
+          "shape": "tube",
+          "on": "pipe_r_1",
+          "group": "p01",
+          "role": "solid"
+        },
+        {
+          "name": "pipe_r_1",
+          "listed": "p02",
+          "shape": "lathe",
+          "on": "ear_r_1_l",
+          "group": "p02",
+          "role": "solid"
+        },
+        {
+          "name": "ear_r_1_l",
+          "listed": "p03",
+          "shape": "box",
+          "on": "base_wall",
+          "group": "p03",
+          "role": "solid"
+        },
+        {
+          "name": "ear_r_1_r",
+          "listed": "p03",
+          "shape": "box",
+          "on": "base_wall",
+          "group": "p03",
+          "role": "solid"
+        },
+        {
+          "name": "pipe_r_2",
+          "listed": "p02",
+          "shape": "lathe",
+          "on": "ear_r_2_l",
+          "group": "p02",
+          "role": "solid"
+        },
+        {
+          "name": "ear_r_2_l",
+          "listed": "p03",
+          "shape": "box",
+          "on": "base_wall",
+          "group": "p03",
+          "role": "solid"
+        },
+        {
+          "name": "ear_r_2_r",
+          "listed": "p03",
+          "shape": "box",
+          "on": "base_wall",
+          "group": "p03",
+          "role": "solid"
+        },
+        {
+          "name": "pipe_r_3",
+          "listed": "p02",
+          "shape": "lathe",
+          "on": "pipe_r_2",
+          "group": "p02",
+          "role": "solid"
+        },
+        {
+          "name": "nameplate",
+          "listed": "n01",
+          "shape": "box",
+          "on": "base_wall",
+          "group": "n01",
+          "role": "solid"
+        },
+        {
+          "name": "nameplate_rim",
+          "listed": "n02",
+          "shape": "box",
+          "on": "nameplate",
+          "group": "n02",
+          "role": "solid"
+        }
+      ],
+      "uses": [],
+      "holds": [],
+      "seats": [],
+      "mounts": [],
+      "done": "House 125's brick front as the camera sees it: a plinth, a string course, a close door in a stone surround with a step, a sash and case window in its reveal with a stone sill and lintel, a cast-iron downpipe on eared sockets with a shoe, and a blank name plate.",
+      "size_class": "piece",
+      "measured": {
+        "kind": "facade",
+        "zones": [
+          "d"
+        ],
+        "snap": "free",
+        "foot": {
+          "w": 0.2128,
+          "d": 1.7858
+        },
+        "bounds": {
+          "X0": 0.6527,
+          "X1": 0.8655,
+          "Z0": 1.6331,
+          "Z1": 3.4189
+        },
+        "heights": {
+          "top": 1.2296
+        },
+        "surfaces": [],
+        "slots": [
+          "Brass",
+          "Brick",
+          "Dressed",
+          "Glass",
+          "Iron",
+          "PaintedWood",
+          "Plate",
+          "TrimPaint"
+        ],
+        "tris": 4584,
+        "export": {
+          "position_bits": null
+        },
+        "hosts": [
+          "base_wall"
+        ]
+      },
+      "view": {
+        "nearest_m": 3.0,
+        "why": "The take's camera at 19 to 21 s (bar 02 route.ts lateCamera, lane/SIZES.md): the nearest eye comes 3.0 m from the window's sill and the plinth (the 21 s eye), measured on the built parts.",
+        "hidden": [
+          "right",
+          "bottom"
+        ],
+        "hidden_why": "the wall's back (+x, inside the house) and every underside",
+        "farthest_m": 19.5,
+        "farthest_why": "the farthest corner of the piece from the 19, 20 or 21 s eye, measured on the built parts"
+      }
+    },
+    "CornerLeft": {
+      "frame": {
+        "axes": "gltf",
+        "origin": "as FrontRight: the ground piece's origin"
+      },
+      "recipe": {
+        "kind": "assembly",
+        "source": "bars/02-letter/models/lane/lane_fronts_build.py: no model-kit bar covers a house corner; built from the assembly rules"
+      },
+      "listed": [
+        {
+          "id": "s01",
+          "text": "House 135's walls in ashlar: its lane face to the end wall and its end face toward the camera",
+          "source": "The lane face, the near end and the depth are the code's (laneFaces, lane/SIZES.md); 0.6 m thick, a choice. The ashlar courses are the paint-kit picture. min_thickness is the wall's.",
+          "min_thickness": 0.6
+        },
+        {
+          "id": "s02",
+          "text": "Quoins: L-shaped stones round the corner, 25 mm proud, courses of 0.3 m, legs of 450 and 250 mm turn about",
+          "source": "A modelling choice (lane/SIZES.md). Mortared, bonded. min_thickness is the projection.",
+          "min_thickness": 0.025,
+          "held": "bonded"
+        },
+        {
+          "id": "s03",
+          "text": "Plinth round both faces: stones 50 mm proud, a weathered top",
+          "source": "A modelling choice (lane/SIZES.md). Its foot runs down to the closes' lower ground. Bonded.",
+          "min_thickness": 0.05,
+          "held": "bonded"
+        },
+        {
+          "id": "s04",
+          "text": "String course round both faces, 0.2 m tall, 60 mm proud",
+          "source": "The code's course top (2.89 m). Bonded.",
+          "min_thickness": 0.06,
+          "held": "bonded"
+        },
+        {
+          "id": "d01",
+          "text": "A door's step: one stone the wall's depth, standing 0.3 m out and about 0.17 m high",
+          "source": "A modelling choice (lane/SIZES.md). Bedded under the jambs, so bonded. min_thickness is its riser.",
+          "min_thickness": 0.17,
+          "held": "bonded"
+        },
+        {
+          "id": "d02",
+          "text": "A door's jambs: two stones each side, 160 mm wide, 40 mm proud, the wall's depth",
+          "source": "The code's dressed margin (0.022 local, 0.16 m at this scale). Mortared, bonded. min_thickness is the width.",
+          "min_thickness": 0.16,
+          "held": "bonded"
+        },
+        {
+          "id": "d03",
+          "text": "A door's lintel across its jambs",
+          "source": "A modelling choice (lane/SIZES.md). 0.26 m. Bonded.",
+          "min_thickness": 0.258,
+          "held": "bonded"
+        },
+        {
+          "id": "d04",
+          "text": "A close door: a timber leaf 50 mm thick with four sunk panels, set 0.25 m back in its reveal",
+          "source": "The opening is the code's: 2.0 m (the scale's door) by 0.91 m (house 125) or 0.85 m (house 135). The panels and the reveal are a choice. It stands on the step, hung on the jamb, so bonded. min_thickness is the panel's.",
+          "min_thickness": 0.03,
+          "held": "bonded"
+        },
+        {
+          "id": "d05",
+          "text": "A brass door knob",
+          "source": "A choice: a 60 mm rose and a 56 mm knob. Screwed, bonded.",
+          "min_thickness": 0.004,
+          "held": "bonded"
+        },
+        {
+          "id": "l01",
+          "text": "The lantern's wall plate, 216 x 90 mm",
+          "source": "A mounting bracket of 216 x 89 mm (English Lampposts, a top-fix Victorian wall lantern). Screwed, bonded.",
+          "min_thickness": 0.012,
+          "held": "bonded"
+        },
+        {
+          "id": "l02",
+          "text": "The lantern's arm (16 mm square, 0.33 m out) and its strut",
+          "source": "Small Victorian wall lanterns project 240 to 330 mm (English Lampposts). Welded, bonded. min_thickness is the strut's.",
+          "min_thickness": 0.012,
+          "held": "bonded"
+        },
+        {
+          "id": "l03",
+          "text": "The lantern's iron: a seat, a floor, a rim, a cap and a finial",
+          "source": "A choice after the code's lantern (props.ts, street_lamp_02's form). Bonded.",
+          "min_thickness": 0.012,
+          "held": "bonded"
+        },
+        {
+          "id": "l04",
+          "text": "The lantern's glass: a four-sided box 0.23 m tall, 110 mm across at the foot, 160 at the top",
+          "source": "Small lanterns are 255 to 391 mm tall and 215 to 230 mm wide overall (English Lampposts). Bonded.",
+          "min_thickness": 0.11,
+          "held": "bonded"
+        },
+        {
+          "id": "p01",
+          "text": "A downpipe's shoe: a bend of the pipe's size throwing the water 45 degrees clear of the wall",
+          "source": "A choice of form. The lowest length stands in it, caulked, so bonded. min_thickness is its diameter.",
+          "min_thickness": 0.1,
+          "held": "bonded"
+        },
+        {
+          "id": "p02",
+          "text": "A 100 mm cast-iron downpipe in 1.83 m lengths, each with its socket at the top",
+          "source": "Camden's guide: 63, 75 or 100 mm round pipes fixed at 1.83 m centres through eared sockets; NBS: eared pipes 1.83 m long. The back stands 65 mm off the wall (a choice, clear of the 60 mm course). Hung on its ears, bonded. min_thickness is the diameter.",
+          "min_thickness": 0.1,
+          "held": "bonded"
+        },
+        {
+          "id": "p03",
+          "text": "A socket's two ears, 40 mm lugs fixed to the wall",
+          "source": "Camden's guide (eared sockets). Nailed, bonded. min_thickness is the lug's width.",
+          "min_thickness": 0.04,
+          "held": "bonded"
+        }
+      ],
+      "parts": [
+        {
+          "name": "step_l",
+          "listed": "d01",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "d01",
+          "role": "solid"
+        },
+        {
+          "name": "jamb_l_l1",
+          "listed": "d02",
+          "shape": "box",
+          "on": "step_l",
+          "group": "d02",
+          "role": "solid"
+        },
+        {
+          "name": "jamb_l_l2",
+          "listed": "d02",
+          "shape": "box",
+          "on": "jamb_l_l1",
+          "group": "d02",
+          "role": "solid"
+        },
+        {
+          "name": "jamb_l_r1",
+          "listed": "d02",
+          "shape": "box",
+          "on": "step_l",
+          "group": "d02",
+          "role": "solid"
+        },
+        {
+          "name": "jamb_l_r2",
+          "listed": "d02",
+          "shape": "box",
+          "on": "jamb_l_r1",
+          "group": "d02",
+          "role": "solid"
+        },
+        {
+          "name": "lintel_l",
+          "listed": "d03",
+          "shape": "box",
+          "on": null,
+          "group": "d03",
+          "role": "solid",
+          "rests_on": [
+            "jamb_l_l2",
+            "jamb_l_r2"
+          ]
+        },
+        {
+          "name": "door_l",
+          "listed": "d04",
+          "shape": "box",
+          "on": "step_l",
+          "group": "d04",
+          "role": "solid"
+        },
+        {
+          "name": "knob_l",
+          "listed": "d05",
+          "shape": "lathe",
+          "on": "door_l",
+          "group": "d05",
+          "role": "solid"
+        },
+        {
+          "name": "base_wall",
+          "listed": "s01",
+          "shape": "box",
+          "on": null,
+          "group": "s01",
+          "role": "solid"
+        },
+        {
+          "name": "end_wall",
+          "listed": "s01",
+          "shape": "box",
+          "on": null,
+          "group": "s01",
+          "role": "solid"
+        },
+        {
+          "name": "quoin_01",
+          "listed": "s02",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "s02",
+          "role": "solid"
+        },
+        {
+          "name": "quoin_02",
+          "listed": "s02",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "s02",
+          "role": "solid"
+        },
+        {
+          "name": "quoin_03",
+          "listed": "s02",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "s02",
+          "role": "solid"
+        },
+        {
+          "name": "quoin_04",
+          "listed": "s02",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "s02",
+          "role": "solid"
+        },
+        {
+          "name": "quoin_05",
+          "listed": "s02",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "s02",
+          "role": "solid"
+        },
+        {
+          "name": "quoin_06",
+          "listed": "s02",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "s02",
+          "role": "solid"
+        },
+        {
+          "name": "quoin_07",
+          "listed": "s02",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "s02",
+          "role": "solid"
+        },
+        {
+          "name": "quoin_08",
+          "listed": "s02",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "s02",
+          "role": "solid"
+        },
+        {
+          "name": "quoin_09",
+          "listed": "s02",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "s02",
+          "role": "solid"
+        },
+        {
+          "name": "quoin_10",
+          "listed": "s02",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "s02",
+          "role": "solid"
+        },
+        {
+          "name": "quoin_11",
+          "listed": "s02",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "s02",
+          "role": "solid"
+        },
+        {
+          "name": "quoin_12",
+          "listed": "s02",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "s02",
+          "role": "solid"
+        },
+        {
+          "name": "quoin_13",
+          "listed": "s02",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "s02",
+          "role": "solid"
+        },
+        {
+          "name": "quoin_14",
+          "listed": "s02",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "s02",
+          "role": "solid"
+        },
+        {
+          "name": "quoin_15",
+          "listed": "s02",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "s02",
+          "role": "solid"
+        },
+        {
+          "name": "quoin_16",
+          "listed": "s02",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "s02",
+          "role": "solid"
+        },
+        {
+          "name": "quoin_17",
+          "listed": "s02",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "s02",
+          "role": "solid"
+        },
+        {
+          "name": "quoin_18",
+          "listed": "s02",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "s02",
+          "role": "solid"
+        },
+        {
+          "name": "quoin_19",
+          "listed": "s02",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "s02",
+          "role": "solid"
+        },
+        {
+          "name": "plinth_l_01",
+          "listed": "s03",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "s03",
+          "role": "solid"
+        },
+        {
+          "name": "plinth_e_02",
+          "listed": "s03",
+          "shape": "extrude",
+          "on": "end_wall",
+          "group": "s03",
+          "role": "solid"
+        },
+        {
+          "name": "plinth_e_03",
+          "listed": "s03",
+          "shape": "extrude",
+          "on": "end_wall",
+          "group": "s03",
+          "role": "solid"
+        },
+        {
+          "name": "plinth_e_04",
+          "listed": "s03",
+          "shape": "extrude",
+          "on": "end_wall",
+          "group": "s03",
+          "role": "solid"
+        },
+        {
+          "name": "plinth_e_05",
+          "listed": "s03",
+          "shape": "extrude",
+          "on": "end_wall",
+          "group": "s03",
+          "role": "solid"
+        },
+        {
+          "name": "plinth_e_06",
+          "listed": "s03",
+          "shape": "extrude",
+          "on": "end_wall",
+          "group": "s03",
+          "role": "solid"
+        },
+        {
+          "name": "plinth_e_07",
+          "listed": "s03",
+          "shape": "extrude",
+          "on": null,
+          "group": "s03",
+          "role": "solid",
+          "rests_on": [
+            "end_wall",
+            "base_wall"
+          ]
+        },
+        {
+          "name": "course_l_01",
+          "listed": "s04",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "s04",
+          "role": "solid"
+        },
+        {
+          "name": "course_l_02",
+          "listed": "s04",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "s04",
+          "role": "solid"
+        },
+        {
+          "name": "course_l_03",
+          "listed": "s04",
+          "shape": "extrude",
+          "on": "base_wall",
+          "group": "s04",
+          "role": "solid"
+        },
+        {
+          "name": "course_e_04",
+          "listed": "s04",
+          "shape": "extrude",
+          "on": "end_wall",
+          "group": "s04",
+          "role": "solid"
+        },
+        {
+          "name": "course_e_05",
+          "listed": "s04",
+          "shape": "extrude",
+          "on": "end_wall",
+          "group": "s04",
+          "role": "solid"
+        },
+        {
+          "name": "course_e_06",
+          "listed": "s04",
+          "shape": "extrude",
+          "on": "end_wall",
+          "group": "s04",
+          "role": "solid"
+        },
+        {
+          "name": "course_e_07",
+          "listed": "s04",
+          "shape": "extrude",
+          "on": "end_wall",
+          "group": "s04",
+          "role": "solid"
+        },
+        {
+          "name": "course_e_08",
+          "listed": "s04",
+          "shape": "extrude",
+          "on": "end_wall",
+          "group": "s04",
+          "role": "solid"
+        },
+        {
+          "name": "course_e_09",
+          "listed": "s04",
+          "shape": "extrude",
+          "on": "end_wall",
+          "group": "s04",
+          "role": "solid"
+        },
+        {
+          "name": "course_e_10",
+          "listed": "s04",
+          "shape": "extrude",
+          "on": null,
+          "group": "s04",
+          "role": "solid",
+          "rests_on": [
+            "end_wall",
+            "base_wall"
+          ]
+        },
+        {
+          "name": "lantern_plate",
+          "listed": "l01",
+          "shape": "box",
+          "on": "base_wall",
+          "group": "l01",
+          "role": "solid"
+        },
+        {
+          "name": "lantern_arm",
+          "listed": "l02",
+          "shape": "box",
+          "on": "lantern_plate",
+          "group": "l02",
+          "role": "solid"
+        },
+        {
+          "name": "lantern_strut",
+          "listed": "l02",
+          "shape": "tube",
+          "on": "lantern_plate",
+          "group": "l02",
+          "role": "solid"
+        },
+        {
+          "name": "lantern_seat",
+          "listed": "l03",
+          "shape": "lathe",
+          "on": "lantern_arm",
+          "group": "l03",
+          "role": "solid"
+        },
+        {
+          "name": "lantern_floor",
+          "listed": "l03",
+          "shape": "box",
+          "on": "lantern_seat",
+          "group": "l03",
+          "role": "solid"
+        },
+        {
+          "name": "lantern_glass",
+          "listed": "l04",
+          "shape": "box",
+          "on": "lantern_floor",
+          "group": "l04",
+          "role": "solid"
+        },
+        {
+          "name": "lantern_rim",
+          "listed": "l03",
+          "shape": "box",
+          "on": "lantern_glass",
+          "group": "l03",
+          "role": "solid"
+        },
+        {
+          "name": "lantern_cap",
+          "listed": "l03",
+          "shape": "box",
+          "on": "lantern_rim",
+          "group": "l03",
+          "role": "solid"
+        },
+        {
+          "name": "lantern_finial",
+          "listed": "l03",
+          "shape": "box",
+          "on": "lantern_cap",
+          "group": "l03",
+          "role": "solid"
+        },
+        {
+          "name": "shoe_l",
+          "listed": "p01",
+          "shape": "tube",
+          "on": "pipe_l_1",
+          "group": "p01",
+          "role": "solid"
+        },
+        {
+          "name": "pipe_l_1",
+          "listed": "p02",
+          "shape": "lathe",
+          "on": "ear_l_1_l",
+          "group": "p02",
+          "role": "solid"
+        },
+        {
+          "name": "ear_l_1_l",
+          "listed": "p03",
+          "shape": "box",
+          "on": "end_wall",
+          "group": "p03",
+          "role": "solid"
+        },
+        {
+          "name": "ear_l_1_r",
+          "listed": "p03",
+          "shape": "box",
+          "on": "end_wall",
+          "group": "p03",
+          "role": "solid"
+        },
+        {
+          "name": "pipe_l_2",
+          "listed": "p02",
+          "shape": "lathe",
+          "on": "ear_l_2_l",
+          "group": "p02",
+          "role": "solid"
+        },
+        {
+          "name": "ear_l_2_l",
+          "listed": "p03",
+          "shape": "box",
+          "on": "end_wall",
+          "group": "p03",
+          "role": "solid"
+        },
+        {
+          "name": "ear_l_2_r",
+          "listed": "p03",
+          "shape": "box",
+          "on": "end_wall",
+          "group": "p03",
+          "role": "solid"
+        },
+        {
+          "name": "pipe_l_3",
+          "listed": "p02",
+          "shape": "lathe",
+          "on": "ear_l_3_l",
+          "group": "p02",
+          "role": "solid"
+        },
+        {
+          "name": "ear_l_3_l",
+          "listed": "p03",
+          "shape": "box",
+          "on": "end_wall",
+          "group": "p03",
+          "role": "solid"
+        },
+        {
+          "name": "ear_l_3_r",
+          "listed": "p03",
+          "shape": "box",
+          "on": "end_wall",
+          "group": "p03",
+          "role": "solid"
+        },
+        {
+          "name": "pipe_l_4",
+          "listed": "p02",
+          "shape": "lathe",
+          "on": "pipe_l_3",
+          "group": "p02",
+          "role": "solid"
+        }
+      ],
+      "uses": [],
+      "holds": [],
+      "seats": [],
+      "mounts": [],
+      "done": "House 135's ashlar corner as the camera sees it: quoins, a plinth and a string course round both faces, a close door in a stone surround, a wall lantern on an iron bracket and a downpipe.",
+      "size_class": "piece",
+      "measured": {
+        "kind": "facade",
+        "zones": [
+          "d"
+        ],
+        "snap": "free",
+        "foot": {
+          "w": 1.7052,
+          "d": 0.6393
+        },
+        "bounds": {
+          "X0": -3.3342,
+          "X1": -1.629,
+          "Z0": -0.0,
+          "Z1": 0.6393
+        },
+        "heights": {
+          "top": 1.5134
+        },
+        "surfaces": [],
+        "slots": [
+          "Ashlar",
+          "Brass",
+          "Dressed",
+          "Glass",
+          "Iron",
+          "PaintedWood"
+        ],
+        "tris": 4976,
+        "export": {
+          "position_bits": null
+        },
+        "hosts": [
+          "base_wall",
+          "end_wall"
+        ]
+      },
+      "lights": [
+        {
+          "id": "lantern",
+          "kind": "point",
+          "point": [
+            -1.6538621906344415,
+            0.7786914250407457,
+            0.20099840063785315
+          ],
+          "part": "lantern_glass",
+          "glow": [
+            "lantern_glass"
+          ],
+          "why": "The wall lantern over house 135's door; its lamp at the glass box's middle (a 20 mm bulb). Unlit at dawn in the take; the bake gives it a layer so the page can turn it on.",
+          "radius": 0.004729374000000001
+        }
+      ],
+      "view": {
+        "nearest_m": 12.39,
+        "why": "The take's camera at 19 to 21 s (bar 02 route.ts lateCamera, lane/SIZES.md): the nearest eye comes 12.39 m from the corner (the 21 s eye), measured on the built parts.",
+        "hidden": [
+          "left",
+          "back",
+          "bottom"
+        ],
+        "hidden_why": "the walls' backs (inside the house) and every underside",
+        "farthest_m": 28.2,
+        "farthest_why": "the farthest corner of the piece from the 19, 20 or 21 s eye, measured on the built parts"
+      }
+    },
+    "Bin": {
+      "frame": {
+        "axes": "gltf",
+        "origin": "the bin's foot on the road under its middle, front toward the lane (+x)"
+      },
+      "recipe": {
+        "kind": "assembly",
+        "source": "bars/02-letter/models/lane/lane_fronts_build.py: no model-kit bar covers a bin; built from the assembly rules"
+      },
+      "listed": [
+        {
+          "id": "b01",
+          "text": "The bin's body, wider at the top, its back upright over the wheels",
+          "source": "A 240 litre wheelie bin: 580 wide, 740 deep, 1070 high (Test Valley's specification: 580 +-5 wide, 740 deep at most, 1100 high at most; Runnymede 1079 x 583 x 737; Croydon 107 x 58 x 74 cm). Moulded with its foot and clipped on its axle, so bonded. min_thickness is its wall's (not modelled hollow).",
+          "min_thickness": 0.05,
+          "held": "bonded"
+        },
+        {
+          "id": "b02",
+          "text": "The bin's lid, overhanging the front",
+          "source": "A 240 litre wheelie bin: 580 wide, 740 deep, 1070 high (Test Valley's specification: 580 +-5 wide, 740 deep at most, 1100 high at most; Runnymede 1079 x 583 x 737; Croydon 107 x 58 x 74 cm). Hinged at the back, bonded.",
+          "min_thickness": 0.035,
+          "held": "bonded"
+        },
+        {
+          "id": "b03",
+          "text": "The bin's front foot",
+          "source": "A 240 litre wheelie bin: 580 wide, 740 deep, 1070 high (Test Valley's specification: 580 +-5 wide, 740 deep at most, 1100 high at most; Runnymede 1079 x 583 x 737; Croydon 107 x 58 x 74 cm). Moulded, it stands on the road.",
+          "min_thickness": 0.05
+        },
+        {
+          "id": "b04",
+          "text": "The bin's handle bar",
+          "source": "A 240 litre wheelie bin: 580 wide, 740 deep, 1070 high (Test Valley's specification: 580 +-5 wide, 740 deep at most, 1100 high at most; Runnymede 1079 x 583 x 737; Croydon 107 x 58 x 74 cm). Moulded, bonded.",
+          "min_thickness": 0.03,
+          "held": "bonded"
+        },
+        {
+          "id": "b05",
+          "text": "The wheels' axle",
+          "source": "A choice, 24 mm. Held in the wheels, bonded.",
+          "min_thickness": 0.024,
+          "held": "bonded"
+        },
+        {
+          "id": "b06",
+          "text": "Two 200 mm wheels",
+          "source": "A choice, 200 x 50 mm. They stand on the road.",
+          "min_thickness": 0.05
+        }
+      ],
+      "parts": [
+        {
+          "name": "bin_body",
+          "listed": "b01",
+          "shape": "extrude",
+          "on": null,
+          "group": "b01",
+          "role": "solid",
+          "rests_on": [
+            "bin_foot",
+            "bin_axle"
+          ]
+        },
+        {
+          "name": "bin_lid",
+          "listed": "b02",
+          "shape": "extrude",
+          "on": "bin_body",
+          "group": "b02",
+          "role": "solid"
+        },
+        {
+          "name": "bin_foot",
+          "listed": "b03",
+          "shape": "box",
+          "on": null,
+          "group": "b03",
+          "role": "solid"
+        },
+        {
+          "name": "bin_handle",
+          "listed": "b04",
+          "shape": "box",
+          "on": "bin_body",
+          "group": "b04",
+          "role": "solid"
+        },
+        {
+          "name": "bin_axle",
+          "listed": "b05",
+          "shape": "box",
+          "on": null,
+          "group": "b05",
+          "role": "solid",
+          "rests_on": [
+            "bin_wheel_left",
+            "bin_wheel_right"
+          ]
+        },
+        {
+          "name": "bin_wheel_left",
+          "listed": "b06",
+          "shape": "lathe",
+          "on": null,
+          "group": "b06",
+          "role": "solid"
+        },
+        {
+          "name": "bin_wheel_right",
+          "listed": "b06",
+          "shape": "lathe",
+          "on": null,
+          "group": "b06",
+          "role": "solid"
+        }
+      ],
+      "uses": [],
+      "holds": [],
+      "seats": [],
+      "mounts": [],
+      "done": "A green 240 litre wheelie bin with its lid, handle, axle and two wheels.",
+      "size_class": "piece",
+      "measured": {
+        "kind": "bin",
+        "zones": [
+          "d"
+        ],
+        "snap": "free",
+        "foot": {
+          "w": 0.1883,
+          "d": 0.151
+        },
+        "bounds": {
+          "X0": -0.1011,
+          "X1": 0.0872,
+          "Z0": -0.0734,
+          "Z1": 0.0776
+        },
+        "heights": {
+          "top": 0.2515
+        },
+        "surfaces": [],
+        "slots": [
+          "Iron",
+          "Plastic",
+          "Rubber"
+        ],
+        "tris": 484,
+        "export": {
+          "position_bits": null
+        },
+        "hosts": [
+          "bin_foot",
+          "bin_wheel_left",
+          "bin_wheel_right"
+        ]
+      },
+      "view": {
+        "nearest_m": 12.25,
+        "why": "The take's camera at 19 to 21 s (bar 02 route.ts lateCamera, lane/SIZES.md): the nearest eye comes 12.25 m from the bin (the 21 s eye), measured on the built parts.",
+        "hidden": [
+          "bottom"
+        ],
+        "hidden_why": "it stands on the road",
+        "farthest_m": 25.3,
+        "farthest_why": "the farthest corner of the piece from the 19, 20 or 21 s eye, measured on the built parts"
+      }
+    }
+  }
+}

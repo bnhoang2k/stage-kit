@@ -19,7 +19,7 @@
       "bevel": 0,
       "outline": "runtime",
       "crease_deg": 35,
-      "crease_why": "the kit's shading angle, 35 degrees, copied from bar 05-lamp"
+      "crease_why": "the kit's shading angle, 35 degrees, the kit's default"
     },
     "shading": "hairline"
   }

@@ -1,0 +1,4003 @@
+{
+  "pack": "coast_cottage",
+  "units_per_metre": 2.3,
+  "pieces": {
+    "Quay": {
+      "frame": {
+        "axes": "gltf",
+        "origin": "the door's middle on its outer face at the doorstep's level (coast (5, -10.25, -80.5)); +z inland"
+      },
+      "recipe": {
+        "kind": "assembly",
+        "source": "bars/02-letter/models/coast/coast_cottage_build.py: no model-kit bar covers a quay; built from the assembly rules"
+      },
+      "listed": [
+        {
+          "id": "q01",
+          "text": "The quay's core: rubble behind the face and under the paving and the cottage",
+          "source": "Pier walls were built as faced skins round a rubble core (Jersey, coast/SIZES.md). The code's block (x -2.0 to 4.609, z -0.913 to 3.217, down to y -0.978), to 0.30 m under SILL. min_thickness is its height.",
+          "min_thickness": 0.678
+        },
+        {
+          "id": "q02",
+          "text": "The quay's face: large blocks in two courses of 0.36 m on the sea and brook sides",
+          "source": "One Scottish harbour's ashlar blocks are 1.5 x 0.9 x 0.6 m (HR Wallingford, coast/SIZES.md); 0.9 to 1.5 m long here, joints broken course on course. Mortared, bonded. min_thickness is the side blocks' depth.",
+          "min_thickness": 0.156,
+          "held": "bonded"
+        },
+        {
+          "id": "q03",
+          "text": "Coping stones on the face, 0.25 m thick, overhanging it 40 mm, their tops at the quay's level",
+          "source": "Quays capped with dressed granite coping (Buildings of Ireland, City Quay). 0.30 m thick, 0.5 m deep at the front and 0.17 m on the sides (the code's block leaves no more beside the cottage), 0.9 to 1.3 m long; tops up to 3 mm under SILL (wear), never over it: the letter slides on them. Bedded, bonded. min_thickness is the side copings' width.",
+          "min_thickness": 0.17,
+          "held": "bonded"
+        }
+      ],
+      "parts": [
+        {
+          "name": "quay_core",
+          "listed": "q01",
+          "shape": "box",
+          "on": null,
+          "group": "q01",
+          "role": "solid"
+        },
+        {
+          "name": "face_front_1_01",
+          "listed": "q02",
+          "shape": "box",
+          "on": "quay_core",
+          "group": "q02_front",
+          "role": "solid"
+        },
+        {
+          "name": "face_front_1_02",
+          "listed": "q02",
+          "shape": "box",
+          "on": "quay_core",
+          "group": "q02_front",
+          "role": "solid"
+        },
+        {
+          "name": "face_front_1_03",
+          "listed": "q02",
+          "shape": "box",
+          "on": "quay_core",
+          "group": "q02_front",
+          "role": "solid"
+        },
+        {
+          "name": "face_front_1_04",
+          "listed": "q02",
+          "shape": "box",
+          "on": "quay_core",
+          "group": "q02_front",
+          "role": "solid"
+        },
+        {
+          "name": "face_front_1_05",
+          "listed": "q02",
+          "shape": "box",
+          "on": "quay_core",
+          "group": "q02_front",
+          "role": "solid"
+        },
+        {
+          "name": "face_front_1_06",
+          "listed": "q02",
+          "shape": "box",
+          "on": "quay_core",
+          "group": "q02_front",
+          "role": "solid"
+        },
+        {
+          "name": "face_front_2_01",
+          "listed": "q02",
+          "shape": "box",
+          "on": null,
+          "group": "q02_front",
+          "role": "solid",
+          "rests_on": [
+            "face_front_1_01",
+            "face_front_1_02"
+          ]
+        },
+        {
+          "name": "face_front_2_02",
+          "listed": "q02",
+          "shape": "box",
+          "on": null,
+          "group": "q02_front",
+          "role": "solid",
+          "rests_on": [
+            "face_front_1_02",
+            "face_front_1_03"
+          ]
+        },
+        {
+          "name": "face_front_2_03",
+          "listed": "q02",
+          "shape": "box",
+          "on": null,
+          "group": "q02_front",
+          "role": "solid",
+          "rests_on": [
+            "face_front_1_03",
+            "face_front_1_04"
+          ]
+        },
+        {
+          "name": "face_front_2_04",
+          "listed": "q02",
+          "shape": "box",
+          "on": null,
+          "group": "q02_front",
+          "role": "solid",
+          "rests_on": [
+            "face_front_1_04",
+            "face_front_1_05"
+          ]
+        },
+        {
+          "name": "face_front_2_05",
+          "listed": "q02",
+          "shape": "box",
+          "on": null,
+          "group": "q02_front",
+          "role": "solid",
+          "rests_on": [
+            "face_front_1_05",
+            "face_front_1_06"
+          ]
+        },
+        {
+          "name": "face_west_1_01",
+          "listed": "q02",
+          "shape": "box",
+          "on": "quay_core",
+          "group": "q02_west",
+          "role": "solid"
+        },
+        {
+          "name": "face_west_1_02",
+          "listed": "q02",
+          "shape": "box",
+          "on": "quay_core",
+          "group": "q02_west",
+          "role": "solid"
+        },
+        {
+          "name": "face_west_1_03",
+          "listed": "q02",
+          "shape": "box",
+          "on": "quay_core",
+          "group": "q02_west",
+          "role": "solid"
+        },
+        {
+          "name": "face_west_1_04",
+          "listed": "q02",
+          "shape": "box",
+          "on": "quay_core",
+          "group": "q02_west",
+          "role": "solid"
+        },
+        {
+          "name": "face_west_2_01",
+          "listed": "q02",
+          "shape": "box",
+          "on": null,
+          "group": "q02_west",
+          "role": "solid",
+          "rests_on": [
+            "face_west_1_01",
+            "face_west_1_02"
+          ]
+        },
+        {
+          "name": "face_west_2_02",
+          "listed": "q02",
+          "shape": "box",
+          "on": null,
+          "group": "q02_west",
+          "role": "solid",
+          "rests_on": [
+            "face_west_1_02",
+            "face_west_1_03"
+          ]
+        },
+        {
+          "name": "face_west_2_03",
+          "listed": "q02",
+          "shape": "box",
+          "on": null,
+          "group": "q02_west",
+          "role": "solid",
+          "rests_on": [
+            "face_west_1_03",
+            "face_west_1_04"
+          ]
+        },
+        {
+          "name": "face_east_1_01",
+          "listed": "q02",
+          "shape": "box",
+          "on": "quay_core",
+          "group": "q02_east",
+          "role": "solid"
+        },
+        {
+          "name": "face_east_1_02",
+          "listed": "q02",
+          "shape": "box",
+          "on": "quay_core",
+          "group": "q02_east",
+          "role": "solid"
+        },
+        {
+          "name": "face_east_1_03",
+          "listed": "q02",
+          "shape": "box",
+          "on": "quay_core",
+          "group": "q02_east",
+          "role": "solid"
+        },
+        {
+          "name": "face_east_2_01",
+          "listed": "q02",
+          "shape": "box",
+          "on": "face_east_1_01",
+          "group": "q02_east",
+          "role": "solid"
+        },
+        {
+          "name": "face_east_2_02",
+          "listed": "q02",
+          "shape": "box",
+          "on": null,
+          "group": "q02_east",
+          "role": "solid",
+          "rests_on": [
+            "face_east_1_01",
+            "face_east_1_02"
+          ]
+        },
+        {
+          "name": "face_east_2_03",
+          "listed": "q02",
+          "shape": "box",
+          "on": null,
+          "group": "q02_east",
+          "role": "solid",
+          "rests_on": [
+            "face_east_1_02",
+            "face_east_1_03"
+          ]
+        },
+        {
+          "name": "coping_front_01",
+          "listed": "q03",
+          "shape": "box",
+          "on": "face_front_2_01",
+          "group": "q03",
+          "role": "solid"
+        },
+        {
+          "name": "coping_front_02",
+          "listed": "q03",
+          "shape": "box",
+          "on": null,
+          "group": "q03",
+          "role": "solid",
+          "rests_on": [
+            "face_front_2_01",
+            "face_front_2_02"
+          ]
+        },
+        {
+          "name": "coping_front_03",
+          "listed": "q03",
+          "shape": "box",
+          "on": null,
+          "group": "q03",
+          "role": "solid",
+          "rests_on": [
+            "face_front_2_02",
+            "face_front_2_03"
+          ]
+        },
+        {
+          "name": "coping_front_04",
+          "listed": "q03",
+          "shape": "box",
+          "on": null,
+          "group": "q03",
+          "role": "solid",
+          "rests_on": [
+            "face_front_2_03",
+            "face_front_2_04"
+          ]
+        },
+        {
+          "name": "coping_front_05",
+          "listed": "q03",
+          "shape": "box",
+          "on": null,
+          "group": "q03",
+          "role": "solid",
+          "rests_on": [
+            "face_front_2_04",
+            "face_front_2_05"
+          ]
+        },
+        {
+          "name": "coping_front_06",
+          "listed": "q03",
+          "shape": "box",
+          "on": "face_front_2_05",
+          "group": "q03",
+          "role": "solid"
+        },
+        {
+          "name": "coping_west_01",
+          "listed": "q03",
+          "shape": "box",
+          "on": "face_west_2_01",
+          "group": "q03",
+          "role": "solid"
+        },
+        {
+          "name": "coping_west_02",
+          "listed": "q03",
+          "shape": "box",
+          "on": null,
+          "group": "q03",
+          "role": "solid",
+          "rests_on": [
+            "face_west_2_01",
+            "face_west_2_02"
+          ]
+        },
+        {
+          "name": "coping_west_03",
+          "listed": "q03",
+          "shape": "box",
+          "on": null,
+          "group": "q03",
+          "role": "solid",
+          "rests_on": [
+            "face_west_2_02",
+            "face_west_2_03"
+          ]
+        },
+        {
+          "name": "coping_east_01",
+          "listed": "q03",
+          "shape": "box",
+          "on": "face_east_2_01",
+          "group": "q03",
+          "role": "solid"
+        },
+        {
+          "name": "coping_east_02",
+          "listed": "q03",
+          "shape": "box",
+          "on": null,
+          "group": "q03",
+          "role": "solid",
+          "rests_on": [
+            "face_east_2_01",
+            "face_east_2_02"
+          ]
+        },
+        {
+          "name": "coping_east_03",
+          "listed": "q03",
+          "shape": "box",
+          "on": null,
+          "group": "q03",
+          "role": "solid",
+          "rests_on": [
+            "face_east_2_02",
+            "face_east_2_03"
+          ]
+        },
+        {
+          "name": "coping_east_04",
+          "listed": "q03",
+          "shape": "box",
+          "on": "face_east_2_03",
+          "group": "q03",
+          "role": "solid"
+        }
+      ],
+      "uses": [],
+      "holds": [],
+      "seats": [],
+      "mounts": [],
+      "done": "A small stone quay: a rubble core with a face of large blocks on three sides and coping stones on it.",
+      "size_class": "piece",
+      "measured": {
+        "kind": "quay",
+        "zones": [
+          "d"
+        ],
+        "snap": "free",
+        "foot": {
+          "w": 15.2,
+          "d": 9.5
+        },
+        "bounds": {
+          "X0": -4.6,
+          "X1": 10.6,
+          "Z0": -2.1,
+          "Z1": 7.4
+        },
+        "heights": {
+          "top": -0.0006
+        },
+        "surfaces": [],
+        "slots": [
+          "Rubble",
+          "Stone"
+        ],
+        "tris": 137016,
+        "export": {
+          "position_bits": null
+        },
+        "hosts": [
+          "quay_core",
+          "face_front_1_01",
+          "face_front_1_02",
+          "face_front_1_03",
+          "face_front_1_04",
+          "face_front_1_05",
+          "face_front_1_06",
+          "face_west_1_01",
+          "face_west_1_02",
+          "face_west_1_03",
+          "face_west_1_04",
+          "face_east_1_01",
+          "face_east_1_02",
+          "face_east_1_03"
+        ]
+      },
+      "view": {
+        "nearest_m": 0.0634,
+        "why": "The take's camera from 24.5 s to 38.83 s, every quarter second (route.ts lateCamera, coast/SIZES.md): the nearest eye comes 0.0634 m from a front coping (the 38.25 s eye), measured on the built parts.",
+        "hidden": [
+          "bottom"
+        ],
+        "hidden_why": "every underside lies on the sea bed or on another stone",
+        "farthest_m": 20.1,
+        "farthest_why": "the farthest point of the piece from any of those eyes, measured on the built parts"
+      }
+    },
+    "Step": {
+      "frame": {
+        "axes": "gltf",
+        "origin": "as Quay's"
+      },
+      "recipe": {
+        "kind": "assembly",
+        "source": "bars/02-letter/models/coast/coast_cottage_build.py: the quay's threshold stone, apart because the eye comes 25 mm from it"
+      },
+      "listed": [
+        {
+          "id": "q04",
+          "text": "The paving: flags (the paint-kit picture) from the copings to the cottage's footing, all round",
+          "source": "A choice. One slab with the threshold's place cut out; on the bed, bonded. min_thickness is its narrowest strip, beside the gables.",
+          "min_thickness": 0.019,
+          "held": "bonded"
+        },
+        {
+          "id": "q05",
+          "text": "The threshold: one stone under the door, worn round at its front",
+          "source": "SILL is the doorstep's level (route.ts); the stone stops 31.5 mm short of the door's posts, which stand on the wall. A choice in its sizes: 0.30 m thick, through the bed onto the quay's core. Bedded, bonded. min_thickness is its thickness.",
+          "min_thickness": 0.3,
+          "held": "bonded"
+        },
+        {
+          "id": "q06",
+          "text": "The bed: a 50 mm course of lime and levelling stones over the quay's core and face, under the paving, the threshold and the cottage",
+          "source": "A choice: a mason levels the top before the paving. min_thickness is its thickness.",
+          "min_thickness": 0.05
+        }
+      ],
+      "parts": [
+        {
+          "name": "bed",
+          "listed": "q06",
+          "shape": "box",
+          "on": null,
+          "group": "q06",
+          "role": "solid"
+        },
+        {
+          "name": "paving",
+          "listed": "q04",
+          "shape": "box",
+          "on": "bed",
+          "group": "q04",
+          "role": "solid"
+        },
+        {
+          "name": "threshold",
+          "listed": "q05",
+          "shape": "box",
+          "on": null,
+          "group": "q05",
+          "role": "solid"
+        }
+      ],
+      "uses": [],
+      "holds": [],
+      "seats": [],
+      "mounts": [],
+      "done": "The quay's top: a bed course, the flags round the cottage and the worn threshold stone under its door.",
+      "size_class": "piece",
+      "measured": {
+        "kind": "step",
+        "zones": [
+          "d"
+        ],
+        "snap": "free",
+        "foot": {
+          "w": 14.3904,
+          "d": 8.3362
+        },
+        "bounds": {
+          "X0": -4.1952,
+          "X1": 10.1952,
+          "Z0": -0.9362,
+          "Z1": 7.4
+        },
+        "heights": {
+          "top": 0.0
+        },
+        "surfaces": [],
+        "slots": [
+          "Flags",
+          "Rubble",
+          "Stone"
+        ],
+        "tris": 10112,
+        "export": {
+          "position_bits": null
+        },
+        "hosts": [
+          "bed"
+        ]
+      },
+      "view": {
+        "nearest_m": 0.0248,
+        "why": "The take's camera from 24.5 s to 38.83 s, every quarter second (route.ts lateCamera, coast/SIZES.md): the nearest eye comes 0.0248 m from the threshold (the 38.83 s eye, 25 mm over it), measured on the built parts.",
+        "hidden": [
+          "bottom"
+        ],
+        "hidden_why": "it lies on the quay's core and face",
+        "farthest_m": 19.6,
+        "farthest_why": "the farthest point of the piece from any of those eyes, measured on the built parts"
+      }
+    },
+    "Cottage": {
+      "frame": {
+        "axes": "gltf",
+        "origin": "as Quay's"
+      },
+      "recipe": {
+        "kind": "assembly",
+        "source": "bars/02-letter/models/coast/coast_cottage_build.py: no model-kit bar covers a house; built from the assembly rules"
+      },
+      "listed": [
+        {
+          "id": "c01",
+          "text": "The walls: random rubble 0.6 m thick, the wall-heads under the roof and the gables' heads",
+          "source": "Scottish and Manx rubble walls are 0.45 to 1 m thick (coast/SIZES.md); the footprint is the code's (HOUSE), the front's face 0.15 m forward for the door's reveal. The rubble is the paint-kit picture. min_thickness is the wall's.",
+          "min_thickness": 0.6
+        },
+        {
+          "id": "c02",
+          "text": "The footing: rough stones 0.25 m over the quay, 60 mm proud, broken at the door",
+          "source": "A modelling choice (coast/SIZES.md). Mortared to the wall, bonded. min_thickness is the projection.",
+          "min_thickness": 0.05,
+          "held": "bonded"
+        },
+        {
+          "id": "c03",
+          "text": "Quoins: L-shaped stones round the four corners, 25 mm proud, long and short legs",
+          "source": "Long and short dressings (HES listing LB193); legs 0.40 and 0.22 m turn about, courses about 0.31 m, a choice. Beside a window the leg runs to the opening. Mortared, bonded. min_thickness is the projection.",
+          "min_thickness": 0.025,
+          "held": "bonded"
+        },
+        {
+          "id": "c04",
+          "text": "Margins and piers: dressed stones round the openings, flush with the face, through the wall",
+          "source": "A modelling choice (coast/SIZES.md). Long and short stones of 0.16 and 0.24 m; a single column between two openings closer than 0.5 m. Bonded. min_thickness is the narrowest stone.",
+          "min_thickness": 0.16,
+          "held": "bonded"
+        },
+        {
+          "id": "c05",
+          "text": "Window sills: 0.12 m stones, 60 mm proud with a weathered top and a drip, through the wall",
+          "source": "A modelling choice (coast/SIZES.md). Bonded. min_thickness is the drip's step.",
+          "min_thickness": 0.012,
+          "held": "bonded"
+        },
+        {
+          "id": "c06",
+          "text": "Lintels, 0.28 m, 30 mm proud: two long ones over the front's openings and their piers, one over the back window",
+          "source": "A modelling choice (coast/SIZES.md). Bonded.",
+          "min_thickness": 0.28,
+          "held": "bonded"
+        },
+        {
+          "id": "w03",
+          "text": "The sash case: two jambs, a head and a sill board, 75 mm, set 100 mm back in the reveal",
+          "source": "As the lane's windows (lane/SIZES.md). Nailed, bonded. min_thickness is the board.",
+          "min_thickness": 0.04,
+          "held": "bonded"
+        },
+        {
+          "id": "w04",
+          "text": "Two sashes, the upper one outside the lower, each with one upright bar (2 over 2)",
+          "source": "As the lane's and the first room's windows (window_build.py). Hung on cords not modelled, so bonded. min_thickness is the bar.",
+          "min_thickness": 0.022,
+          "held": "bonded"
+        },
+        {
+          "id": "w05",
+          "text": "Four panes a window",
+          "source": "3 mm glass on the sash's outer face, as window_build.py. Bonded.",
+          "min_thickness": 0.003,
+          "held": "bonded"
+        },
+        {
+          "id": "r01",
+          "text": "The roof's deck: rafters and sarking, 0.10 m, on the wall-heads (a birdsmouth), running 65 mm past the wall as the eaves; its end shows as the eaves board",
+          "source": "Scottish slates are laid on sarking boards (Building Conservation, coast/SIZES.md). 40 degrees, as Scottish slate roofs (Designing Buildings). Nailed, bonded. min_thickness is its depth.",
+          "min_thickness": 0.1,
+          "held": "bonded"
+        },
+        {
+          "id": "r02",
+          "text": "The slate field: one surface (the paint-kit slate picture) over the deck to the ridge",
+          "source": "The spec: the field is one surface, its edges real slates. 32 mm (four slates lapped). Nailed, bonded. min_thickness is its depth.",
+          "min_thickness": 0.032,
+          "held": "bonded"
+        },
+        {
+          "id": "r03",
+          "text": "Real slates at the eaves: an under-eaves course and two full courses, 60 mm past the wall's face",
+          "source": "Random widths in diminishing courses, largest at the eaves, double lapped, headlap 50 to 75 mm (Building Conservation); 0.20 to 0.32 m wide, 0.44 m long, 8 mm, 65 mm headlap here. Nailed, bonded. min_thickness is a slate's.",
+          "min_thickness": 0.008,
+          "held": "bonded"
+        },
+        {
+          "id": "r04",
+          "text": "The ridge: stone saddles 0.6 to 0.8 m long on both fields",
+          "source": "Ridges of lead, zinc, terracotta or stone (Building Conservation). Bedded, bonded. min_thickness is its leg.",
+          "min_thickness": 0.045,
+          "held": "bonded"
+        },
+        {
+          "id": "r05",
+          "text": "The skews: cope stones on each gable's rake, 0.15 m thick, drips of 40 mm each side, 80 mm over the slates",
+          "source": "Skew copes with a margin over the wall and a drip (Designing Buildings). Bedded, bonded. min_thickness is the cope's.",
+          "min_thickness": 0.15,
+          "held": "bonded"
+        },
+        {
+          "id": "r06",
+          "text": "The skew putts: a level block at the foot of each skew",
+          "source": "Skew putts (Designing Buildings); A modelling choice (coast/SIZES.md). in size. Bedded, bonded. min_thickness is its length.",
+          "min_thickness": 0.35,
+          "held": "bonded"
+        },
+        {
+          "id": "k01",
+          "text": "The chimney stacks: rubble on each gable's ridge seat, 0.6 x 0.8 m, 0.95 m over the ridge",
+          "source": "A modelling choice (coast/SIZES.md). Built with the gable, bonded. min_thickness is its width.",
+          "min_thickness": 0.6,
+          "held": "bonded"
+        },
+        {
+          "id": "k02",
+          "text": "The stacks' cope stones, 0.10 m with 50 mm drips",
+          "source": "A slate or flag drip course finishes a stack (Designing Buildings). Bedded, bonded.",
+          "min_thickness": 0.1,
+          "held": "bonded"
+        },
+        {
+          "id": "k03",
+          "text": "Clay chimney pots, roll top, 450 mm tall, 300 mm across the foot",
+          "source": "Roll-top pots 450 mm tall, 280 mm across (MKM, Forterra). Set in mortar, bonded. min_thickness is the lip.",
+          "min_thickness": 0.02,
+          "held": "bonded"
+        },
+        {
+          "id": "g01",
+          "text": "Half-round cast-iron gutters, 115 mm, 3 mm thick",
+          "source": "115 mm half round, the common size (Rainclear). On its hoops, bonded. min_thickness is its wall.",
+          "min_thickness": 0.003,
+          "held": "bonded"
+        },
+        {
+          "id": "g02",
+          "text": "Gutter hoops, 25 mm straps under the gutter",
+          "source": "A modelling choice (coast/SIZES.md). Bolted, bonded. min_thickness is the strap.",
+          "min_thickness": 0.0025,
+          "held": "bonded"
+        },
+        {
+          "id": "g03",
+          "text": "Gutter tangs: the hoops' flat ends on the eaves board",
+          "source": "A modelling choice (coast/SIZES.md). Screwed, bonded.",
+          "min_thickness": 0.006,
+          "held": "bonded"
+        },
+        {
+          "id": "g04",
+          "text": "Gutter outlets, 75 mm, under the gutter on the swan neck",
+          "source": "To a 65 or 75 mm downpipe (Rainclear). Bonded.",
+          "min_thickness": 0.06,
+          "held": "bonded"
+        },
+        {
+          "id": "p02",
+          "text": "75 mm cast-iron downpipes in 1.83 m lengths, sockets at the top",
+          "source": "Camden's guide: lengths of 1.83 m on eared sockets; 75 mm to a 115 mm gutter (Rainclear). Hung on its ears, bonded. min_thickness is the diameter.",
+          "min_thickness": 0.075,
+          "held": "bonded"
+        },
+        {
+          "id": "p03",
+          "text": "The sockets' ears: 40 mm lugs fixed to the wall",
+          "source": "Camden's guide (eared sockets). Bonded.",
+          "min_thickness": 0.04,
+          "held": "bonded"
+        },
+        {
+          "id": "p05",
+          "text": "Swan necks: the 65 mm offset from the gutter's outlet back to the pipe by the wall",
+          "source": "A choice: the gutter stands out with the eaves, the pipe keeps to the wall. On the top length, bonded. min_thickness is the diameter.",
+          "min_thickness": 0.075,
+          "held": "bonded"
+        },
+        {
+          "id": "p04",
+          "text": "The downpipes' shoes: a 45 degree bend throwing the water clear of the footing",
+          "source": "A modelling choice (coast/SIZES.md). The lowest length stands in it, bonded. min_thickness is the diameter.",
+          "min_thickness": 0.075,
+          "held": "bonded"
+        }
+      ],
+      "parts": [
+        {
+          "name": "wall_front",
+          "listed": "c01",
+          "shape": "box",
+          "on": null,
+          "group": "c01",
+          "role": "solid"
+        },
+        {
+          "name": "wall_back",
+          "listed": "c01",
+          "shape": "box",
+          "on": null,
+          "group": "c01",
+          "role": "solid"
+        },
+        {
+          "name": "wall_west",
+          "listed": "c01",
+          "shape": "box",
+          "on": null,
+          "group": "c01",
+          "role": "solid"
+        },
+        {
+          "name": "wall_east",
+          "listed": "c01",
+          "shape": "box",
+          "on": null,
+          "group": "c01",
+          "role": "solid"
+        },
+        {
+          "name": "wallhead_front",
+          "listed": "c01",
+          "shape": "extrude",
+          "on": "wall_front",
+          "group": "c01",
+          "role": "solid"
+        },
+        {
+          "name": "wallhead_back",
+          "listed": "c01",
+          "shape": "extrude",
+          "on": "wall_back",
+          "group": "c01",
+          "role": "solid"
+        },
+        {
+          "name": "gablehead_west",
+          "listed": "c01",
+          "shape": "extrude",
+          "on": null,
+          "group": "c01",
+          "role": "solid",
+          "rests_on": [
+            "wall_front",
+            "wall_west",
+            "wall_back"
+          ]
+        },
+        {
+          "name": "gablehead_east",
+          "listed": "c01",
+          "shape": "extrude",
+          "on": null,
+          "group": "c01",
+          "role": "solid",
+          "rests_on": [
+            "wall_front",
+            "wall_east",
+            "wall_back"
+          ]
+        },
+        {
+          "name": "footing_front_w_01",
+          "listed": "c02",
+          "shape": "extrude",
+          "on": null,
+          "group": "c02_front_w",
+          "role": "solid"
+        },
+        {
+          "name": "footing_front_w_02",
+          "listed": "c02",
+          "shape": "extrude",
+          "on": null,
+          "group": "c02_front_w",
+          "role": "solid"
+        },
+        {
+          "name": "footing_front_e_01",
+          "listed": "c02",
+          "shape": "extrude",
+          "on": null,
+          "group": "c02_front_e",
+          "role": "solid"
+        },
+        {
+          "name": "footing_front_e_02",
+          "listed": "c02",
+          "shape": "extrude",
+          "on": null,
+          "group": "c02_front_e",
+          "role": "solid"
+        },
+        {
+          "name": "footing_front_e_03",
+          "listed": "c02",
+          "shape": "extrude",
+          "on": null,
+          "group": "c02_front_e",
+          "role": "solid"
+        },
+        {
+          "name": "footing_front_e_04",
+          "listed": "c02",
+          "shape": "extrude",
+          "on": null,
+          "group": "c02_front_e",
+          "role": "solid"
+        },
+        {
+          "name": "footing_front_e_05",
+          "listed": "c02",
+          "shape": "extrude",
+          "on": null,
+          "group": "c02_front_e",
+          "role": "solid"
+        },
+        {
+          "name": "footing_front_e_06",
+          "listed": "c02",
+          "shape": "extrude",
+          "on": null,
+          "group": "c02_front_e",
+          "role": "solid"
+        },
+        {
+          "name": "footing_back_01",
+          "listed": "c02",
+          "shape": "extrude",
+          "on": null,
+          "group": "c02_back",
+          "role": "solid"
+        },
+        {
+          "name": "footing_back_02",
+          "listed": "c02",
+          "shape": "extrude",
+          "on": null,
+          "group": "c02_back",
+          "role": "solid"
+        },
+        {
+          "name": "footing_back_03",
+          "listed": "c02",
+          "shape": "extrude",
+          "on": null,
+          "group": "c02_back",
+          "role": "solid"
+        },
+        {
+          "name": "footing_back_04",
+          "listed": "c02",
+          "shape": "extrude",
+          "on": null,
+          "group": "c02_back",
+          "role": "solid"
+        },
+        {
+          "name": "footing_back_05",
+          "listed": "c02",
+          "shape": "extrude",
+          "on": null,
+          "group": "c02_back",
+          "role": "solid"
+        },
+        {
+          "name": "footing_back_06",
+          "listed": "c02",
+          "shape": "extrude",
+          "on": null,
+          "group": "c02_back",
+          "role": "solid"
+        },
+        {
+          "name": "footing_back_07",
+          "listed": "c02",
+          "shape": "extrude",
+          "on": null,
+          "group": "c02_back",
+          "role": "solid"
+        },
+        {
+          "name": "footing_back_08",
+          "listed": "c02",
+          "shape": "extrude",
+          "on": null,
+          "group": "c02_back",
+          "role": "solid"
+        },
+        {
+          "name": "footing_back_09",
+          "listed": "c02",
+          "shape": "extrude",
+          "on": null,
+          "group": "c02_back",
+          "role": "solid"
+        },
+        {
+          "name": "footing_west_01",
+          "listed": "c02",
+          "shape": "extrude",
+          "on": null,
+          "group": "c02_west",
+          "role": "solid"
+        },
+        {
+          "name": "footing_west_02",
+          "listed": "c02",
+          "shape": "extrude",
+          "on": null,
+          "group": "c02_west",
+          "role": "solid"
+        },
+        {
+          "name": "footing_west_03",
+          "listed": "c02",
+          "shape": "extrude",
+          "on": null,
+          "group": "c02_west",
+          "role": "solid"
+        },
+        {
+          "name": "footing_west_04",
+          "listed": "c02",
+          "shape": "extrude",
+          "on": null,
+          "group": "c02_west",
+          "role": "solid"
+        },
+        {
+          "name": "footing_west_05",
+          "listed": "c02",
+          "shape": "extrude",
+          "on": null,
+          "group": "c02_west",
+          "role": "solid"
+        },
+        {
+          "name": "footing_east_01",
+          "listed": "c02",
+          "shape": "extrude",
+          "on": null,
+          "group": "c02_east",
+          "role": "solid"
+        },
+        {
+          "name": "footing_east_02",
+          "listed": "c02",
+          "shape": "extrude",
+          "on": null,
+          "group": "c02_east",
+          "role": "solid"
+        },
+        {
+          "name": "footing_east_03",
+          "listed": "c02",
+          "shape": "extrude",
+          "on": null,
+          "group": "c02_east",
+          "role": "solid"
+        },
+        {
+          "name": "footing_east_04",
+          "listed": "c02",
+          "shape": "extrude",
+          "on": null,
+          "group": "c02_east",
+          "role": "solid"
+        },
+        {
+          "name": "footing_east_05",
+          "listed": "c02",
+          "shape": "extrude",
+          "on": null,
+          "group": "c02_east",
+          "role": "solid"
+        },
+        {
+          "name": "quoin_fw_01",
+          "listed": "c03",
+          "shape": "extrude",
+          "on": "wall_front",
+          "group": "c03_fw",
+          "role": "solid"
+        },
+        {
+          "name": "quoin_fw_02",
+          "listed": "c03",
+          "shape": "extrude",
+          "on": "wall_front",
+          "group": "c03_fw",
+          "role": "solid"
+        },
+        {
+          "name": "quoin_fw_03",
+          "listed": "c03",
+          "shape": "extrude",
+          "on": "wall_front",
+          "group": "c03_fw",
+          "role": "solid"
+        },
+        {
+          "name": "quoin_fw_04",
+          "listed": "c03",
+          "shape": "extrude",
+          "on": "wall_front",
+          "group": "c03_fw",
+          "role": "solid"
+        },
+        {
+          "name": "quoin_fw_05",
+          "listed": "c03",
+          "shape": "extrude",
+          "on": "wall_front",
+          "group": "c03_fw",
+          "role": "solid"
+        },
+        {
+          "name": "quoin_fw_06",
+          "listed": "c03",
+          "shape": "extrude",
+          "on": "wall_front",
+          "group": "c03_fw",
+          "role": "solid"
+        },
+        {
+          "name": "quoin_fw_07",
+          "listed": "c03",
+          "shape": "extrude",
+          "on": "wall_front",
+          "group": "c03_fw",
+          "role": "solid"
+        },
+        {
+          "name": "quoin_fw_08",
+          "listed": "c03",
+          "shape": "extrude",
+          "on": "wall_front",
+          "group": "c03_fw",
+          "role": "solid"
+        },
+        {
+          "name": "quoin_fw_09",
+          "listed": "c03",
+          "shape": "extrude",
+          "on": "wall_front",
+          "group": "c03_fw",
+          "role": "solid"
+        },
+        {
+          "name": "quoin_fe_01",
+          "listed": "c03",
+          "shape": "extrude",
+          "on": "wall_front",
+          "group": "c03_fe",
+          "role": "solid"
+        },
+        {
+          "name": "quoin_fe_02",
+          "listed": "c03",
+          "shape": "extrude",
+          "on": "wall_front",
+          "group": "c03_fe",
+          "role": "solid"
+        },
+        {
+          "name": "quoin_fe_03",
+          "listed": "c03",
+          "shape": "extrude",
+          "on": "wall_front",
+          "group": "c03_fe",
+          "role": "solid"
+        },
+        {
+          "name": "quoin_fe_04",
+          "listed": "c03",
+          "shape": "extrude",
+          "on": "wall_front",
+          "group": "c03_fe",
+          "role": "solid"
+        },
+        {
+          "name": "quoin_fe_05",
+          "listed": "c03",
+          "shape": "extrude",
+          "on": "wall_front",
+          "group": "c03_fe",
+          "role": "solid"
+        },
+        {
+          "name": "quoin_fe_06",
+          "listed": "c03",
+          "shape": "extrude",
+          "on": "wall_front",
+          "group": "c03_fe",
+          "role": "solid"
+        },
+        {
+          "name": "quoin_fe_07",
+          "listed": "c03",
+          "shape": "extrude",
+          "on": "wall_front",
+          "group": "c03_fe",
+          "role": "solid"
+        },
+        {
+          "name": "quoin_fe_08",
+          "listed": "c03",
+          "shape": "extrude",
+          "on": "wall_front",
+          "group": "c03_fe",
+          "role": "solid"
+        },
+        {
+          "name": "quoin_fe_09",
+          "listed": "c03",
+          "shape": "extrude",
+          "on": "wall_front",
+          "group": "c03_fe",
+          "role": "solid"
+        },
+        {
+          "name": "quoin_bw_01",
+          "listed": "c03",
+          "shape": "extrude",
+          "on": "wall_back",
+          "group": "c03_bw",
+          "role": "solid"
+        },
+        {
+          "name": "quoin_bw_02",
+          "listed": "c03",
+          "shape": "extrude",
+          "on": "wall_back",
+          "group": "c03_bw",
+          "role": "solid"
+        },
+        {
+          "name": "quoin_bw_03",
+          "listed": "c03",
+          "shape": "extrude",
+          "on": "wall_back",
+          "group": "c03_bw",
+          "role": "solid"
+        },
+        {
+          "name": "quoin_bw_04",
+          "listed": "c03",
+          "shape": "extrude",
+          "on": "wall_back",
+          "group": "c03_bw",
+          "role": "solid"
+        },
+        {
+          "name": "quoin_bw_05",
+          "listed": "c03",
+          "shape": "extrude",
+          "on": "wall_back",
+          "group": "c03_bw",
+          "role": "solid"
+        },
+        {
+          "name": "quoin_bw_06",
+          "listed": "c03",
+          "shape": "extrude",
+          "on": "wall_back",
+          "group": "c03_bw",
+          "role": "solid"
+        },
+        {
+          "name": "quoin_bw_07",
+          "listed": "c03",
+          "shape": "extrude",
+          "on": "wall_back",
+          "group": "c03_bw",
+          "role": "solid"
+        },
+        {
+          "name": "quoin_bw_08",
+          "listed": "c03",
+          "shape": "extrude",
+          "on": "wall_back",
+          "group": "c03_bw",
+          "role": "solid"
+        },
+        {
+          "name": "quoin_bw_09",
+          "listed": "c03",
+          "shape": "extrude",
+          "on": "wall_back",
+          "group": "c03_bw",
+          "role": "solid"
+        },
+        {
+          "name": "quoin_be_01",
+          "listed": "c03",
+          "shape": "extrude",
+          "on": "wall_back",
+          "group": "c03_be",
+          "role": "solid"
+        },
+        {
+          "name": "quoin_be_02",
+          "listed": "c03",
+          "shape": "extrude",
+          "on": "wall_back",
+          "group": "c03_be",
+          "role": "solid"
+        },
+        {
+          "name": "quoin_be_03",
+          "listed": "c03",
+          "shape": "extrude",
+          "on": "wall_back",
+          "group": "c03_be",
+          "role": "solid"
+        },
+        {
+          "name": "quoin_be_04",
+          "listed": "c03",
+          "shape": "extrude",
+          "on": "wall_back",
+          "group": "c03_be",
+          "role": "solid"
+        },
+        {
+          "name": "quoin_be_05",
+          "listed": "c03",
+          "shape": "extrude",
+          "on": "wall_back",
+          "group": "c03_be",
+          "role": "solid"
+        },
+        {
+          "name": "quoin_be_06",
+          "listed": "c03",
+          "shape": "extrude",
+          "on": "wall_back",
+          "group": "c03_be",
+          "role": "solid"
+        },
+        {
+          "name": "quoin_be_07",
+          "listed": "c03",
+          "shape": "extrude",
+          "on": "wall_back",
+          "group": "c03_be",
+          "role": "solid"
+        },
+        {
+          "name": "quoin_be_08",
+          "listed": "c03",
+          "shape": "extrude",
+          "on": "wall_back",
+          "group": "c03_be",
+          "role": "solid"
+        },
+        {
+          "name": "quoin_be_09",
+          "listed": "c03",
+          "shape": "extrude",
+          "on": "wall_back",
+          "group": "c03_be",
+          "role": "solid"
+        },
+        {
+          "name": "sill_w1",
+          "listed": "c05",
+          "shape": "extrude",
+          "on": "wall_front",
+          "group": "c05_front",
+          "role": "solid"
+        },
+        {
+          "name": "sill_w2",
+          "listed": "c05",
+          "shape": "extrude",
+          "on": "wall_front",
+          "group": "c05_front",
+          "role": "solid"
+        },
+        {
+          "name": "sill_w3",
+          "listed": "c05",
+          "shape": "extrude",
+          "on": "wall_front",
+          "group": "c05_front",
+          "role": "solid"
+        },
+        {
+          "name": "margin_pier1_1",
+          "listed": "c04",
+          "shape": "box",
+          "on": "wall_front",
+          "group": "c04_front",
+          "role": "solid"
+        },
+        {
+          "name": "margin_pier1_2",
+          "listed": "c04",
+          "shape": "box",
+          "on": "margin_pier1_1",
+          "group": "c04_front",
+          "role": "solid"
+        },
+        {
+          "name": "margin_pier1_3",
+          "listed": "c04",
+          "shape": "box",
+          "on": "margin_pier1_2",
+          "group": "c04_front",
+          "role": "solid"
+        },
+        {
+          "name": "margin_pier1_4",
+          "listed": "c04",
+          "shape": "box",
+          "on": "margin_pier1_3",
+          "group": "c04_front",
+          "role": "solid"
+        },
+        {
+          "name": "margin_door_r_1",
+          "listed": "c04",
+          "shape": "box",
+          "on": "wall_front",
+          "group": "c04_front",
+          "role": "solid"
+        },
+        {
+          "name": "margin_door_r_2",
+          "listed": "c04",
+          "shape": "box",
+          "on": null,
+          "group": "c04_front",
+          "role": "solid",
+          "rests_on": [
+            "margin_door_r_1",
+            "wall_front"
+          ]
+        },
+        {
+          "name": "margin_door_r_3",
+          "listed": "c04",
+          "shape": "box",
+          "on": "margin_door_r_2",
+          "group": "c04_front",
+          "role": "solid"
+        },
+        {
+          "name": "margin_door_r_4",
+          "listed": "c04",
+          "shape": "box",
+          "on": null,
+          "group": "c04_front",
+          "role": "solid",
+          "rests_on": [
+            "margin_door_r_3",
+            "wall_front"
+          ]
+        },
+        {
+          "name": "margin_w2_l_1",
+          "listed": "c04",
+          "shape": "box",
+          "on": null,
+          "group": "c04_front",
+          "role": "solid",
+          "rests_on": [
+            "sill_w2",
+            "wall_front"
+          ]
+        },
+        {
+          "name": "margin_w2_l_2",
+          "listed": "c04",
+          "shape": "box",
+          "on": null,
+          "group": "c04_front",
+          "role": "solid",
+          "rests_on": [
+            "margin_w2_l_1",
+            "wall_front"
+          ]
+        },
+        {
+          "name": "margin_pier23_1",
+          "listed": "c04",
+          "shape": "box",
+          "on": "wall_front",
+          "group": "c04_front",
+          "role": "solid"
+        },
+        {
+          "name": "margin_pier23_2",
+          "listed": "c04",
+          "shape": "box",
+          "on": "margin_pier23_1",
+          "group": "c04_front",
+          "role": "solid"
+        },
+        {
+          "name": "margin_pier23_3",
+          "listed": "c04",
+          "shape": "box",
+          "on": "margin_pier23_2",
+          "group": "c04_front",
+          "role": "solid"
+        },
+        {
+          "name": "lintel_front_a",
+          "listed": "c06",
+          "shape": "box",
+          "on": null,
+          "group": "c06_front",
+          "role": "solid",
+          "rests_on": [
+            "margin_pier1_4",
+            "margin_door_r_4"
+          ]
+        },
+        {
+          "name": "lintel_front_b",
+          "listed": "c06",
+          "shape": "box",
+          "on": null,
+          "group": "c06_front",
+          "role": "solid",
+          "rests_on": [
+            "margin_w2_l_2",
+            "margin_pier23_3"
+          ]
+        },
+        {
+          "name": "sill_back",
+          "listed": "c05",
+          "shape": "extrude",
+          "on": "wall_back",
+          "group": "c05_back",
+          "role": "solid"
+        },
+        {
+          "name": "margin_back_l_1",
+          "listed": "c04",
+          "shape": "box",
+          "on": "sill_back",
+          "group": "c04_back",
+          "role": "solid"
+        },
+        {
+          "name": "margin_back_r_1",
+          "listed": "c04",
+          "shape": "box",
+          "on": "sill_back",
+          "group": "c04_back",
+          "role": "solid"
+        },
+        {
+          "name": "margin_back_l_2",
+          "listed": "c04",
+          "shape": "box",
+          "on": null,
+          "group": "c04_back",
+          "role": "solid",
+          "rests_on": [
+            "margin_back_l_1",
+            "wall_back"
+          ]
+        },
+        {
+          "name": "margin_back_r_2",
+          "listed": "c04",
+          "shape": "box",
+          "on": null,
+          "group": "c04_back",
+          "role": "solid",
+          "rests_on": [
+            "margin_back_r_1",
+            "wall_back"
+          ]
+        },
+        {
+          "name": "lintel_back",
+          "listed": "c06",
+          "shape": "box",
+          "on": null,
+          "group": "c06_back",
+          "role": "solid",
+          "rests_on": [
+            "margin_back_l_2",
+            "margin_back_r_2"
+          ]
+        },
+        {
+          "name": "case_w1_left",
+          "listed": "w03",
+          "shape": "box",
+          "on": "sill_w1",
+          "group": "w03_front",
+          "role": "solid"
+        },
+        {
+          "name": "case_w1_right",
+          "listed": "w03",
+          "shape": "box",
+          "on": "sill_w1",
+          "group": "w03_front",
+          "role": "solid"
+        },
+        {
+          "name": "case_w1_head",
+          "listed": "w03",
+          "shape": "box",
+          "on": null,
+          "group": "w03_front",
+          "role": "solid",
+          "rests_on": [
+            "case_w1_left",
+            "case_w1_right"
+          ]
+        },
+        {
+          "name": "case_w1_sill",
+          "listed": "w03",
+          "shape": "box",
+          "on": "sill_w1",
+          "group": "w03_front",
+          "role": "solid"
+        },
+        {
+          "name": "sash_w1_lower",
+          "listed": "w04",
+          "shape": "box",
+          "on": "case_w1_sill",
+          "group": "w04_front",
+          "role": "solid"
+        },
+        {
+          "name": "pane_w1_lower_left",
+          "listed": "w05",
+          "shape": "box",
+          "on": "sash_w1_lower",
+          "group": "w05_front",
+          "role": "solid"
+        },
+        {
+          "name": "pane_w1_lower_right",
+          "listed": "w05",
+          "shape": "box",
+          "on": "sash_w1_lower",
+          "group": "w05_front",
+          "role": "solid"
+        },
+        {
+          "name": "sash_w1_upper",
+          "listed": "w04",
+          "shape": "box",
+          "on": "case_w1_head",
+          "group": "w04_front",
+          "role": "solid"
+        },
+        {
+          "name": "pane_w1_upper_left",
+          "listed": "w05",
+          "shape": "box",
+          "on": "sash_w1_upper",
+          "group": "w05_front",
+          "role": "solid"
+        },
+        {
+          "name": "pane_w1_upper_right",
+          "listed": "w05",
+          "shape": "box",
+          "on": "sash_w1_upper",
+          "group": "w05_front",
+          "role": "solid"
+        },
+        {
+          "name": "case_w2_left",
+          "listed": "w03",
+          "shape": "box",
+          "on": "sill_w2",
+          "group": "w03_front",
+          "role": "solid"
+        },
+        {
+          "name": "case_w2_right",
+          "listed": "w03",
+          "shape": "box",
+          "on": "sill_w2",
+          "group": "w03_front",
+          "role": "solid"
+        },
+        {
+          "name": "case_w2_head",
+          "listed": "w03",
+          "shape": "box",
+          "on": null,
+          "group": "w03_front",
+          "role": "solid",
+          "rests_on": [
+            "case_w2_left",
+            "case_w2_right"
+          ]
+        },
+        {
+          "name": "case_w2_sill",
+          "listed": "w03",
+          "shape": "box",
+          "on": "sill_w2",
+          "group": "w03_front",
+          "role": "solid"
+        },
+        {
+          "name": "sash_w2_lower",
+          "listed": "w04",
+          "shape": "box",
+          "on": "case_w2_sill",
+          "group": "w04_front",
+          "role": "solid"
+        },
+        {
+          "name": "pane_w2_lower_left",
+          "listed": "w05",
+          "shape": "box",
+          "on": "sash_w2_lower",
+          "group": "w05_front",
+          "role": "solid"
+        },
+        {
+          "name": "pane_w2_lower_right",
+          "listed": "w05",
+          "shape": "box",
+          "on": "sash_w2_lower",
+          "group": "w05_front",
+          "role": "solid"
+        },
+        {
+          "name": "sash_w2_upper",
+          "listed": "w04",
+          "shape": "box",
+          "on": "case_w2_head",
+          "group": "w04_front",
+          "role": "solid"
+        },
+        {
+          "name": "pane_w2_upper_left",
+          "listed": "w05",
+          "shape": "box",
+          "on": "sash_w2_upper",
+          "group": "w05_front",
+          "role": "solid"
+        },
+        {
+          "name": "pane_w2_upper_right",
+          "listed": "w05",
+          "shape": "box",
+          "on": "sash_w2_upper",
+          "group": "w05_front",
+          "role": "solid"
+        },
+        {
+          "name": "case_w3_left",
+          "listed": "w03",
+          "shape": "box",
+          "on": "sill_w3",
+          "group": "w03_front",
+          "role": "solid"
+        },
+        {
+          "name": "case_w3_right",
+          "listed": "w03",
+          "shape": "box",
+          "on": "sill_w3",
+          "group": "w03_front",
+          "role": "solid"
+        },
+        {
+          "name": "case_w3_head",
+          "listed": "w03",
+          "shape": "box",
+          "on": null,
+          "group": "w03_front",
+          "role": "solid",
+          "rests_on": [
+            "case_w3_left",
+            "case_w3_right"
+          ]
+        },
+        {
+          "name": "case_w3_sill",
+          "listed": "w03",
+          "shape": "box",
+          "on": "sill_w3",
+          "group": "w03_front",
+          "role": "solid"
+        },
+        {
+          "name": "sash_w3_lower",
+          "listed": "w04",
+          "shape": "box",
+          "on": "case_w3_sill",
+          "group": "w04_front",
+          "role": "solid"
+        },
+        {
+          "name": "pane_w3_lower_left",
+          "listed": "w05",
+          "shape": "box",
+          "on": "sash_w3_lower",
+          "group": "w05_front",
+          "role": "solid"
+        },
+        {
+          "name": "pane_w3_lower_right",
+          "listed": "w05",
+          "shape": "box",
+          "on": "sash_w3_lower",
+          "group": "w05_front",
+          "role": "solid"
+        },
+        {
+          "name": "sash_w3_upper",
+          "listed": "w04",
+          "shape": "box",
+          "on": "case_w3_head",
+          "group": "w04_front",
+          "role": "solid"
+        },
+        {
+          "name": "pane_w3_upper_left",
+          "listed": "w05",
+          "shape": "box",
+          "on": "sash_w3_upper",
+          "group": "w05_front",
+          "role": "solid"
+        },
+        {
+          "name": "pane_w3_upper_right",
+          "listed": "w05",
+          "shape": "box",
+          "on": "sash_w3_upper",
+          "group": "w05_front",
+          "role": "solid"
+        },
+        {
+          "name": "case_back_left",
+          "listed": "w03",
+          "shape": "box",
+          "on": "sill_back",
+          "group": "w03_back",
+          "role": "solid"
+        },
+        {
+          "name": "case_back_right",
+          "listed": "w03",
+          "shape": "box",
+          "on": "sill_back",
+          "group": "w03_back",
+          "role": "solid"
+        },
+        {
+          "name": "case_back_head",
+          "listed": "w03",
+          "shape": "box",
+          "on": null,
+          "group": "w03_back",
+          "role": "solid",
+          "rests_on": [
+            "case_back_left",
+            "case_back_right"
+          ]
+        },
+        {
+          "name": "case_back_sill",
+          "listed": "w03",
+          "shape": "box",
+          "on": "sill_back",
+          "group": "w03_back",
+          "role": "solid"
+        },
+        {
+          "name": "sash_back_lower",
+          "listed": "w04",
+          "shape": "box",
+          "on": "case_back_sill",
+          "group": "w04_back",
+          "role": "solid"
+        },
+        {
+          "name": "pane_back_lower_left",
+          "listed": "w05",
+          "shape": "box",
+          "on": "sash_back_lower",
+          "group": "w05_back",
+          "role": "solid"
+        },
+        {
+          "name": "pane_back_lower_right",
+          "listed": "w05",
+          "shape": "box",
+          "on": "sash_back_lower",
+          "group": "w05_back",
+          "role": "solid"
+        },
+        {
+          "name": "sash_back_upper",
+          "listed": "w04",
+          "shape": "box",
+          "on": "case_back_head",
+          "group": "w04_back",
+          "role": "solid"
+        },
+        {
+          "name": "pane_back_upper_left",
+          "listed": "w05",
+          "shape": "box",
+          "on": "sash_back_upper",
+          "group": "w05_back",
+          "role": "solid"
+        },
+        {
+          "name": "pane_back_upper_right",
+          "listed": "w05",
+          "shape": "box",
+          "on": "sash_back_upper",
+          "group": "w05_back",
+          "role": "solid"
+        },
+        {
+          "name": "deck_front",
+          "listed": "r01",
+          "shape": "extrude",
+          "on": "wallhead_front",
+          "group": "r01_front",
+          "role": "solid"
+        },
+        {
+          "name": "slate_front_d_01",
+          "listed": "r03",
+          "shape": "extrude",
+          "on": "deck_front",
+          "group": "r03_front_d",
+          "role": "solid"
+        },
+        {
+          "name": "slate_front_d_02",
+          "listed": "r03",
+          "shape": "extrude",
+          "on": "deck_front",
+          "group": "r03_front_d",
+          "role": "solid"
+        },
+        {
+          "name": "slate_front_d_03",
+          "listed": "r03",
+          "shape": "extrude",
+          "on": "deck_front",
+          "group": "r03_front_d",
+          "role": "solid"
+        },
+        {
+          "name": "slate_front_d_04",
+          "listed": "r03",
+          "shape": "extrude",
+          "on": "deck_front",
+          "group": "r03_front_d",
+          "role": "solid"
+        },
+        {
+          "name": "slate_front_d_05",
+          "listed": "r03",
+          "shape": "extrude",
+          "on": "deck_front",
+          "group": "r03_front_d",
+          "role": "solid"
+        },
+        {
+          "name": "slate_front_d_06",
+          "listed": "r03",
+          "shape": "extrude",
+          "on": "deck_front",
+          "group": "r03_front_d",
+          "role": "solid"
+        },
+        {
+          "name": "slate_front_d_07",
+          "listed": "r03",
+          "shape": "extrude",
+          "on": "deck_front",
+          "group": "r03_front_d",
+          "role": "solid"
+        },
+        {
+          "name": "slate_front_d_08",
+          "listed": "r03",
+          "shape": "extrude",
+          "on": "deck_front",
+          "group": "r03_front_d",
+          "role": "solid"
+        },
+        {
+          "name": "slate_front_d_09",
+          "listed": "r03",
+          "shape": "extrude",
+          "on": "deck_front",
+          "group": "r03_front_d",
+          "role": "solid"
+        },
+        {
+          "name": "slate_front_d_10",
+          "listed": "r03",
+          "shape": "extrude",
+          "on": "deck_front",
+          "group": "r03_front_d",
+          "role": "solid"
+        },
+        {
+          "name": "slate_front_d_11",
+          "listed": "r03",
+          "shape": "extrude",
+          "on": "deck_front",
+          "group": "r03_front_d",
+          "role": "solid"
+        },
+        {
+          "name": "slate_front_d_12",
+          "listed": "r03",
+          "shape": "extrude",
+          "on": "deck_front",
+          "group": "r03_front_d",
+          "role": "solid"
+        },
+        {
+          "name": "slate_front_d_13",
+          "listed": "r03",
+          "shape": "extrude",
+          "on": "deck_front",
+          "group": "r03_front_d",
+          "role": "solid"
+        },
+        {
+          "name": "slate_front_d_14",
+          "listed": "r03",
+          "shape": "extrude",
+          "on": "deck_front",
+          "group": "r03_front_d",
+          "role": "solid"
+        },
+        {
+          "name": "slate_front_d_15",
+          "listed": "r03",
+          "shape": "extrude",
+          "on": "deck_front",
+          "group": "r03_front_d",
+          "role": "solid"
+        },
+        {
+          "name": "slate_front_d_16",
+          "listed": "r03",
+          "shape": "extrude",
+          "on": "deck_front",
+          "group": "r03_front_d",
+          "role": "solid"
+        },
+        {
+          "name": "slate_front_d_17",
+          "listed": "r03",
+          "shape": "extrude",
+          "on": "deck_front",
+          "group": "r03_front_d",
+          "role": "solid"
+        },
+        {
+          "name": "slate_front_d_18",
+          "listed": "r03",
+          "shape": "extrude",
+          "on": "deck_front",
+          "group": "r03_front_d",
+          "role": "solid"
+        },
+        {
+          "name": "slate_front_d_19",
+          "listed": "r03",
+          "shape": "extrude",
+          "on": "deck_front",
+          "group": "r03_front_d",
+          "role": "solid"
+        },
+        {
+          "name": "slate_front_e_01",
+          "listed": "r03",
+          "shape": "extrude",
+          "on": null,
+          "group": "r03_front_e",
+          "role": "solid",
+          "rests_on": [
+            "slate_front_d_01",
+            "slate_front_d_02"
+          ]
+        },
+        {
+          "name": "slate_front_e_02",
+          "listed": "r03",
+          "shape": "extrude",
+          "on": null,
+          "group": "r03_front_e",
+          "role": "solid",
+          "rests_on": [
+            "slate_front_d_02",
+            "slate_front_d_03"
+          ]
+        },
+        {
+          "name": "slate_front_e_03",
+          "listed": "r03",
+          "shape": "extrude",
+          "on": null,
+          "group": "r03_front_e",
+          "role": "solid",
+          "rests_on": [
+            "slate_front_d_03",
+            "slate_front_d_04"
+          ]
+        },
+        {
+          "name": "slate_front_e_04",
+          "listed": "r03",
+          "shape": "extrude",
+          "on": null,
+          "group": "r03_front_e",
+          "role": "solid",
+          "rests_on": [
+            "slate_front_d_04",
+            "slate_front_d_05"
+          ]
+        },
+        {
+          "name": "slate_front_e_05",
+          "listed": "r03",
+          "shape": "extrude",
+          "on": null,
+          "group": "r03_front_e",
+          "role": "solid",
+          "rests_on": [
+            "slate_front_d_05",
+            "slate_front_d_06"
+          ]
+        },
+        {
+          "name": "slate_front_e_06",
+          "listed": "r03",
+          "shape": "extrude",
+          "on": null,
+          "group": "r03_front_e",
+          "role": "solid",
+          "rests_on": [
+            "slate_front_d_06",
+            "slate_front_d_07"
+          ]
+        },
+        {
+          "name": "slate_front_e_07",
+          "listed": "r03",
+          "shape": "extrude",
+          "on": "slate_front_d_07",
+          "group": "r03_front_e",
+          "role": "solid"
+        },
+        {
+          "name": "slate_front_e_08",
+          "listed": "r03",
+          "shape": "extrude",
+          "on": null,
+          "group": "r03_front_e",
+          "role": "solid",
+          "rests_on": [
+            "slate_front_d_07",
+            "slate_front_d_08",
+            "slate_front_d_09"
+          ]
+        },
+        {
+          "name": "slate_front_e_09",
+          "listed": "r03",
+          "shape": "extrude",
+          "on": "slate_front_d_09",
+          "group": "r03_front_e",
+          "role": "solid"
+        },
+        {
+          "name": "slate_front_e_10",
+          "listed": "r03",
+          "shape": "extrude",
+          "on": null,
+          "group": "r03_front_e",
+          "role": "solid",
+          "rests_on": [
+            "slate_front_d_09",
+            "slate_front_d_10"
+          ]
+        },
+        {
+          "name": "slate_front_e_11",
+          "listed": "r03",
+          "shape": "extrude",
+          "on": null,
+          "group": "r03_front_e",
+          "role": "solid",
+          "rests_on": [
+            "slate_front_d_10",
+            "slate_front_d_11"
+          ]
+        },
+        {
+          "name": "slate_front_e_12",
+          "listed": "r03",
+          "shape": "extrude",
+          "on": null,
+          "group": "r03_front_e",
+          "role": "solid",
+          "rests_on": [
+            "slate_front_d_11",
+            "slate_front_d_12"
+          ]
+        },
+        {
+          "name": "slate_front_e_13",
+          "listed": "r03",
+          "shape": "extrude",
+          "on": null,
+          "group": "r03_front_e",
+          "role": "solid",
+          "rests_on": [
+            "slate_front_d_12",
+            "slate_front_d_13"
+          ]
+        },
+        {
+          "name": "slate_front_e_14",
+          "listed": "r03",
+          "shape": "extrude",
+          "on": null,
+          "group": "r03_front_e",
+          "role": "solid",
+          "rests_on": [
+            "slate_front_d_13",
+            "slate_front_d_14"
+          ]
+        },
+        {
+          "name": "slate_front_e_15",
+          "listed": "r03",
+          "shape": "extrude",
+          "on": null,
+          "group": "r03_front_e",
+          "role": "solid",
+          "rests_on": [
+            "slate_front_d_14",
+            "slate_front_d_15"
+          ]
+        },
+        {
+          "name": "slate_front_e_16",
+          "listed": "r03",
+          "shape": "extrude",
+          "on": null,
+          "group": "r03_front_e",
+          "role": "solid",
+          "rests_on": [
+            "slate_front_d_15",
+            "slate_front_d_16"
+          ]
+        },
+        {
+          "name": "slate_front_e_17",
+          "listed": "r03",
+          "shape": "extrude",
+          "on": null,
+          "group": "r03_front_e",
+          "role": "solid",
+          "rests_on": [
+            "slate_front_d_16",
+            "slate_front_d_17"
+          ]
+        },
+        {
+          "name": "slate_front_e_18",
+          "listed": "r03",
+          "shape": "extrude",
+          "on": null,
+          "group": "r03_front_e",
+          "role": "solid",
+          "rests_on": [
+            "slate_front_d_17",
+            "slate_front_d_18"
+          ]
+        },
+        {
+          "name": "slate_front_e_19",
+          "listed": "r03",
+          "shape": "extrude",
+          "on": null,
+          "group": "r03_front_e",
+          "role": "solid",
+          "rests_on": [
+            "slate_front_d_18",
+            "slate_front_d_19"
+          ]
+        },
+        {
+          "name": "slate_front_e_20",
+          "listed": "r03",
+          "shape": "extrude",
+          "on": "slate_front_d_19",
+          "group": "r03_front_e",
+          "role": "solid"
+        },
+        {
+          "name": "slate_front_f_01",
+          "listed": "r03",
+          "shape": "extrude",
+          "on": "slate_front_e_01",
+          "group": "r03_front_f",
+          "role": "solid"
+        },
+        {
+          "name": "slate_front_f_02",
+          "listed": "r03",
+          "shape": "extrude",
+          "on": null,
+          "group": "r03_front_f",
+          "role": "solid",
+          "rests_on": [
+            "slate_front_e_01",
+            "slate_front_e_02"
+          ]
+        },
+        {
+          "name": "slate_front_f_03",
+          "listed": "r03",
+          "shape": "extrude",
+          "on": null,
+          "group": "r03_front_f",
+          "role": "solid",
+          "rests_on": [
+            "slate_front_e_02",
+            "slate_front_e_03"
+          ]
+        },
+        {
+          "name": "slate_front_f_04",
+          "listed": "r03",
+          "shape": "extrude",
+          "on": null,
+          "group": "r03_front_f",
+          "role": "solid",
+          "rests_on": [
+            "slate_front_e_03",
+            "slate_front_e_04"
+          ]
+        },
+        {
+          "name": "slate_front_f_05",
+          "listed": "r03",
+          "shape": "extrude",
+          "on": null,
+          "group": "r03_front_f",
+          "role": "solid",
+          "rests_on": [
+            "slate_front_e_04",
+            "slate_front_e_05"
+          ]
+        },
+        {
+          "name": "slate_front_f_06",
+          "listed": "r03",
+          "shape": "extrude",
+          "on": null,
+          "group": "r03_front_f",
+          "role": "solid",
+          "rests_on": [
+            "slate_front_e_05",
+            "slate_front_e_06"
+          ]
+        },
+        {
+          "name": "slate_front_f_07",
+          "listed": "r03",
+          "shape": "extrude",
+          "on": null,
+          "group": "r03_front_f",
+          "role": "solid",
+          "rests_on": [
+            "slate_front_e_06",
+            "slate_front_e_07"
+          ]
+        },
+        {
+          "name": "slate_front_f_08",
+          "listed": "r03",
+          "shape": "extrude",
+          "on": null,
+          "group": "r03_front_f",
+          "role": "solid",
+          "rests_on": [
+            "slate_front_e_07",
+            "slate_front_e_08"
+          ]
+        },
+        {
+          "name": "slate_front_f_09",
+          "listed": "r03",
+          "shape": "extrude",
+          "on": null,
+          "group": "r03_front_f",
+          "role": "solid",
+          "rests_on": [
+            "slate_front_e_08",
+            "slate_front_e_09"
+          ]
+        },
+        {
+          "name": "slate_front_f_10",
+          "listed": "r03",
+          "shape": "extrude",
+          "on": null,
+          "group": "r03_front_f",
+          "role": "solid",
+          "rests_on": [
+            "slate_front_e_09",
+            "slate_front_e_10"
+          ]
+        },
+        {
+          "name": "slate_front_f_11",
+          "listed": "r03",
+          "shape": "extrude",
+          "on": null,
+          "group": "r03_front_f",
+          "role": "solid",
+          "rests_on": [
+            "slate_front_e_10",
+            "slate_front_e_11",
+            "slate_front_e_12"
+          ]
+        },
+        {
+          "name": "slate_front_f_12",
+          "listed": "r03",
+          "shape": "extrude",
+          "on": null,
+          "group": "r03_front_f",
+          "role": "solid",
+          "rests_on": [
+            "slate_front_e_12",
+            "slate_front_e_13"
+          ]
+        },
+        {
+          "name": "slate_front_f_13",
+          "listed": "r03",
+          "shape": "extrude",
+          "on": null,
+          "group": "r03_front_f",
+          "role": "solid",
+          "rests_on": [
+            "slate_front_e_13",
+            "slate_front_e_14"
+          ]
+        },
+        {
+          "name": "slate_front_f_14",
+          "listed": "r03",
+          "shape": "extrude",
+          "on": null,
+          "group": "r03_front_f",
+          "role": "solid",
+          "rests_on": [
+            "slate_front_e_14",
+            "slate_front_e_15"
+          ]
+        },
+        {
+          "name": "slate_front_f_15",
+          "listed": "r03",
+          "shape": "extrude",
+          "on": null,
+          "group": "r03_front_f",
+          "role": "solid",
+          "rests_on": [
+            "slate_front_e_15",
+            "slate_front_e_16"
+          ]
+        },
+        {
+          "name": "slate_front_f_16",
+          "listed": "r03",
+          "shape": "extrude",
+          "on": null,
+          "group": "r03_front_f",
+          "role": "solid",
+          "rests_on": [
+            "slate_front_e_16",
+            "slate_front_e_17"
+          ]
+        },
+        {
+          "name": "slate_front_f_17",
+          "listed": "r03",
+          "shape": "extrude",
+          "on": null,
+          "group": "r03_front_f",
+          "role": "solid",
+          "rests_on": [
+            "slate_front_e_17",
+            "slate_front_e_18"
+          ]
+        },
+        {
+          "name": "slate_front_f_18",
+          "listed": "r03",
+          "shape": "extrude",
+          "on": null,
+          "group": "r03_front_f",
+          "role": "solid",
+          "rests_on": [
+            "slate_front_e_18",
+            "slate_front_e_19"
+          ]
+        },
+        {
+          "name": "slate_front_f_19",
+          "listed": "r03",
+          "shape": "extrude",
+          "on": null,
+          "group": "r03_front_f",
+          "role": "solid",
+          "rests_on": [
+            "slate_front_e_19",
+            "slate_front_e_20"
+          ]
+        },
+        {
+          "name": "field_front",
+          "listed": "r02",
+          "shape": "extrude",
+          "on": "deck_front",
+          "group": "r02_front",
+          "role": "solid"
+        },
+        {
+          "name": "deck_back",
+          "listed": "r01",
+          "shape": "extrude",
+          "on": "wallhead_back",
+          "group": "r01_back",
+          "role": "solid"
+        },
+        {
+          "name": "slate_back_d_01",
+          "listed": "r03",
+          "shape": "extrude",
+          "on": "deck_back",
+          "group": "r03_back_d",
+          "role": "solid"
+        },
+        {
+          "name": "slate_back_d_02",
+          "listed": "r03",
+          "shape": "extrude",
+          "on": "deck_back",
+          "group": "r03_back_d",
+          "role": "solid"
+        },
+        {
+          "name": "slate_back_d_03",
+          "listed": "r03",
+          "shape": "extrude",
+          "on": "deck_back",
+          "group": "r03_back_d",
+          "role": "solid"
+        },
+        {
+          "name": "slate_back_d_04",
+          "listed": "r03",
+          "shape": "extrude",
+          "on": "deck_back",
+          "group": "r03_back_d",
+          "role": "solid"
+        },
+        {
+          "name": "slate_back_d_05",
+          "listed": "r03",
+          "shape": "extrude",
+          "on": "deck_back",
+          "group": "r03_back_d",
+          "role": "solid"
+        },
+        {
+          "name": "slate_back_d_06",
+          "listed": "r03",
+          "shape": "extrude",
+          "on": "deck_back",
+          "group": "r03_back_d",
+          "role": "solid"
+        },
+        {
+          "name": "slate_back_d_07",
+          "listed": "r03",
+          "shape": "extrude",
+          "on": "deck_back",
+          "group": "r03_back_d",
+          "role": "solid"
+        },
+        {
+          "name": "slate_back_d_08",
+          "listed": "r03",
+          "shape": "extrude",
+          "on": "deck_back",
+          "group": "r03_back_d",
+          "role": "solid"
+        },
+        {
+          "name": "slate_back_d_09",
+          "listed": "r03",
+          "shape": "extrude",
+          "on": "deck_back",
+          "group": "r03_back_d",
+          "role": "solid"
+        },
+        {
+          "name": "slate_back_d_10",
+          "listed": "r03",
+          "shape": "extrude",
+          "on": "deck_back",
+          "group": "r03_back_d",
+          "role": "solid"
+        },
+        {
+          "name": "slate_back_d_11",
+          "listed": "r03",
+          "shape": "extrude",
+          "on": "deck_back",
+          "group": "r03_back_d",
+          "role": "solid"
+        },
+        {
+          "name": "slate_back_d_12",
+          "listed": "r03",
+          "shape": "extrude",
+          "on": "deck_back",
+          "group": "r03_back_d",
+          "role": "solid"
+        },
+        {
+          "name": "slate_back_d_13",
+          "listed": "r03",
+          "shape": "extrude",
+          "on": "deck_back",
+          "group": "r03_back_d",
+          "role": "solid"
+        },
+        {
+          "name": "slate_back_d_14",
+          "listed": "r03",
+          "shape": "extrude",
+          "on": "deck_back",
+          "group": "r03_back_d",
+          "role": "solid"
+        },
+        {
+          "name": "slate_back_d_15",
+          "listed": "r03",
+          "shape": "extrude",
+          "on": "deck_back",
+          "group": "r03_back_d",
+          "role": "solid"
+        },
+        {
+          "name": "slate_back_d_16",
+          "listed": "r03",
+          "shape": "extrude",
+          "on": "deck_back",
+          "group": "r03_back_d",
+          "role": "solid"
+        },
+        {
+          "name": "slate_back_d_17",
+          "listed": "r03",
+          "shape": "extrude",
+          "on": "deck_back",
+          "group": "r03_back_d",
+          "role": "solid"
+        },
+        {
+          "name": "slate_back_d_18",
+          "listed": "r03",
+          "shape": "extrude",
+          "on": "deck_back",
+          "group": "r03_back_d",
+          "role": "solid"
+        },
+        {
+          "name": "slate_back_d_19",
+          "listed": "r03",
+          "shape": "extrude",
+          "on": "deck_back",
+          "group": "r03_back_d",
+          "role": "solid"
+        },
+        {
+          "name": "slate_back_e_01",
+          "listed": "r03",
+          "shape": "extrude",
+          "on": null,
+          "group": "r03_back_e",
+          "role": "solid",
+          "rests_on": [
+            "slate_back_d_01",
+            "slate_back_d_02"
+          ]
+        },
+        {
+          "name": "slate_back_e_02",
+          "listed": "r03",
+          "shape": "extrude",
+          "on": null,
+          "group": "r03_back_e",
+          "role": "solid",
+          "rests_on": [
+            "slate_back_d_02",
+            "slate_back_d_03"
+          ]
+        },
+        {
+          "name": "slate_back_e_03",
+          "listed": "r03",
+          "shape": "extrude",
+          "on": null,
+          "group": "r03_back_e",
+          "role": "solid",
+          "rests_on": [
+            "slate_back_d_03",
+            "slate_back_d_04"
+          ]
+        },
+        {
+          "name": "slate_back_e_04",
+          "listed": "r03",
+          "shape": "extrude",
+          "on": null,
+          "group": "r03_back_e",
+          "role": "solid",
+          "rests_on": [
+            "slate_back_d_04",
+            "slate_back_d_05"
+          ]
+        },
+        {
+          "name": "slate_back_e_05",
+          "listed": "r03",
+          "shape": "extrude",
+          "on": null,
+          "group": "r03_back_e",
+          "role": "solid",
+          "rests_on": [
+            "slate_back_d_05",
+            "slate_back_d_06"
+          ]
+        },
+        {
+          "name": "slate_back_e_06",
+          "listed": "r03",
+          "shape": "extrude",
+          "on": null,
+          "group": "r03_back_e",
+          "role": "solid",
+          "rests_on": [
+            "slate_back_d_06",
+            "slate_back_d_07"
+          ]
+        },
+        {
+          "name": "slate_back_e_07",
+          "listed": "r03",
+          "shape": "extrude",
+          "on": null,
+          "group": "r03_back_e",
+          "role": "solid",
+          "rests_on": [
+            "slate_back_d_07",
+            "slate_back_d_08"
+          ]
+        },
+        {
+          "name": "slate_back_e_08",
+          "listed": "r03",
+          "shape": "extrude",
+          "on": null,
+          "group": "r03_back_e",
+          "role": "solid",
+          "rests_on": [
+            "slate_back_d_08",
+            "slate_back_d_09"
+          ]
+        },
+        {
+          "name": "slate_back_e_09",
+          "listed": "r03",
+          "shape": "extrude",
+          "on": null,
+          "group": "r03_back_e",
+          "role": "solid",
+          "rests_on": [
+            "slate_back_d_09",
+            "slate_back_d_10"
+          ]
+        },
+        {
+          "name": "slate_back_e_10",
+          "listed": "r03",
+          "shape": "extrude",
+          "on": null,
+          "group": "r03_back_e",
+          "role": "solid",
+          "rests_on": [
+            "slate_back_d_10",
+            "slate_back_d_11"
+          ]
+        },
+        {
+          "name": "slate_back_e_11",
+          "listed": "r03",
+          "shape": "extrude",
+          "on": "slate_back_d_11",
+          "group": "r03_back_e",
+          "role": "solid"
+        },
+        {
+          "name": "slate_back_e_12",
+          "listed": "r03",
+          "shape": "extrude",
+          "on": null,
+          "group": "r03_back_e",
+          "role": "solid",
+          "rests_on": [
+            "slate_back_d_11",
+            "slate_back_d_12"
+          ]
+        },
+        {
+          "name": "slate_back_e_13",
+          "listed": "r03",
+          "shape": "extrude",
+          "on": null,
+          "group": "r03_back_e",
+          "role": "solid",
+          "rests_on": [
+            "slate_back_d_12",
+            "slate_back_d_13"
+          ]
+        },
+        {
+          "name": "slate_back_e_14",
+          "listed": "r03",
+          "shape": "extrude",
+          "on": null,
+          "group": "r03_back_e",
+          "role": "solid",
+          "rests_on": [
+            "slate_back_d_13",
+            "slate_back_d_14"
+          ]
+        },
+        {
+          "name": "slate_back_e_15",
+          "listed": "r03",
+          "shape": "extrude",
+          "on": null,
+          "group": "r03_back_e",
+          "role": "solid",
+          "rests_on": [
+            "slate_back_d_14",
+            "slate_back_d_15"
+          ]
+        },
+        {
+          "name": "slate_back_e_16",
+          "listed": "r03",
+          "shape": "extrude",
+          "on": null,
+          "group": "r03_back_e",
+          "role": "solid",
+          "rests_on": [
+            "slate_back_d_15",
+            "slate_back_d_16"
+          ]
+        },
+        {
+          "name": "slate_back_e_17",
+          "listed": "r03",
+          "shape": "extrude",
+          "on": null,
+          "group": "r03_back_e",
+          "role": "solid",
+          "rests_on": [
+            "slate_back_d_16",
+            "slate_back_d_17"
+          ]
+        },
+        {
+          "name": "slate_back_e_18",
+          "listed": "r03",
+          "shape": "extrude",
+          "on": null,
+          "group": "r03_back_e",
+          "role": "solid",
+          "rests_on": [
+            "slate_back_d_17",
+            "slate_back_d_18"
+          ]
+        },
+        {
+          "name": "slate_back_e_19",
+          "listed": "r03",
+          "shape": "extrude",
+          "on": null,
+          "group": "r03_back_e",
+          "role": "solid",
+          "rests_on": [
+            "slate_back_d_18",
+            "slate_back_d_19"
+          ]
+        },
+        {
+          "name": "slate_back_f_01",
+          "listed": "r03",
+          "shape": "extrude",
+          "on": "slate_back_e_01",
+          "group": "r03_back_f",
+          "role": "solid"
+        },
+        {
+          "name": "slate_back_f_02",
+          "listed": "r03",
+          "shape": "extrude",
+          "on": null,
+          "group": "r03_back_f",
+          "role": "solid",
+          "rests_on": [
+            "slate_back_e_01",
+            "slate_back_e_02"
+          ]
+        },
+        {
+          "name": "slate_back_f_03",
+          "listed": "r03",
+          "shape": "extrude",
+          "on": null,
+          "group": "r03_back_f",
+          "role": "solid",
+          "rests_on": [
+            "slate_back_e_02",
+            "slate_back_e_03"
+          ]
+        },
+        {
+          "name": "slate_back_f_04",
+          "listed": "r03",
+          "shape": "extrude",
+          "on": null,
+          "group": "r03_back_f",
+          "role": "solid",
+          "rests_on": [
+            "slate_back_e_03",
+            "slate_back_e_04"
+          ]
+        },
+        {
+          "name": "slate_back_f_05",
+          "listed": "r03",
+          "shape": "extrude",
+          "on": null,
+          "group": "r03_back_f",
+          "role": "solid",
+          "rests_on": [
+            "slate_back_e_04",
+            "slate_back_e_05"
+          ]
+        },
+        {
+          "name": "slate_back_f_06",
+          "listed": "r03",
+          "shape": "extrude",
+          "on": null,
+          "group": "r03_back_f",
+          "role": "solid",
+          "rests_on": [
+            "slate_back_e_05",
+            "slate_back_e_06",
+            "slate_back_e_07"
+          ]
+        },
+        {
+          "name": "slate_back_f_07",
+          "listed": "r03",
+          "shape": "extrude",
+          "on": null,
+          "group": "r03_back_f",
+          "role": "solid",
+          "rests_on": [
+            "slate_back_e_07",
+            "slate_back_e_08"
+          ]
+        },
+        {
+          "name": "slate_back_f_08",
+          "listed": "r03",
+          "shape": "extrude",
+          "on": null,
+          "group": "r03_back_f",
+          "role": "solid",
+          "rests_on": [
+            "slate_back_e_08",
+            "slate_back_e_09"
+          ]
+        },
+        {
+          "name": "slate_back_f_09",
+          "listed": "r03",
+          "shape": "extrude",
+          "on": null,
+          "group": "r03_back_f",
+          "role": "solid",
+          "rests_on": [
+            "slate_back_e_09",
+            "slate_back_e_10"
+          ]
+        },
+        {
+          "name": "slate_back_f_10",
+          "listed": "r03",
+          "shape": "extrude",
+          "on": "slate_back_e_10",
+          "group": "r03_back_f",
+          "role": "solid"
+        },
+        {
+          "name": "slate_back_f_11",
+          "listed": "r03",
+          "shape": "extrude",
+          "on": null,
+          "group": "r03_back_f",
+          "role": "solid",
+          "rests_on": [
+            "slate_back_e_10",
+            "slate_back_e_11",
+            "slate_back_e_12"
+          ]
+        },
+        {
+          "name": "slate_back_f_12",
+          "listed": "r03",
+          "shape": "extrude",
+          "on": null,
+          "group": "r03_back_f",
+          "role": "solid",
+          "rests_on": [
+            "slate_back_e_12",
+            "slate_back_e_13"
+          ]
+        },
+        {
+          "name": "slate_back_f_13",
+          "listed": "r03",
+          "shape": "extrude",
+          "on": null,
+          "group": "r03_back_f",
+          "role": "solid",
+          "rests_on": [
+            "slate_back_e_13",
+            "slate_back_e_14"
+          ]
+        },
+        {
+          "name": "slate_back_f_14",
+          "listed": "r03",
+          "shape": "extrude",
+          "on": null,
+          "group": "r03_back_f",
+          "role": "solid",
+          "rests_on": [
+            "slate_back_e_14",
+            "slate_back_e_15"
+          ]
+        },
+        {
+          "name": "slate_back_f_15",
+          "listed": "r03",
+          "shape": "extrude",
+          "on": null,
+          "group": "r03_back_f",
+          "role": "solid",
+          "rests_on": [
+            "slate_back_e_15",
+            "slate_back_e_16"
+          ]
+        },
+        {
+          "name": "slate_back_f_16",
+          "listed": "r03",
+          "shape": "extrude",
+          "on": null,
+          "group": "r03_back_f",
+          "role": "solid",
+          "rests_on": [
+            "slate_back_e_16",
+            "slate_back_e_17",
+            "slate_back_e_18"
+          ]
+        },
+        {
+          "name": "slate_back_f_17",
+          "listed": "r03",
+          "shape": "extrude",
+          "on": "slate_back_e_18",
+          "group": "r03_back_f",
+          "role": "solid"
+        },
+        {
+          "name": "slate_back_f_18",
+          "listed": "r03",
+          "shape": "extrude",
+          "on": null,
+          "group": "r03_back_f",
+          "role": "solid",
+          "rests_on": [
+            "slate_back_e_18",
+            "slate_back_e_19"
+          ]
+        },
+        {
+          "name": "slate_back_f_19",
+          "listed": "r03",
+          "shape": "extrude",
+          "on": "slate_back_e_19",
+          "group": "r03_back_f",
+          "role": "solid"
+        },
+        {
+          "name": "field_back",
+          "listed": "r02",
+          "shape": "extrude",
+          "on": "deck_back",
+          "group": "r02_back",
+          "role": "solid"
+        },
+        {
+          "name": "ridge_01",
+          "listed": "r04",
+          "shape": "extrude",
+          "on": null,
+          "group": "r04",
+          "role": "solid",
+          "rests_on": [
+            "field_front",
+            "field_back"
+          ]
+        },
+        {
+          "name": "ridge_02",
+          "listed": "r04",
+          "shape": "extrude",
+          "on": null,
+          "group": "r04",
+          "role": "solid",
+          "rests_on": [
+            "field_front",
+            "field_back"
+          ]
+        },
+        {
+          "name": "ridge_03",
+          "listed": "r04",
+          "shape": "extrude",
+          "on": null,
+          "group": "r04",
+          "role": "solid",
+          "rests_on": [
+            "field_front",
+            "field_back"
+          ]
+        },
+        {
+          "name": "ridge_04",
+          "listed": "r04",
+          "shape": "extrude",
+          "on": null,
+          "group": "r04",
+          "role": "solid",
+          "rests_on": [
+            "field_front",
+            "field_back"
+          ]
+        },
+        {
+          "name": "ridge_05",
+          "listed": "r04",
+          "shape": "extrude",
+          "on": null,
+          "group": "r04",
+          "role": "solid",
+          "rests_on": [
+            "field_front",
+            "field_back"
+          ]
+        },
+        {
+          "name": "ridge_06",
+          "listed": "r04",
+          "shape": "extrude",
+          "on": null,
+          "group": "r04",
+          "role": "solid",
+          "rests_on": [
+            "field_front",
+            "field_back"
+          ]
+        },
+        {
+          "name": "ridge_07",
+          "listed": "r04",
+          "shape": "extrude",
+          "on": null,
+          "group": "r04",
+          "role": "solid",
+          "rests_on": [
+            "field_front",
+            "field_back"
+          ]
+        },
+        {
+          "name": "putt_west_front",
+          "listed": "r06",
+          "shape": "box",
+          "on": "gablehead_west",
+          "group": "r06_west",
+          "role": "solid"
+        },
+        {
+          "name": "skew_west_front_1",
+          "listed": "r05",
+          "shape": "extrude",
+          "on": "gablehead_west",
+          "group": "r05_west",
+          "role": "solid"
+        },
+        {
+          "name": "skew_west_front_2",
+          "listed": "r05",
+          "shape": "extrude",
+          "on": "gablehead_west",
+          "group": "r05_west",
+          "role": "solid"
+        },
+        {
+          "name": "putt_west_back",
+          "listed": "r06",
+          "shape": "box",
+          "on": "gablehead_west",
+          "group": "r06_west",
+          "role": "solid"
+        },
+        {
+          "name": "skew_west_back_1",
+          "listed": "r05",
+          "shape": "extrude",
+          "on": "gablehead_west",
+          "group": "r05_west",
+          "role": "solid"
+        },
+        {
+          "name": "skew_west_back_2",
+          "listed": "r05",
+          "shape": "extrude",
+          "on": "gablehead_west",
+          "group": "r05_west",
+          "role": "solid"
+        },
+        {
+          "name": "putt_east_front",
+          "listed": "r06",
+          "shape": "box",
+          "on": "gablehead_east",
+          "group": "r06_east",
+          "role": "solid"
+        },
+        {
+          "name": "skew_east_front_1",
+          "listed": "r05",
+          "shape": "extrude",
+          "on": "gablehead_east",
+          "group": "r05_east",
+          "role": "solid"
+        },
+        {
+          "name": "skew_east_front_2",
+          "listed": "r05",
+          "shape": "extrude",
+          "on": "gablehead_east",
+          "group": "r05_east",
+          "role": "solid"
+        },
+        {
+          "name": "putt_east_back",
+          "listed": "r06",
+          "shape": "box",
+          "on": "gablehead_east",
+          "group": "r06_east",
+          "role": "solid"
+        },
+        {
+          "name": "skew_east_back_1",
+          "listed": "r05",
+          "shape": "extrude",
+          "on": "gablehead_east",
+          "group": "r05_east",
+          "role": "solid"
+        },
+        {
+          "name": "skew_east_back_2",
+          "listed": "r05",
+          "shape": "extrude",
+          "on": "gablehead_east",
+          "group": "r05_east",
+          "role": "solid"
+        },
+        {
+          "name": "stack_west",
+          "listed": "k01",
+          "shape": "box",
+          "on": "gablehead_west",
+          "group": "k01",
+          "role": "solid"
+        },
+        {
+          "name": "stackcope_west",
+          "listed": "k02",
+          "shape": "box",
+          "on": "stack_west",
+          "group": "k02",
+          "role": "solid"
+        },
+        {
+          "name": "pot_west_1",
+          "listed": "k03",
+          "shape": "lathe",
+          "on": "stackcope_west",
+          "group": "k03",
+          "role": "solid"
+        },
+        {
+          "name": "stack_east",
+          "listed": "k01",
+          "shape": "box",
+          "on": "gablehead_east",
+          "group": "k01",
+          "role": "solid"
+        },
+        {
+          "name": "stackcope_east",
+          "listed": "k02",
+          "shape": "box",
+          "on": "stack_east",
+          "group": "k02",
+          "role": "solid"
+        },
+        {
+          "name": "pot_east_1",
+          "listed": "k03",
+          "shape": "lathe",
+          "on": "stackcope_east",
+          "group": "k03",
+          "role": "solid"
+        },
+        {
+          "name": "pot_east_2",
+          "listed": "k03",
+          "shape": "lathe",
+          "on": "stackcope_east",
+          "group": "k03",
+          "role": "solid"
+        },
+        {
+          "name": "tang_front_1",
+          "listed": "g03",
+          "shape": "box",
+          "on": "deck_front",
+          "group": "g01_front",
+          "role": "solid"
+        },
+        {
+          "name": "hoop_front_1",
+          "listed": "g02",
+          "shape": "extrude",
+          "on": "tang_front_1",
+          "group": "g01_front",
+          "role": "solid"
+        },
+        {
+          "name": "tang_front_2",
+          "listed": "g03",
+          "shape": "box",
+          "on": "deck_front",
+          "group": "g01_front",
+          "role": "solid"
+        },
+        {
+          "name": "hoop_front_2",
+          "listed": "g02",
+          "shape": "extrude",
+          "on": "tang_front_2",
+          "group": "g01_front",
+          "role": "solid"
+        },
+        {
+          "name": "tang_front_3",
+          "listed": "g03",
+          "shape": "box",
+          "on": "deck_front",
+          "group": "g01_front",
+          "role": "solid"
+        },
+        {
+          "name": "hoop_front_3",
+          "listed": "g02",
+          "shape": "extrude",
+          "on": "tang_front_3",
+          "group": "g01_front",
+          "role": "solid"
+        },
+        {
+          "name": "tang_front_4",
+          "listed": "g03",
+          "shape": "box",
+          "on": "deck_front",
+          "group": "g01_front",
+          "role": "solid"
+        },
+        {
+          "name": "hoop_front_4",
+          "listed": "g02",
+          "shape": "extrude",
+          "on": "tang_front_4",
+          "group": "g01_front",
+          "role": "solid"
+        },
+        {
+          "name": "tang_front_5",
+          "listed": "g03",
+          "shape": "box",
+          "on": "deck_front",
+          "group": "g01_front",
+          "role": "solid"
+        },
+        {
+          "name": "hoop_front_5",
+          "listed": "g02",
+          "shape": "extrude",
+          "on": "tang_front_5",
+          "group": "g01_front",
+          "role": "solid"
+        },
+        {
+          "name": "tang_front_6",
+          "listed": "g03",
+          "shape": "box",
+          "on": "deck_front",
+          "group": "g01_front",
+          "role": "solid"
+        },
+        {
+          "name": "hoop_front_6",
+          "listed": "g02",
+          "shape": "extrude",
+          "on": "tang_front_6",
+          "group": "g01_front",
+          "role": "solid"
+        },
+        {
+          "name": "gutter_front",
+          "listed": "g01",
+          "shape": "extrude",
+          "on": null,
+          "group": "g01_front",
+          "role": "solid",
+          "rests_on": [
+            "hoop_front_1",
+            "hoop_front_2",
+            "hoop_front_3",
+            "hoop_front_4",
+            "hoop_front_5",
+            "hoop_front_6"
+          ]
+        },
+        {
+          "name": "pipe_front_1",
+          "listed": "p02",
+          "shape": "lathe",
+          "on": null,
+          "group": "p01_front",
+          "role": "solid",
+          "rests_on": [
+            "ear_front_1_l",
+            "ear_front_1_r"
+          ]
+        },
+        {
+          "name": "ear_front_1_l",
+          "listed": "p03",
+          "shape": "box",
+          "on": "wall_front",
+          "group": "p01_front",
+          "role": "solid"
+        },
+        {
+          "name": "ear_front_1_r",
+          "listed": "p03",
+          "shape": "box",
+          "on": "wall_front",
+          "group": "p01_front",
+          "role": "solid"
+        },
+        {
+          "name": "pipe_front_2",
+          "listed": "p02",
+          "shape": "lathe",
+          "on": "pipe_front_1",
+          "group": "p01_front",
+          "role": "solid"
+        },
+        {
+          "name": "shoe_front",
+          "listed": "p04",
+          "shape": "tube",
+          "on": "pipe_front_1",
+          "group": "p01_front",
+          "role": "solid"
+        },
+        {
+          "name": "neck_front",
+          "listed": "p05",
+          "shape": "tube",
+          "on": "pipe_front_2",
+          "group": "p01_front",
+          "role": "solid"
+        },
+        {
+          "name": "outlet_front",
+          "listed": "g04",
+          "shape": "lathe",
+          "on": "neck_front",
+          "group": "p01_front",
+          "role": "solid"
+        },
+        {
+          "name": "tang_back_1",
+          "listed": "g03",
+          "shape": "box",
+          "on": "deck_back",
+          "group": "g01_back",
+          "role": "solid"
+        },
+        {
+          "name": "hoop_back_1",
+          "listed": "g02",
+          "shape": "extrude",
+          "on": "tang_back_1",
+          "group": "g01_back",
+          "role": "solid"
+        },
+        {
+          "name": "tang_back_2",
+          "listed": "g03",
+          "shape": "box",
+          "on": "deck_back",
+          "group": "g01_back",
+          "role": "solid"
+        },
+        {
+          "name": "hoop_back_2",
+          "listed": "g02",
+          "shape": "extrude",
+          "on": "tang_back_2",
+          "group": "g01_back",
+          "role": "solid"
+        },
+        {
+          "name": "tang_back_3",
+          "listed": "g03",
+          "shape": "box",
+          "on": "deck_back",
+          "group": "g01_back",
+          "role": "solid"
+        },
+        {
+          "name": "hoop_back_3",
+          "listed": "g02",
+          "shape": "extrude",
+          "on": "tang_back_3",
+          "group": "g01_back",
+          "role": "solid"
+        },
+        {
+          "name": "tang_back_4",
+          "listed": "g03",
+          "shape": "box",
+          "on": "deck_back",
+          "group": "g01_back",
+          "role": "solid"
+        },
+        {
+          "name": "hoop_back_4",
+          "listed": "g02",
+          "shape": "extrude",
+          "on": "tang_back_4",
+          "group": "g01_back",
+          "role": "solid"
+        },
+        {
+          "name": "tang_back_5",
+          "listed": "g03",
+          "shape": "box",
+          "on": "deck_back",
+          "group": "g01_back",
+          "role": "solid"
+        },
+        {
+          "name": "hoop_back_5",
+          "listed": "g02",
+          "shape": "extrude",
+          "on": "tang_back_5",
+          "group": "g01_back",
+          "role": "solid"
+        },
+        {
+          "name": "tang_back_6",
+          "listed": "g03",
+          "shape": "box",
+          "on": "deck_back",
+          "group": "g01_back",
+          "role": "solid"
+        },
+        {
+          "name": "hoop_back_6",
+          "listed": "g02",
+          "shape": "extrude",
+          "on": "tang_back_6",
+          "group": "g01_back",
+          "role": "solid"
+        },
+        {
+          "name": "gutter_back",
+          "listed": "g01",
+          "shape": "extrude",
+          "on": null,
+          "group": "g01_back",
+          "role": "solid",
+          "rests_on": [
+            "hoop_back_1",
+            "hoop_back_2",
+            "hoop_back_3",
+            "hoop_back_4",
+            "hoop_back_5",
+            "hoop_back_6"
+          ]
+        },
+        {
+          "name": "pipe_back_1",
+          "listed": "p02",
+          "shape": "lathe",
+          "on": null,
+          "group": "p01_back",
+          "role": "solid",
+          "rests_on": [
+            "ear_back_1_l",
+            "ear_back_1_r"
+          ]
+        },
+        {
+          "name": "ear_back_1_l",
+          "listed": "p03",
+          "shape": "box",
+          "on": "wall_back",
+          "group": "p01_back",
+          "role": "solid"
+        },
+        {
+          "name": "ear_back_1_r",
+          "listed": "p03",
+          "shape": "box",
+          "on": "wall_back",
+          "group": "p01_back",
+          "role": "solid"
+        },
+        {
+          "name": "pipe_back_2",
+          "listed": "p02",
+          "shape": "lathe",
+          "on": "pipe_back_1",
+          "group": "p01_back",
+          "role": "solid"
+        },
+        {
+          "name": "shoe_back",
+          "listed": "p04",
+          "shape": "tube",
+          "on": "pipe_back_1",
+          "group": "p01_back",
+          "role": "solid"
+        },
+        {
+          "name": "neck_back",
+          "listed": "p05",
+          "shape": "tube",
+          "on": "pipe_back_2",
+          "group": "p01_back",
+          "role": "solid"
+        },
+        {
+          "name": "outlet_back",
+          "listed": "g04",
+          "shape": "lathe",
+          "on": "neck_back",
+          "group": "p01_back",
+          "role": "solid"
+        }
+      ],
+      "uses": [],
+      "holds": [],
+      "seats": [],
+      "mounts": [],
+      "done": "A small shore cottage in random rubble: dressed quoins, margins, sills and lintels, three sash windows to the sea and a small one at the back, a slate roof with real slates at the eaves, a stone ridge, skews and putts, a stack with clay pots on each gable, cast-iron gutters and downpipes.",
+      "size_class": "piece",
+      "measured": {
+        "kind": "house",
+        "zones": [
+          "d"
+        ],
+        "snap": "free",
+        "foot": {
+          "w": 14.276,
+          "d": 8.219
+        },
+        "bounds": {
+          "X0": -4.138,
+          "X1": 10.138,
+          "Z0": -0.782,
+          "Z1": 7.437
+        },
+        "heights": {
+          "top": 14.0544
+        },
+        "surfaces": [],
+        "slots": [
+          "Clay",
+          "Glass",
+          "Iron",
+          "PaintedWood",
+          "Rubble",
+          "Slate",
+          "Stone"
+        ],
+        "tris": 123696,
+        "export": {
+          "position_bits": null
+        },
+        "hosts": [
+          "wall_front",
+          "wall_back",
+          "wall_west",
+          "wall_east"
+        ]
+      },
+      "view": {
+        "nearest_m": 0.43,
+        "why": "The take's camera from 24.5 s to 38.83 s, every quarter second (route.ts lateCamera, coast/SIZES.md): the nearest eye comes 0.43 m from the wall beside the threshold (the 38.83 s eye), measured on the built parts.",
+        "hidden": [
+          "bottom"
+        ],
+        "hidden_why": "it stands on the quay",
+        "farthest_m": 19.7,
+        "farthest_why": "the farthest point of the piece from any of those eyes, measured on the built parts"
+      }
+    },
+    "Door": {
+      "frame": {
+        "axes": "gltf",
+        "origin": "as Quay's"
+      },
+      "recipe": {
+        "kind": "assembly",
+        "source": "bars/02-letter/models/coast/coast_cottage_build.py: no model-kit bar covers a door; built from the assembly rules"
+      },
+      "listed": [
+        {
+          "id": "d01",
+          "text": "The door's frame: two posts 70 x 100 mm and an 87 mm head, standing 15 mm proud of the leaf",
+          "source": "A choice. The posts stand on the wall beside the threshold. Fixed to the margins, bonded. min_thickness is the post.",
+          "min_thickness": 0.07,
+          "held": "bonded"
+        },
+        {
+          "id": "d02",
+          "text": "A plank door: boards 25 mm with V joints on the outside, 0.913 x 1.95 m, 52 mm over the step",
+          "source": "Ledged and braced doors are 25 to 32 mm thick (Building Conservation, early timber doors); the opening and the gap are the code's (DOOR). Hung on its straps, bonded. min_thickness is a board.",
+          "min_thickness": 0.021,
+          "held": "bonded"
+        },
+        {
+          "id": "d03",
+          "text": "Three ledges on the inside, 150 x 25 mm",
+          "source": "Building Conservation, early timber doors. Nailed, bonded.",
+          "min_thickness": 0.025,
+          "held": "bonded"
+        },
+        {
+          "id": "d04",
+          "text": "Hinge knuckles on pins in the hinge post, 18 mm",
+          "source": "A choice. Bonded.",
+          "min_thickness": 0.018,
+          "held": "bonded"
+        },
+        {
+          "id": "d05",
+          "text": "Strap hinges along the outer face, 40 to 24 mm, 5 mm thick",
+          "source": "A choice. Bolted, bonded.",
+          "min_thickness": 0.005,
+          "held": "bonded"
+        },
+        {
+          "id": "d06",
+          "text": "A latch handle cast in one: a backplate and a grip on two feet standing off it",
+          "source": "A choice. Screwed, bonded.",
+          "min_thickness": 0.004,
+          "held": "bonded"
+        }
+      ],
+      "parts": [
+        {
+          "name": "post_left",
+          "listed": "d01",
+          "shape": "box",
+          "on": null,
+          "group": "d01",
+          "role": "solid"
+        },
+        {
+          "name": "post_right",
+          "listed": "d01",
+          "shape": "box",
+          "on": null,
+          "group": "d01",
+          "role": "solid"
+        },
+        {
+          "name": "frame_head",
+          "listed": "d01",
+          "shape": "box",
+          "on": null,
+          "group": "d01",
+          "role": "solid",
+          "rests_on": [
+            "post_left",
+            "post_right"
+          ]
+        },
+        {
+          "name": "knuckle_1",
+          "listed": "d04",
+          "shape": "lathe",
+          "on": "post_left",
+          "group": "d04",
+          "role": "solid"
+        },
+        {
+          "name": "strap_1",
+          "listed": "d05",
+          "shape": "box",
+          "on": "knuckle_1",
+          "group": "d05",
+          "role": "solid"
+        },
+        {
+          "name": "knuckle_2",
+          "listed": "d04",
+          "shape": "lathe",
+          "on": "post_left",
+          "group": "d04",
+          "role": "solid"
+        },
+        {
+          "name": "strap_2",
+          "listed": "d05",
+          "shape": "box",
+          "on": "knuckle_2",
+          "group": "d05",
+          "role": "solid"
+        },
+        {
+          "name": "leaf",
+          "listed": "d02",
+          "shape": "extrude",
+          "on": null,
+          "group": "d02",
+          "role": "solid",
+          "rests_on": [
+            "strap_1",
+            "strap_2"
+          ]
+        },
+        {
+          "name": "ledge_1",
+          "listed": "d03",
+          "shape": "box",
+          "on": "leaf",
+          "group": "d03",
+          "role": "solid"
+        },
+        {
+          "name": "ledge_2",
+          "listed": "d03",
+          "shape": "box",
+          "on": "leaf",
+          "group": "d03",
+          "role": "solid"
+        },
+        {
+          "name": "ledge_3",
+          "listed": "d03",
+          "shape": "box",
+          "on": "leaf",
+          "group": "d03",
+          "role": "solid"
+        },
+        {
+          "name": "latch_plate",
+          "listed": "d06",
+          "shape": "box",
+          "on": "leaf",
+          "group": "d06",
+          "role": "solid"
+        },
+        {
+          "name": "latch_handle",
+          "listed": "d06",
+          "shape": "box",
+          "on": "latch_plate",
+          "group": "d06",
+          "role": "solid"
+        }
+      ],
+      "uses": [],
+      "holds": [],
+      "seats": [],
+      "mounts": [],
+      "done": "A ledged plank door in its frame with two strap hinges and a thumb latch, 52 mm clear of the threshold.",
+      "size_class": "piece",
+      "measured": {
+        "kind": "door",
+        "zones": [
+          "d"
+        ],
+        "snap": "free",
+        "foot": {
+          "w": 2.422,
+          "d": 0.299
+        },
+        "bounds": {
+          "X0": -1.211,
+          "X1": 1.211,
+          "Z0": -0.1035,
+          "Z1": 0.1955
+        },
+        "heights": {
+          "top": 4.8
+        },
+        "surfaces": [],
+        "slots": [
+          "Iron",
+          "PaintedWood"
+        ],
+        "tris": 1136,
+        "export": {
+          "position_bits": null
+        },
+        "hosts": [
+          "post_left",
+          "post_right"
+        ]
+      },
+      "view": {
+        "nearest_m": 0.0334,
+        "why": "The take's camera from 24.5 s to 38.83 s, every quarter second (route.ts lateCamera, coast/SIZES.md): the nearest eye comes 0.0334 m from the leaf's foot (the 38.83 s eye), measured on the built parts.",
+        "hidden": [
+          "back"
+        ],
+        "hidden_why": "its inside faces the room, which the page draws from its own scene",
+        "farthest_m": 18.1,
+        "farthest_why": "the farthest point of the piece from any of those eyes, measured on the built parts"
+      }
+    }
+  }
+}

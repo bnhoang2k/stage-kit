@@ -1,0 +1,95 @@
+{
+  "file": "weeds_atlas.webp",
+  "bytes": 39546,
+  "size_px": [
+    512,
+    512
+  ],
+  "sources": [
+    {
+      "polyhaven_id": "weed_plant_02",
+      "name": "Weed Plant 02",
+      "authors": {
+        "Rob Tuytel": "Photography",
+        "Rico Cilliers": "Modeling"
+      },
+      "licence": "CC0",
+      "licence_url": "https://polyhaven.com/license",
+      "page": "https://polyhaven.com/a/weed_plant_02",
+      "api": "https://api.polyhaven.com/files/weed_plant_02",
+      "source_files": {
+        "gltf": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/weed_plant_02/weed_plant_02_1k.gltf",
+        "bin": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/weed_plant_02/weed_plant_02.bin",
+        "diffuse": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/weed_plant_02/weed_plant_02_diff_1k.jpg"
+      }
+    },
+    {
+      "polyhaven_id": "nettle_plant",
+      "name": "Nettle Plant",
+      "authors": {
+        "Rob Tuytel": "Photography",
+        "Rico Cilliers": "modeling"
+      },
+      "licence": "CC0",
+      "licence_url": "https://polyhaven.com/license",
+      "page": "https://polyhaven.com/a/nettle_plant",
+      "api": "https://api.polyhaven.com/files/nettle_plant",
+      "source_files": {
+        "gltf": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/nettle_plant/nettle_plant_1k.gltf",
+        "bin": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/nettle_plant/nettle_plant.bin",
+        "diffuse": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/nettle_plant/nettle_plant_diff_1k.jpg"
+      }
+    },
+    {
+      "polyhaven_id": "dandelion_01",
+      "name": "Dandelion 01",
+      "authors": {
+        "Rob Tuytel": "Photography",
+        "Rico Cilliers": "Modeling"
+      },
+      "licence": "CC0",
+      "licence_url": "https://polyhaven.com/license",
+      "page": "https://polyhaven.com/a/dandelion_01",
+      "api": "https://api.polyhaven.com/files/dandelion_01",
+      "source_files": {
+        "gltf": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/dandelion_01/dandelion_01_1k.gltf",
+        "bin": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/dandelion_01/dandelion_01.bin",
+        "diffuse": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/dandelion_01/dandelion_01_diff_1k.jpg"
+      }
+    },
+    {
+      "polyhaven_id": "moss_01",
+      "name": "Moss 01",
+      "authors": {
+        "Rob Tuytel": "All"
+      },
+      "licence": "CC0",
+      "licence_url": "https://polyhaven.com/license",
+      "page": "https://polyhaven.com/a/moss_01",
+      "api": "https://api.polyhaven.com/files/moss_01",
+      "source_files": {
+        "gltf": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/moss_01/moss_01_1k.gltf",
+        "bin": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/moss_01/moss_01.bin",
+        "diffuse": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/moss_01/moss_01_diff_1k.jpg"
+      }
+    }
+  ],
+  "fetched": "2026-12-10",
+  "made_by": "pack/islands.py (each plant's UV triangles rasterised into a mask at its diffuse's size, so the diffuse's padding never keys in), pack/comps.py (the keyed leaves labelled and boxed), pack/atlas.py (tufts composed from the cut leaves at 4x, reduced premultiplied, cell sides faded over 8 px, colour bled into the clear texels; Python's random.Random(7) for the leaves' jitter, at build only); WebP quality 88, alpha lossless",
+  "layout": "row 0 (rows 0-255 of the picture): tall tufts T0-T3, 128 px wide; row 1 (256-383): short tufts S0-S3; rows 2 and 3 (384-511): scatter cells of 64 px, F0-F5 then P0-P5",
+  "cells": {
+    "T0": "dandelion rosette (dandelion_01 leaves)",
+    "T1": "nettle: two stems with leaves along them (nettle_plant leaves; the stems drawn)",
+    "T2": "dock-like broad leaves (weed_plant_02)",
+    "T3": "moss and fern-like sprigs (moss_01)",
+    "S0": "a row of small moss sprigs (moss_01)",
+    "S1": "a small dandelion (dandelion_01)",
+    "S2": "nettle seedlings (nettle_plant)",
+    "S3": "moss sprigs, taller (moss_01)",
+    "F0-F5": "fallen leaves: leaves cut from the four plants, browned and darkened",
+    "P0-P5": "litter drawn by the script: a sheet of paper with unreadable grey dashes, a plain paper scrap, a faded red and a faded blue wrapper with no print, three cigarette ends and a bottle cap, a buff card scrap"
+  },
+  "cells_uv": "scene/props.ts ATLAS: u0, v0, du, dv (three flips the picture on load, so v = 1 - row / 512). The tufts' cells are cut to the plant (3 px over its top, 2 px each side of its widest leaf, centred on its foot), so a tuft's height in the scene is the plant's",
+  "alpha": "coverage: the shader keeps it with alpha to coverage and scales alpha up by 0.22 a mip level (scene/coded.ts propMaterial, cards), so a far tuft keeps its body instead of thinning to nothing",
+  "used_by": "scene/props.ts makeProps (the Weeds surface): 39 tufts as crossed pairs (4 triangles each) and 27 flat leaves and scraps"
+}

@@ -1,0 +1,14 @@
+{
+  "file": "plate.webp",
+  "bytes": 4828,
+  "size_px": [
+    256,
+    128
+  ],
+  "source": "hand-made by pack/plate.py: no photograph or third-party picture",
+  "name_on_it": "TALLOW WYND, an invented name; checked against lists of the Old Town's closes and wynds and found on no Edinburgh street",
+  "lettering": "DejaVu Sans Bold (Bitstream Vera licence, free to embed in a picture), squeezed to 80%, baked into the picture; no font loads at runtime",
+  "layout": "top half: the street name plate, black on off-white enamel inside a black rule; bottom left (0-31 x 64-127): a white patch the plain prop pieces sample; bottom right: the painted numbers 7, 9, 11 and 8 in 56 px cells from x 32 (scene/props.ts PLATE_UV)",
+  "licence": "CC0 (made for this bar)",
+  "used_by": "scene/props.ts makeProps (the Plate surface): the name plate on house 125's corner, the house number by its door, the bins' painted numbers, and the plain pieces (shoes, scraper, the plate's edge)"
+}

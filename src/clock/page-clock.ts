@@ -1,7 +1,6 @@
 /**
- * Longest step one frame may advance, seconds. src: motion-kit v0.5.0, knob `scroll.maxStep` (`dist/src/core/knob-values.js`, base 0.05;
- * `kinds/scroll/dials.json`, `maxStepMs: 50`). motion-kit's `realClockGap` gives each value a one-frame budget of 4 seek frames
- * (`BUDGET_MARGIN` in `dist/src/gate/self-checks.js`: "a 50 ms cap passes"), so a page on this clock passes it.
+ * Longest step one frame may advance, seconds: 50 ms, about three frames at 60 Hz. One slow frame then moves the scene by at most this much, and a
+ * seeked page on this clock stays inside motion-kit's one-frame gap budget.
  */
 export const MAX_DT = 0.05;
 
@@ -14,21 +13,36 @@ export type PageClock = {
   advance(realDt: number): number;
   /** Set `t` directly. Used when seeking. */
   set(t: number): void;
+  /**
+   * A film's video holds the time: while set, `t` is that time (read at once), and `advance` returns its clamped step but does not move
+   * `t`, so live frames never move the clock. `follow(null)` lets go: `t` stays where it stands and `advance` moves it again.
+   */
+  follow(seconds: number | null): void;
+  /** True while a `follow` holds the clock. */
+  readonly following: boolean;
 };
 
 export function createPageClock(): PageClock {
   let t = 0;
+  let held = false;
   return {
     get t() {
       return t;
     },
+    get following() {
+      return held;
+    },
     advance(realDt) {
       const dt = Math.min(MAX_DT, Math.max(0, realDt));
-      t += dt;
+      if (!held) t += dt;
       return dt;
     },
     set(next) {
       t = next;
+    },
+    follow(seconds) {
+      held = seconds !== null;
+      if (seconds !== null) t = seconds;
     },
   };
 }

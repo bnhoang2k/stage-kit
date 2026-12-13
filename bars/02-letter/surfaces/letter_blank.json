@@ -1,0 +1,9 @@
+{
+  "name": "letter_blank",
+  "metres": 0.2159,
+  "repeat": false,
+  "seed": 1,
+  "size": 1024,
+  "aspect": 1.2939453125,
+  "kit": "0.1.2"
+}

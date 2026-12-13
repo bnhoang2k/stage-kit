@@ -1,7 +1,7 @@
 import type { Check, GateCtx } from "./check.js";
 import { FRAME_WAIT_MS, NoFrameError, waitFrames } from "./check.js";
 
-/** src: spec "Checks", `first-frame-spike`: "under 3 times the median frame". */
+/** The first frame must be under 3 times the median frame. */
 const TIMES = 3;
 
 /** src: `test/pages/warm.test.ts` `walkIn`: 40 quiet frames before the view comes in, and 40 after it. */
@@ -141,7 +141,7 @@ export async function walk(ctx: GateCtx): Promise<{ entries: Entry[]; seen: numb
 /**
  * Passes when the first frame after a view enters the window is under 3 times the steady frame (the median of the frames the stage drew after the
  * entry, `steadyAfter`) and no new program was built as it came in (two separate failure lines). The page runs with the live scheduler on, so the
- * stage warms a view before it comes in (the spec's fault is a scene that builds a material only when it first draws live). A view in the first
+ * stage warms a view before it comes in (the fault this check catches is a scene that builds a material only when it first draws live). A view in the first
  * window at load never enters, so with no view outside it the check is `n/a`.
  */
 export const check: Check = {

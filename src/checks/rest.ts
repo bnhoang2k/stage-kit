@@ -2,10 +2,10 @@ import type { Check } from "./check.js";
 import { FRAME_WAIT_MS, playLog, waitFrames } from "./check.js";
 import { SCROLL_SETTLE } from "../stage/idle.js";
 
-/** src: motion-kit v0.5.0 `loopStopsAtRest` (`dist/src/gate/kind-gate.js`): "0 rAF callbacks in the second after rest". */
+/** The window after rest in which no rAF callback may run, ms (motion-kit's own rest check uses the same second). */
 export const REST_WINDOW_MS = 1000;
 
-/** src: motion-kit v0.5.0 `waitForRest` (`dist/src/gate/kind-gate.js`): rest is 3 reads in a row with nothing moving, 50 ms apart. */
+/** Rest is 3 reads in a row with nothing moving, 50 ms apart. */
 const REST_READS = 3;
 const READ_MS = 50;
 

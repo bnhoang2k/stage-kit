@@ -1,6 +1,6 @@
 {
   "name": "stage-kit",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "The frame layer on three.js: one canvas, one clock, one finishing pass.",
   "private": true,
   "type": "module",
@@ -19,7 +19,8 @@
     "./embed": { "types": "./dist/src/embed.d.ts", "import": "./dist/src/embed.js" }
   },
   "scripts": {
-    "build": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\" && tsc -p tsconfig.build.json",
+    "build": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\" && tsc -p tsconfig.build.json && node dist/src/cli/stage-kit.js film-hash",
+    "film": "stage-kit film bars/02-letter/index.html --look take && stage-kit film bars/02-letter/index.html --look kit-sun",
     "test": "vitest run",
     "typecheck": "tsc -p tsconfig.json",
     "test:pages": "pnpm build && vitest run -c vitest.pages.config.ts",

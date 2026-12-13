@@ -15,6 +15,7 @@ export { createStage } from "./stage/stage.js";
 export { createPageAnimations } from "./stage/page-anims.js";
 export type { PageAnimations, PageAnimationsOptions } from "./stage/page-anims.js";
 export type { ActorHandle, Arriving, PlayerHandle, PlayerHooks, Stage, StageOptions, ViewHandle } from "./stage/stage.js";
+export type { FilmHandle, FilmOpts } from "./stage/film-run.js";
 export { createRandom, seedOf } from "./stage/random.js";
 export { createInputLog, logNavigation } from "./stage/input-log.js";
 export type { InputEvent, InputLog } from "./stage/input-log.js";

@@ -1,0 +1,592 @@
+{
+  "nodes": [
+    {
+      "name": "Sweetgum_A/Branches",
+      "parent": "Sweetgum_A",
+      "translation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "mesh": "Sweetgum_A/Branches"
+    },
+    {
+      "name": "Sweetgum_A/Leaders",
+      "parent": "Sweetgum_A",
+      "translation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "mesh": "Sweetgum_A/Leaders"
+    },
+    {
+      "name": "Sweetgum_A/Leaves_Leaf",
+      "parent": "Sweetgum_A",
+      "translation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "mesh": "Sweetgum_A/Leaves_Leaf"
+    },
+    {
+      "name": "Sweetgum_A/Shoots",
+      "parent": "Sweetgum_A",
+      "translation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "mesh": "Sweetgum_A/Shoots"
+    },
+    {
+      "name": "Sweetgum_A/Trunk_Roots",
+      "parent": "Sweetgum_A",
+      "translation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "mesh": "Sweetgum_A/Trunk_Roots"
+    },
+    {
+      "name": "Sweetgum_A/Twigs",
+      "parent": "Sweetgum_A",
+      "translation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "mesh": "Sweetgum_A/Twigs"
+    },
+    {
+      "name": "Sweetgum_A",
+      "parent": null,
+      "translation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "mesh": null
+    },
+    {
+      "name": "Sweetgum_A_Cards/Branches",
+      "parent": "Sweetgum_A_Cards",
+      "translation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "mesh": "Sweetgum_A_Cards/Branches"
+    },
+    {
+      "name": "Sweetgum_A_Cards/Cards_Leaf",
+      "parent": "Sweetgum_A_Cards",
+      "translation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "mesh": "Sweetgum_A_Cards/Cards_Leaf"
+    },
+    {
+      "name": "Sweetgum_A_Cards/Leaders",
+      "parent": "Sweetgum_A_Cards",
+      "translation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "mesh": "Sweetgum_A_Cards/Leaders"
+    },
+    {
+      "name": "Sweetgum_A_Cards/Shoots",
+      "parent": "Sweetgum_A_Cards",
+      "translation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "mesh": "Sweetgum_A_Cards/Shoots"
+    },
+    {
+      "name": "Sweetgum_A_Cards/Trunk_Roots",
+      "parent": "Sweetgum_A_Cards",
+      "translation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "mesh": "Sweetgum_A_Cards/Trunk_Roots"
+    },
+    {
+      "name": "Sweetgum_A_Cards/Twigs",
+      "parent": "Sweetgum_A_Cards",
+      "translation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "mesh": "Sweetgum_A_Cards/Twigs"
+    },
+    {
+      "name": "Sweetgum_A_Cards",
+      "parent": null,
+      "translation": [
+        24.0,
+        0.0,
+        0.0
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "mesh": null
+    },
+    {
+      "name": "Sweetgum_B/Branches",
+      "parent": "Sweetgum_B",
+      "translation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "mesh": "Sweetgum_B/Branches"
+    },
+    {
+      "name": "Sweetgum_B/Leaders",
+      "parent": "Sweetgum_B",
+      "translation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "mesh": "Sweetgum_B/Leaders"
+    },
+    {
+      "name": "Sweetgum_B/Leaves_Leaf",
+      "parent": "Sweetgum_B",
+      "translation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "mesh": "Sweetgum_B/Leaves_Leaf"
+    },
+    {
+      "name": "Sweetgum_B/Shoots",
+      "parent": "Sweetgum_B",
+      "translation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "mesh": "Sweetgum_B/Shoots"
+    },
+    {
+      "name": "Sweetgum_B/Trunk_Roots",
+      "parent": "Sweetgum_B",
+      "translation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "mesh": "Sweetgum_B/Trunk_Roots"
+    },
+    {
+      "name": "Sweetgum_B/Twigs",
+      "parent": "Sweetgum_B",
+      "translation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "mesh": "Sweetgum_B/Twigs"
+    },
+    {
+      "name": "Sweetgum_B",
+      "parent": null,
+      "translation": [
+        12.0,
+        0.0,
+        0.0
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "mesh": null
+    },
+    {
+      "name": "Sweetgum_B_Cards/Branches",
+      "parent": "Sweetgum_B_Cards",
+      "translation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "mesh": "Sweetgum_B_Cards/Branches"
+    },
+    {
+      "name": "Sweetgum_B_Cards/Cards_Leaf",
+      "parent": "Sweetgum_B_Cards",
+      "translation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "mesh": "Sweetgum_B_Cards/Cards_Leaf"
+    },
+    {
+      "name": "Sweetgum_B_Cards/Leaders",
+      "parent": "Sweetgum_B_Cards",
+      "translation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "mesh": "Sweetgum_B_Cards/Leaders"
+    },
+    {
+      "name": "Sweetgum_B_Cards/Shoots",
+      "parent": "Sweetgum_B_Cards",
+      "translation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "mesh": "Sweetgum_B_Cards/Shoots"
+    },
+    {
+      "name": "Sweetgum_B_Cards/Trunk_Roots",
+      "parent": "Sweetgum_B_Cards",
+      "translation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "mesh": "Sweetgum_B_Cards/Trunk_Roots"
+    },
+    {
+      "name": "Sweetgum_B_Cards/Twigs",
+      "parent": "Sweetgum_B_Cards",
+      "translation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "mesh": "Sweetgum_B_Cards/Twigs"
+    },
+    {
+      "name": "Sweetgum_B_Cards",
+      "parent": null,
+      "translation": [
+        36.0,
+        0.0,
+        0.0
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "mesh": null
+    }
+  ]
+}

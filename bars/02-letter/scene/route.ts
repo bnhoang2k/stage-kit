@@ -49,6 +49,12 @@ export const PIPE: V[] = [
   [LANE_X, -10.15, -41.0],
 ];
 export const MOUTH: V = [LANE_X, -8.47, END_Z];
+/** The lane's plan across x (street.ts lays its slabs from these; the lane floor's shader, coded.ts LANE, reads the same): the setts from
+ * ROAD to the gutter, the gutter's two edges, the pavement from the gutter to the landing house's wall (KERB) and on to HOUSE_BACK, where
+ * the lane houses past the landing house stand back. LANE_NEAR_Z: where the lane starts, toward the town's middle. */
+export const LANE_PLAN = { road: -4.45, gutter: [LANE_X - 0.35, LANE_X + 0.35] as const, kerb: -1.9, houseBack: -1.5, nearZ: -15 } as const;
+/** The end wall's coping: its foot, over the culvert's middle (the wall's face runs up to MOUTH y + 1.0). */
+export const COPE_Y = MOUTH[1] + 1.0;
 // ---- the coast (D to F) and the room behind its door (G). Here the letter is life size: 2.316 units a metre. ----
 export const SEA_Y = -10.6; // the stream's and the sea's rest level
 export const SILL = -10.25; // the quay, the doorstep and the room's floor

@@ -1,0 +1,1472 @@
+{
+  "pack": "coast_bank",
+  "units_per_metre": 2.3,
+  "pieces": {
+    "Outlet": {
+      "frame": {
+        "axes": "gltf",
+        "origin": "the brook's middle line (coast x -2.6) at the head wall's back plane (coast z -41, OUTLET), at coast height 0; +z inland, toward the town"
+      },
+      "recipe": {
+        "kind": "assembly",
+        "source": "bars/02-letter/models/coast/coast_bank_build.py: no model-kit bar covers a culvert's head wall; built from the assembly rules"
+      },
+      "listed": [
+        {
+          "id": "o01",
+          "text": "The head wall: random rubble 0.45 m thick across the brook's top end, its back on the culvert's plane, a round bore clear of the pipe",
+          "source": "A small masonry headwall at a culvert outlet (coast/SIZES.md section 6). The bore is PIPE_R plus 22 mm; the back is the plane z -41 (OUTLET), so nothing stands behind it. min_thickness is the rubble over the ring.",
+          "min_thickness": 0.12
+        },
+        {
+          "id": "o02",
+          "text": "The arch ring: 13 cut voussoirs round the bore, 0.15 m deep on the face and 0.25 m into the wall",
+          "source": "A ring of cut stones round a culvert's mouth; a semicircular ring needs a span-to-thickness under 20 (APTI Practice Point 22), so 0.15 m over a 0.52 m bore is ample. Bedded, bonded. min_thickness is the ring's depth.",
+          "min_thickness": 0.15,
+          "held": "bonded"
+        },
+        {
+          "id": "o03",
+          "text": "Coping stones on the wall: 0.12 m thick, overhanging the face and ends 40 mm with a drip, their tops weathered to the front",
+          "source": "A choice, as the quay's copings (coast/SIZES.md section 4). Bedded, bonded. min_thickness is the coping's thickness.",
+          "min_thickness": 0.12,
+          "held": "bonded"
+        },
+        {
+          "id": "o04",
+          "text": "Lime mortar filling each joint of the ring, its face struck 3 mm back from the stones' faces",
+          "source": "An arch's joints are mortared; an open joint would let light through the ring. Bonded to the wall. min_thickness is the joint's width less two free sides.",
+          "min_thickness": 0.007,
+          "held": "bonded"
+        }
+      ],
+      "parts": [
+        {
+          "name": "wall",
+          "listed": "o01",
+          "shape": "box",
+          "on": null,
+          "group": "o01",
+          "role": "solid"
+        },
+        {
+          "name": "vous_01",
+          "listed": "o02",
+          "shape": "box",
+          "on": "wall",
+          "group": "o02",
+          "role": "solid"
+        },
+        {
+          "name": "vous_02",
+          "listed": "o02",
+          "shape": "box",
+          "on": "wall",
+          "group": "o02",
+          "role": "solid"
+        },
+        {
+          "name": "vous_03",
+          "listed": "o02",
+          "shape": "box",
+          "on": "wall",
+          "group": "o02",
+          "role": "solid"
+        },
+        {
+          "name": "vous_04",
+          "listed": "o02",
+          "shape": "box",
+          "on": "wall",
+          "group": "o02",
+          "role": "solid"
+        },
+        {
+          "name": "vous_05",
+          "listed": "o02",
+          "shape": "box",
+          "on": "wall",
+          "group": "o02",
+          "role": "solid"
+        },
+        {
+          "name": "vous_06",
+          "listed": "o02",
+          "shape": "box",
+          "on": "wall",
+          "group": "o02",
+          "role": "solid"
+        },
+        {
+          "name": "vous_07",
+          "listed": "o02",
+          "shape": "box",
+          "on": "wall",
+          "group": "o02",
+          "role": "solid"
+        },
+        {
+          "name": "vous_08",
+          "listed": "o02",
+          "shape": "box",
+          "on": "wall",
+          "group": "o02",
+          "role": "solid"
+        },
+        {
+          "name": "vous_09",
+          "listed": "o02",
+          "shape": "box",
+          "on": "wall",
+          "group": "o02",
+          "role": "solid"
+        },
+        {
+          "name": "vous_10",
+          "listed": "o02",
+          "shape": "box",
+          "on": "wall",
+          "group": "o02",
+          "role": "solid"
+        },
+        {
+          "name": "vous_11",
+          "listed": "o02",
+          "shape": "box",
+          "on": "wall",
+          "group": "o02",
+          "role": "solid"
+        },
+        {
+          "name": "vous_12",
+          "listed": "o02",
+          "shape": "box",
+          "on": "wall",
+          "group": "o02",
+          "role": "solid"
+        },
+        {
+          "name": "vous_13",
+          "listed": "o02",
+          "shape": "box",
+          "on": "wall",
+          "group": "o02",
+          "role": "solid"
+        },
+        {
+          "name": "mortar_01",
+          "listed": "o04",
+          "shape": "box",
+          "on": "wall",
+          "group": "o04",
+          "role": "solid"
+        },
+        {
+          "name": "mortar_02",
+          "listed": "o04",
+          "shape": "box",
+          "on": "wall",
+          "group": "o04",
+          "role": "solid"
+        },
+        {
+          "name": "mortar_03",
+          "listed": "o04",
+          "shape": "box",
+          "on": "wall",
+          "group": "o04",
+          "role": "solid"
+        },
+        {
+          "name": "mortar_04",
+          "listed": "o04",
+          "shape": "box",
+          "on": "wall",
+          "group": "o04",
+          "role": "solid"
+        },
+        {
+          "name": "mortar_05",
+          "listed": "o04",
+          "shape": "box",
+          "on": "wall",
+          "group": "o04",
+          "role": "solid"
+        },
+        {
+          "name": "mortar_06",
+          "listed": "o04",
+          "shape": "box",
+          "on": "wall",
+          "group": "o04",
+          "role": "solid"
+        },
+        {
+          "name": "mortar_07",
+          "listed": "o04",
+          "shape": "box",
+          "on": "wall",
+          "group": "o04",
+          "role": "solid"
+        },
+        {
+          "name": "mortar_08",
+          "listed": "o04",
+          "shape": "box",
+          "on": "wall",
+          "group": "o04",
+          "role": "solid"
+        },
+        {
+          "name": "mortar_09",
+          "listed": "o04",
+          "shape": "box",
+          "on": "wall",
+          "group": "o04",
+          "role": "solid"
+        },
+        {
+          "name": "mortar_10",
+          "listed": "o04",
+          "shape": "box",
+          "on": "wall",
+          "group": "o04",
+          "role": "solid"
+        },
+        {
+          "name": "mortar_11",
+          "listed": "o04",
+          "shape": "box",
+          "on": "wall",
+          "group": "o04",
+          "role": "solid"
+        },
+        {
+          "name": "mortar_12",
+          "listed": "o04",
+          "shape": "box",
+          "on": "wall",
+          "group": "o04",
+          "role": "solid"
+        },
+        {
+          "name": "mortar_13",
+          "listed": "o04",
+          "shape": "box",
+          "on": "wall",
+          "group": "o04",
+          "role": "solid"
+        },
+        {
+          "name": "cope_1",
+          "listed": "o03",
+          "shape": "box",
+          "on": "wall",
+          "group": "o03",
+          "role": "solid"
+        },
+        {
+          "name": "cope_2",
+          "listed": "o03",
+          "shape": "box",
+          "on": "wall",
+          "group": "o03",
+          "role": "solid"
+        },
+        {
+          "name": "cope_3",
+          "listed": "o03",
+          "shape": "box",
+          "on": "wall",
+          "group": "o03",
+          "role": "solid"
+        },
+        {
+          "name": "cope_4",
+          "listed": "o03",
+          "shape": "box",
+          "on": "wall",
+          "group": "o03",
+          "role": "solid"
+        }
+      ],
+      "uses": [],
+      "holds": [],
+      "seats": [],
+      "mounts": [],
+      "done": "A small rubble head wall across the brook's top end with a ring of 13 cut voussoirs round the culvert's bore, mortar in every joint, and four coping stones, its back on the culvert's plane.",
+      "size_class": "piece",
+      "measured": {
+        "kind": "headwall",
+        "zones": [
+          "d"
+        ],
+        "snap": "free",
+        "foot": {
+          "w": 7.384,
+          "d": 1.127
+        },
+        "bounds": {
+          "X0": -3.692,
+          "X1": 3.692,
+          "Z0": -1.127,
+          "Z1": 0.0
+        },
+        "heights": {
+          "top": -8.653
+        },
+        "surfaces": [],
+        "slots": [
+          "Rubble",
+          "Stone"
+        ],
+        "tris": 14636,
+        "export": {
+          "position_bits": null
+        },
+        "hosts": [
+          "wall"
+        ]
+      },
+      "view": {
+        "nearest_m": 0.2567,
+        "why": "The take's camera from 24.5 s to 38.83 s, every quarter second (route.ts lateCamera, coast/SIZES.md): the nearest eye comes 0.2567 m from the bore (the 25.0 s eye, coming out of the pipe), measured on the built parts.",
+        "hidden": [
+          "front"
+        ],
+        "hidden_why": "its +z side is the culvert's plane: the town's pipe meets it there, and nothing of the coast stands behind it",
+        "farthest_m": 22.0,
+        "farthest_why": "the farthest point of the piece from any of those eyes, measured on the built parts"
+      }
+    },
+    "BankWest": {
+      "frame": {
+        "axes": "gltf",
+        "origin": "the brook's middle line (coast x -2.6) at the head wall's back plane (coast z -41, OUTLET), at coast height 0; +z inland, toward the town"
+      },
+      "recipe": {
+        "kind": "assembly",
+        "source": "bars/02-letter/models/coast/coast_bank_build.py: the brook's west bank; no model-kit bar covers a bank; built from the assembly rules"
+      },
+      "listed": [
+        {
+          "id": "b01",
+          "text": "Water-worn stones from pebbles (25 mm) to boulders (0.42 m) at the toe, in the water, on the spill and on the spit; some cut high over their widest level, so they show only a low dome",
+          "source": "The Udden-Wentworth grain sizes (coast/SIZES.md section 6). Each is bedded in the bank's soil, part buried by design, so the soil holds it, not its resting face: bonded. In the water each lies in the land the page's height field draws. min_thickness is the smallest stone's height.",
+          "min_thickness": 0.006,
+          "held": "bonded"
+        },
+        {
+          "id": "b03",
+          "text": "The bank's soil: the cut face under the brow, the spill down to the water and under it, and the low shingle spit the bank lowers into at the brook's mouth",
+          "source": "An undercut bank whose overhang is held by the turf's roots; the failed overhang spills to the toe and shields it (Bank erosion, River bank failure, coast/SIZES.md section 6). Lies on the land. min_thickness is its thinnest at the waterline.",
+          "min_thickness": 0.03
+        },
+        {
+          "id": "b04",
+          "text": "The turf: the field's sod rising over the bank's brow and rolling over its edge, cut and overhanging in some stretches, draped down the slope in others",
+          "source": "Turf roots lie in the top 5 to 15 cm (CSIRO pasture roots; NC State Extension), so the sod holds a lip over the eroded soil. Lies on the land and on the soil. min_thickness is its depth over the seam.",
+          "min_thickness": 0.05
+        },
+        {
+          "id": "b05",
+          "text": "Fine roots hanging from the turf's underside under each overhang, 2 to 4 mm thick, up to 0.15 m long",
+          "source": "Grass and herb roots exposed by an undercut bank. Grown into the turf: bonded. min_thickness is the tip's diameter.",
+          "min_thickness": 0.0012,
+          "held": "bonded"
+        },
+        {
+          "id": "b08",
+          "text": "Clods of soil fallen from the cut face onto the spill, 30 to 80 mm",
+          "source": "A slumping face drops soil in clods at its foot (Bank erosion). Each has settled into the wet spill, so the soil holds it: bonded. min_thickness is the smallest clod's height.",
+          "min_thickness": 0.006,
+          "held": "bonded"
+        }
+      ],
+      "parts": [
+        {
+          "name": "turf_w",
+          "listed": "b04",
+          "shape": "box",
+          "on": null,
+          "group": "b04",
+          "role": "solid"
+        },
+        {
+          "name": "soil_w",
+          "listed": "b03",
+          "shape": "box",
+          "on": null,
+          "group": "b03",
+          "role": "solid"
+        },
+        {
+          "name": "root_w_001",
+          "listed": "b05",
+          "shape": "box",
+          "on": "turf_w",
+          "group": "b05",
+          "role": "solid"
+        },
+        {
+          "name": "root_w_002",
+          "listed": "b05",
+          "shape": "box",
+          "on": "turf_w",
+          "group": "b05",
+          "role": "solid"
+        },
+        {
+          "name": "root_w_003",
+          "listed": "b05",
+          "shape": "box",
+          "on": "turf_w",
+          "group": "b05",
+          "role": "solid"
+        },
+        {
+          "name": "root_w_004",
+          "listed": "b05",
+          "shape": "box",
+          "on": "turf_w",
+          "group": "b05",
+          "role": "solid"
+        },
+        {
+          "name": "root_w_005",
+          "listed": "b05",
+          "shape": "box",
+          "on": "turf_w",
+          "group": "b05",
+          "role": "solid"
+        },
+        {
+          "name": "root_w_006",
+          "listed": "b05",
+          "shape": "box",
+          "on": "turf_w",
+          "group": "b05",
+          "role": "solid"
+        },
+        {
+          "name": "root_w_007",
+          "listed": "b05",
+          "shape": "box",
+          "on": "turf_w",
+          "group": "b05",
+          "role": "solid"
+        },
+        {
+          "name": "root_w_008",
+          "listed": "b05",
+          "shape": "box",
+          "on": "turf_w",
+          "group": "b05",
+          "role": "solid"
+        },
+        {
+          "name": "root_w_009",
+          "listed": "b05",
+          "shape": "box",
+          "on": "turf_w",
+          "group": "b05",
+          "role": "solid"
+        },
+        {
+          "name": "root_w_010",
+          "listed": "b05",
+          "shape": "box",
+          "on": "turf_w",
+          "group": "b05",
+          "role": "solid"
+        },
+        {
+          "name": "root_w_011",
+          "listed": "b05",
+          "shape": "box",
+          "on": "turf_w",
+          "group": "b05",
+          "role": "solid"
+        },
+        {
+          "name": "stone_w_001",
+          "listed": "b01",
+          "shape": "box",
+          "on": "soil_w",
+          "group": "b01",
+          "role": "solid"
+        },
+        {
+          "name": "stone_w_002",
+          "listed": "b01",
+          "shape": "box",
+          "on": "soil_w",
+          "group": "b01",
+          "role": "solid"
+        },
+        {
+          "name": "stone_w_003",
+          "listed": "b01",
+          "shape": "box",
+          "on": "soil_w",
+          "group": "b01",
+          "role": "solid"
+        },
+        {
+          "name": "stone_w_004",
+          "listed": "b01",
+          "shape": "box",
+          "on": "soil_w",
+          "group": "b01",
+          "role": "solid"
+        },
+        {
+          "name": "stone_w_005",
+          "listed": "b01",
+          "shape": "box",
+          "on": "soil_w",
+          "group": "b01",
+          "role": "solid"
+        },
+        {
+          "name": "stone_w_006",
+          "listed": "b01",
+          "shape": "box",
+          "on": "soil_w",
+          "group": "b01",
+          "role": "solid"
+        },
+        {
+          "name": "stone_w_007",
+          "listed": "b01",
+          "shape": "box",
+          "on": "soil_w",
+          "group": "b01",
+          "role": "solid"
+        },
+        {
+          "name": "stone_w_008",
+          "listed": "b01",
+          "shape": "box",
+          "on": "soil_w",
+          "group": "b01",
+          "role": "solid"
+        },
+        {
+          "name": "stone_w_009",
+          "listed": "b01",
+          "shape": "box",
+          "on": "soil_w",
+          "group": "b01",
+          "role": "solid"
+        },
+        {
+          "name": "stone_w_010",
+          "listed": "b01",
+          "shape": "box",
+          "on": "soil_w",
+          "group": "b01",
+          "role": "solid"
+        },
+        {
+          "name": "stone_w_011",
+          "listed": "b01",
+          "shape": "box",
+          "on": "soil_w",
+          "group": "b01",
+          "role": "solid"
+        },
+        {
+          "name": "stone_w_012",
+          "listed": "b01",
+          "shape": "box",
+          "on": "soil_w",
+          "group": "b01",
+          "role": "solid"
+        },
+        {
+          "name": "stone_w_013",
+          "listed": "b01",
+          "shape": "box",
+          "on": "soil_w",
+          "group": "b01",
+          "role": "solid"
+        },
+        {
+          "name": "stone_w_014",
+          "listed": "b01",
+          "shape": "box",
+          "on": "soil_w",
+          "group": "b01",
+          "role": "solid"
+        },
+        {
+          "name": "stone_w_015",
+          "listed": "b01",
+          "shape": "box",
+          "on": "soil_w",
+          "group": "b01",
+          "role": "solid"
+        },
+        {
+          "name": "stone_w_016",
+          "listed": "b01",
+          "shape": "box",
+          "on": "soil_w",
+          "group": "b01",
+          "role": "solid"
+        },
+        {
+          "name": "stone_w_017",
+          "listed": "b01",
+          "shape": "box",
+          "on": "soil_w",
+          "group": "b01",
+          "role": "solid"
+        },
+        {
+          "name": "stone_w_018",
+          "listed": "b01",
+          "shape": "box",
+          "on": "soil_w",
+          "group": "b01",
+          "role": "solid"
+        },
+        {
+          "name": "stone_w_019",
+          "listed": "b01",
+          "shape": "box",
+          "on": "soil_w",
+          "group": "b01",
+          "role": "solid"
+        },
+        {
+          "name": "stone_w_020",
+          "listed": "b01",
+          "shape": "box",
+          "on": "soil_w",
+          "group": "b01",
+          "role": "solid"
+        },
+        {
+          "name": "stone_w_021",
+          "listed": "b01",
+          "shape": "box",
+          "on": "soil_w",
+          "group": "b01",
+          "role": "solid"
+        },
+        {
+          "name": "stone_w_022",
+          "listed": "b01",
+          "shape": "box",
+          "on": "soil_w",
+          "group": "b01",
+          "role": "solid"
+        },
+        {
+          "name": "stone_w_023",
+          "listed": "b01",
+          "shape": "box",
+          "on": "soil_w",
+          "group": "b01",
+          "role": "solid"
+        },
+        {
+          "name": "stone_w_024",
+          "listed": "b01",
+          "shape": "box",
+          "on": "soil_w",
+          "group": "b01",
+          "role": "solid"
+        },
+        {
+          "name": "stone_w_025",
+          "listed": "b01",
+          "shape": "box",
+          "on": "soil_w",
+          "group": "b01",
+          "role": "solid"
+        },
+        {
+          "name": "stone_w_026",
+          "listed": "b01",
+          "shape": "box",
+          "on": "soil_w",
+          "group": "b01",
+          "role": "solid"
+        },
+        {
+          "name": "stone_w_027",
+          "listed": "b01",
+          "shape": "box",
+          "on": "soil_w",
+          "group": "b01",
+          "role": "solid"
+        },
+        {
+          "name": "stone_w_028",
+          "listed": "b01",
+          "shape": "box",
+          "on": "soil_w",
+          "group": "b01",
+          "role": "solid"
+        },
+        {
+          "name": "stone_w_029",
+          "listed": "b01",
+          "shape": "box",
+          "on": "soil_w",
+          "group": "b01",
+          "role": "solid"
+        },
+        {
+          "name": "stone_w_030",
+          "listed": "b01",
+          "shape": "box",
+          "on": "soil_w",
+          "group": "b01",
+          "role": "solid"
+        },
+        {
+          "name": "stone_w_031",
+          "listed": "b01",
+          "shape": "box",
+          "on": "soil_w",
+          "group": "b01",
+          "role": "solid"
+        },
+        {
+          "name": "stone_w_032",
+          "listed": "b01",
+          "shape": "box",
+          "on": "soil_w",
+          "group": "b01",
+          "role": "solid"
+        },
+        {
+          "name": "stone_w_033",
+          "listed": "b01",
+          "shape": "box",
+          "on": null,
+          "group": "b01",
+          "role": "solid"
+        },
+        {
+          "name": "stone_w_034",
+          "listed": "b01",
+          "shape": "box",
+          "on": null,
+          "group": "b01",
+          "role": "solid"
+        },
+        {
+          "name": "stone_w_035",
+          "listed": "b01",
+          "shape": "box",
+          "on": null,
+          "group": "b01",
+          "role": "solid"
+        },
+        {
+          "name": "stone_w_036",
+          "listed": "b01",
+          "shape": "box",
+          "on": null,
+          "group": "b01",
+          "role": "solid"
+        },
+        {
+          "name": "stone_w_037",
+          "listed": "b01",
+          "shape": "box",
+          "on": null,
+          "group": "b01",
+          "role": "solid"
+        },
+        {
+          "name": "stone_w_038",
+          "listed": "b01",
+          "shape": "box",
+          "on": "soil_w",
+          "group": "b01",
+          "role": "solid"
+        },
+        {
+          "name": "clod_w_01",
+          "listed": "b08",
+          "shape": "box",
+          "on": "soil_w",
+          "group": "b08",
+          "role": "solid"
+        },
+        {
+          "name": "clod_w_02",
+          "listed": "b08",
+          "shape": "box",
+          "on": "soil_w",
+          "group": "b08",
+          "role": "solid"
+        }
+      ],
+      "uses": [],
+      "holds": [],
+      "seats": [],
+      "mounts": [],
+      "done": "The brook's west bank from the head wall to the mouth: turf rolling over an uneven brow, a cut soil face with roots, soil spilling to the water, stones of many sizes at the toe and in the water, and a shingle spit sloping under the sea.",
+      "size_class": "piece",
+      "measured": {
+        "kind": "bank",
+        "zones": [
+          "d"
+        ],
+        "snap": "free",
+        "foot": {
+          "w": 2.8902,
+          "d": 36.465
+        },
+        "bounds": {
+          "X0": -4.9502,
+          "X1": -2.06,
+          "Z0": -37.6,
+          "Z1": -1.135
+        },
+        "heights": {
+          "top": -9.2763
+        },
+        "surfaces": [],
+        "slots": [
+          "BrookStone",
+          "Root",
+          "Soil",
+          "Turf"
+        ],
+        "tris": 136058,
+        "export": {
+          "position_bits": null
+        },
+        "hosts": [
+          "turf_w",
+          "soil_w",
+          "stone_w_033",
+          "stone_w_034",
+          "stone_w_035",
+          "stone_w_036",
+          "stone_w_037"
+        ]
+      },
+      "view": {
+        "nearest_m": 0.91,
+        "why": "The take's camera from 24.5 s to 38.83 s, every quarter second (route.ts lateCamera, coast/SIZES.md): the nearest eye comes 0.91 m from the west bank's toe, measured on the built parts.",
+        "farthest_m": 21.6,
+        "farthest_why": "the farthest point of the piece from any of those eyes, measured on the built parts"
+      },
+      "outlined": false,
+      "outlined_why": "the kit coast's page (scene/kitcoast.ts) draws its packs as lit materials with no outline pass, so no drawn line can dash or flip on this piece"
+    },
+    "BankEast": {
+      "frame": {
+        "axes": "gltf",
+        "origin": "the brook's middle line (coast x -2.6) at the head wall's back plane (coast z -41, OUTLET), at coast height 0; +z inland, toward the town"
+      },
+      "recipe": {
+        "kind": "assembly",
+        "source": "bars/02-letter/models/coast/coast_bank_build.py: the brook's east bank; no model-kit bar covers a bank; built from the assembly rules"
+      },
+      "listed": [
+        {
+          "id": "b01",
+          "text": "Water-worn stones from pebbles (25 mm) to boulders (0.42 m) at the toe, in the water, on the spill and on the spit; some cut high over their widest level, so they show only a low dome",
+          "source": "The Udden-Wentworth grain sizes (coast/SIZES.md section 6). Each is bedded in the bank's soil, part buried by design, so the soil holds it, not its resting face: bonded. In the water each lies in the land the page's height field draws. min_thickness is the smallest stone's height.",
+          "min_thickness": 0.006,
+          "held": "bonded"
+        },
+        {
+          "id": "b03",
+          "text": "The bank's soil: the cut face under the brow, the spill down to the water and under it, and the low shingle spit the bank lowers into at the brook's mouth",
+          "source": "An undercut bank whose overhang is held by the turf's roots; the failed overhang spills to the toe and shields it (Bank erosion, River bank failure, coast/SIZES.md section 6). Lies on the land. min_thickness is its thinnest at the waterline.",
+          "min_thickness": 0.03
+        },
+        {
+          "id": "b04",
+          "text": "The turf: the field's sod rising over the bank's brow and rolling over its edge, cut and overhanging in some stretches, draped down the slope in others",
+          "source": "Turf roots lie in the top 5 to 15 cm (CSIRO pasture roots; NC State Extension), so the sod holds a lip over the eroded soil. Lies on the land and on the soil. min_thickness is its depth over the seam.",
+          "min_thickness": 0.05
+        },
+        {
+          "id": "b05",
+          "text": "Fine roots hanging from the turf's underside under each overhang, 2 to 4 mm thick, up to 0.15 m long",
+          "source": "Grass and herb roots exposed by an undercut bank. Grown into the turf: bonded. min_thickness is the tip's diameter.",
+          "min_thickness": 0.0012,
+          "held": "bonded"
+        },
+        {
+          "id": "b08",
+          "text": "Clods of soil fallen from the cut face onto the spill, 30 to 80 mm",
+          "source": "A slumping face drops soil in clods at its foot (Bank erosion). Each has settled into the wet spill, so the soil holds it: bonded. min_thickness is the smallest clod's height.",
+          "min_thickness": 0.006,
+          "held": "bonded"
+        }
+      ],
+      "parts": [
+        {
+          "name": "turf_e",
+          "listed": "b04",
+          "shape": "box",
+          "on": null,
+          "group": "b04",
+          "role": "solid"
+        },
+        {
+          "name": "soil_e",
+          "listed": "b03",
+          "shape": "box",
+          "on": null,
+          "group": "b03",
+          "role": "solid"
+        },
+        {
+          "name": "root_e_001",
+          "listed": "b05",
+          "shape": "box",
+          "on": "turf_e",
+          "group": "b05",
+          "role": "solid"
+        },
+        {
+          "name": "root_e_002",
+          "listed": "b05",
+          "shape": "box",
+          "on": "turf_e",
+          "group": "b05",
+          "role": "solid"
+        },
+        {
+          "name": "root_e_003",
+          "listed": "b05",
+          "shape": "box",
+          "on": "turf_e",
+          "group": "b05",
+          "role": "solid"
+        },
+        {
+          "name": "root_e_004",
+          "listed": "b05",
+          "shape": "box",
+          "on": "turf_e",
+          "group": "b05",
+          "role": "solid"
+        },
+        {
+          "name": "root_e_005",
+          "listed": "b05",
+          "shape": "box",
+          "on": "turf_e",
+          "group": "b05",
+          "role": "solid"
+        },
+        {
+          "name": "root_e_006",
+          "listed": "b05",
+          "shape": "box",
+          "on": "turf_e",
+          "group": "b05",
+          "role": "solid"
+        },
+        {
+          "name": "root_e_007",
+          "listed": "b05",
+          "shape": "box",
+          "on": "turf_e",
+          "group": "b05",
+          "role": "solid"
+        },
+        {
+          "name": "root_e_008",
+          "listed": "b05",
+          "shape": "box",
+          "on": "turf_e",
+          "group": "b05",
+          "role": "solid"
+        },
+        {
+          "name": "root_e_009",
+          "listed": "b05",
+          "shape": "box",
+          "on": "turf_e",
+          "group": "b05",
+          "role": "solid"
+        },
+        {
+          "name": "root_e_010",
+          "listed": "b05",
+          "shape": "box",
+          "on": "turf_e",
+          "group": "b05",
+          "role": "solid"
+        },
+        {
+          "name": "root_e_011",
+          "listed": "b05",
+          "shape": "box",
+          "on": "turf_e",
+          "group": "b05",
+          "role": "solid"
+        },
+        {
+          "name": "root_e_012",
+          "listed": "b05",
+          "shape": "box",
+          "on": "turf_e",
+          "group": "b05",
+          "role": "solid"
+        },
+        {
+          "name": "stone_e_001",
+          "listed": "b01",
+          "shape": "box",
+          "on": "soil_e",
+          "group": "b01",
+          "role": "solid"
+        },
+        {
+          "name": "stone_e_002",
+          "listed": "b01",
+          "shape": "box",
+          "on": "soil_e",
+          "group": "b01",
+          "role": "solid"
+        },
+        {
+          "name": "stone_e_003",
+          "listed": "b01",
+          "shape": "box",
+          "on": "soil_e",
+          "group": "b01",
+          "role": "solid"
+        },
+        {
+          "name": "stone_e_004",
+          "listed": "b01",
+          "shape": "box",
+          "on": "soil_e",
+          "group": "b01",
+          "role": "solid"
+        },
+        {
+          "name": "stone_e_005",
+          "listed": "b01",
+          "shape": "box",
+          "on": "soil_e",
+          "group": "b01",
+          "role": "solid"
+        },
+        {
+          "name": "stone_e_006",
+          "listed": "b01",
+          "shape": "box",
+          "on": "soil_e",
+          "group": "b01",
+          "role": "solid"
+        },
+        {
+          "name": "stone_e_007",
+          "listed": "b01",
+          "shape": "box",
+          "on": null,
+          "group": "b01",
+          "role": "solid"
+        },
+        {
+          "name": "stone_e_008",
+          "listed": "b01",
+          "shape": "box",
+          "on": "soil_e",
+          "group": "b01",
+          "role": "solid"
+        },
+        {
+          "name": "stone_e_009",
+          "listed": "b01",
+          "shape": "box",
+          "on": "soil_e",
+          "group": "b01",
+          "role": "solid"
+        },
+        {
+          "name": "stone_e_010",
+          "listed": "b01",
+          "shape": "box",
+          "on": "soil_e",
+          "group": "b01",
+          "role": "solid"
+        },
+        {
+          "name": "stone_e_011",
+          "listed": "b01",
+          "shape": "box",
+          "on": "soil_e",
+          "group": "b01",
+          "role": "solid"
+        },
+        {
+          "name": "stone_e_012",
+          "listed": "b01",
+          "shape": "box",
+          "on": "soil_e",
+          "group": "b01",
+          "role": "solid"
+        },
+        {
+          "name": "stone_e_013",
+          "listed": "b01",
+          "shape": "box",
+          "on": "soil_e",
+          "group": "b01",
+          "role": "solid"
+        },
+        {
+          "name": "stone_e_014",
+          "listed": "b01",
+          "shape": "box",
+          "on": "soil_e",
+          "group": "b01",
+          "role": "solid"
+        },
+        {
+          "name": "stone_e_015",
+          "listed": "b01",
+          "shape": "box",
+          "on": "soil_e",
+          "group": "b01",
+          "role": "solid"
+        },
+        {
+          "name": "stone_e_016",
+          "listed": "b01",
+          "shape": "box",
+          "on": "soil_e",
+          "group": "b01",
+          "role": "solid"
+        },
+        {
+          "name": "stone_e_017",
+          "listed": "b01",
+          "shape": "box",
+          "on": null,
+          "group": "b01",
+          "role": "solid"
+        },
+        {
+          "name": "stone_e_018",
+          "listed": "b01",
+          "shape": "box",
+          "on": "soil_e",
+          "group": "b01",
+          "role": "solid"
+        },
+        {
+          "name": "stone_e_019",
+          "listed": "b01",
+          "shape": "box",
+          "on": "soil_e",
+          "group": "b01",
+          "role": "solid"
+        },
+        {
+          "name": "stone_e_020",
+          "listed": "b01",
+          "shape": "box",
+          "on": "soil_e",
+          "group": "b01",
+          "role": "solid"
+        },
+        {
+          "name": "stone_e_021",
+          "listed": "b01",
+          "shape": "box",
+          "on": "soil_e",
+          "group": "b01",
+          "role": "solid"
+        },
+        {
+          "name": "stone_e_022",
+          "listed": "b01",
+          "shape": "box",
+          "on": "soil_e",
+          "group": "b01",
+          "role": "solid"
+        },
+        {
+          "name": "stone_e_023",
+          "listed": "b01",
+          "shape": "box",
+          "on": "soil_e",
+          "group": "b01",
+          "role": "solid"
+        },
+        {
+          "name": "stone_e_024",
+          "listed": "b01",
+          "shape": "box",
+          "on": "soil_e",
+          "group": "b01",
+          "role": "solid"
+        },
+        {
+          "name": "stone_e_025",
+          "listed": "b01",
+          "shape": "box",
+          "on": "soil_e",
+          "group": "b01",
+          "role": "solid"
+        },
+        {
+          "name": "stone_e_026",
+          "listed": "b01",
+          "shape": "box",
+          "on": "soil_e",
+          "group": "b01",
+          "role": "solid"
+        },
+        {
+          "name": "stone_e_027",
+          "listed": "b01",
+          "shape": "box",
+          "on": "soil_e",
+          "group": "b01",
+          "role": "solid"
+        },
+        {
+          "name": "stone_e_028",
+          "listed": "b01",
+          "shape": "box",
+          "on": "soil_e",
+          "group": "b01",
+          "role": "solid"
+        },
+        {
+          "name": "stone_e_029",
+          "listed": "b01",
+          "shape": "box",
+          "on": "soil_e",
+          "group": "b01",
+          "role": "solid"
+        },
+        {
+          "name": "stone_e_030",
+          "listed": "b01",
+          "shape": "box",
+          "on": "soil_e",
+          "group": "b01",
+          "role": "solid"
+        }
+      ],
+      "uses": [],
+      "holds": [],
+      "seats": [],
+      "mounts": [],
+      "done": "The brook's east bank from the head wall to the mouth: turf rolling over an uneven brow, a cut soil face with roots, soil spilling to the water, stones of many sizes at the toe and in the water, and a shingle spit sloping under the sea.",
+      "size_class": "piece",
+      "measured": {
+        "kind": "bank",
+        "zones": [
+          "d"
+        ],
+        "snap": "free",
+        "foot": {
+          "w": 2.4787,
+          "d": 36.065
+        },
+        "bounds": {
+          "X0": 2.06,
+          "X1": 4.5387,
+          "Z0": -37.2,
+          "Z1": -1.135
+        },
+        "heights": {
+          "top": -9.2088
+        },
+        "surfaces": [],
+        "slots": [
+          "BrookStone",
+          "Root",
+          "Soil",
+          "Turf"
+        ],
+        "tris": 104196,
+        "export": {
+          "position_bits": null
+        },
+        "hosts": [
+          "turf_e",
+          "soil_e",
+          "stone_e_007",
+          "stone_e_017"
+        ]
+      },
+      "view": {
+        "nearest_m": 0.91,
+        "why": "The take's camera from 24.5 s to 38.83 s, every quarter second (route.ts lateCamera, coast/SIZES.md): the nearest eye comes 0.91 m from the east bank's toe, measured on the built parts.",
+        "farthest_m": 21.2,
+        "farthest_why": "the farthest point of the piece from any of those eyes, measured on the built parts"
+      },
+      "outlined": false,
+      "outlined_why": "the kit coast's page (scene/kitcoast.ts) draws its packs as lit materials with no outline pass, so no drawn line can dash or flip on this piece"
+    },
+    "QuayToe": {
+      "frame": {
+        "axes": "gltf",
+        "origin": "the brook's middle line (coast x -2.6) at the head wall's back plane (coast z -41, OUTLET), at coast height 0; +z inland, toward the town"
+      },
+      "recipe": {
+        "kind": "assembly",
+        "source": "bars/02-letter/models/coast/coast_bank_build.py: the quay's rubble toe; no model-kit bar covers rock armour; built from the assembly rules"
+      },
+      "listed": [
+        {
+          "id": "t01",
+          "text": "Large rough stones, 0.4 to 1 m, bedded on the sea bed along the quay's sea face and its ends, their tops 8 to 18 cm over the still water",
+          "source": "A toe of rock at the foot of a harbour wall shields it from scour (CIRIA Rock Manual, chapter 6; coast/SIZES.md section 6). Lies on the sea bed. min_thickness is the smallest stone's height.",
+          "min_thickness": 0.3
+        }
+      ],
+      "parts": [
+        {
+          "name": "toe_01",
+          "listed": "t01",
+          "shape": "box",
+          "on": null,
+          "group": "t01",
+          "role": "solid"
+        },
+        {
+          "name": "toe_02",
+          "listed": "t01",
+          "shape": "box",
+          "on": null,
+          "group": "t01",
+          "role": "solid"
+        },
+        {
+          "name": "toe_03",
+          "listed": "t01",
+          "shape": "box",
+          "on": null,
+          "group": "t01",
+          "role": "solid"
+        },
+        {
+          "name": "toe_04",
+          "listed": "t01",
+          "shape": "box",
+          "on": null,
+          "group": "t01",
+          "role": "solid"
+        },
+        {
+          "name": "toe_05",
+          "listed": "t01",
+          "shape": "box",
+          "on": null,
+          "group": "t01",
+          "role": "solid"
+        },
+        {
+          "name": "toe_06",
+          "listed": "t01",
+          "shape": "box",
+          "on": null,
+          "group": "t01",
+          "role": "solid"
+        },
+        {
+          "name": "toe_07",
+          "listed": "t01",
+          "shape": "box",
+          "on": null,
+          "group": "t01",
+          "role": "solid"
+        },
+        {
+          "name": "toe_08",
+          "listed": "t01",
+          "shape": "box",
+          "on": null,
+          "group": "t01",
+          "role": "solid"
+        },
+        {
+          "name": "toe_09",
+          "listed": "t01",
+          "shape": "box",
+          "on": null,
+          "group": "t01",
+          "role": "solid"
+        },
+        {
+          "name": "toe_10",
+          "listed": "t01",
+          "shape": "box",
+          "on": null,
+          "group": "t01",
+          "role": "solid"
+        }
+      ],
+      "uses": [],
+      "holds": [],
+      "seats": [],
+      "mounts": [],
+      "done": "Large rough stones bedded along the foot of the quay's sea face and its two ends, clear of the letter's way up the quay.",
+      "size_class": "piece",
+      "measured": {
+        "kind": "toe",
+        "zones": [
+          "d"
+        ],
+        "snap": "free",
+        "foot": {
+          "w": 18.1621,
+          "d": 4.7036
+        },
+        "bounds": {
+          "X0": 1.4102,
+          "X1": 19.5723,
+          "Z0": -43.4103,
+          "Z1": -38.7066
+        },
+        "heights": {
+          "top": -10.1928
+        },
+        "surfaces": [],
+        "slots": [
+          "BrookStone"
+        ],
+        "tris": 576,
+        "export": {
+          "position_bits": null
+        },
+        "hosts": [
+          "toe_01",
+          "toe_02",
+          "toe_03",
+          "toe_04",
+          "toe_05",
+          "toe_06",
+          "toe_07",
+          "toe_08",
+          "toe_09",
+          "toe_10"
+        ]
+      },
+      "view": {
+        "nearest_m": 0.43,
+        "why": "The take's camera from 24.5 s to 38.83 s, every quarter second (route.ts lateCamera, coast/SIZES.md): the nearest eye comes 0.43 m from a stone of the toe, measured on the built parts.",
+        "farthest_m": 20.7,
+        "farthest_why": "the farthest point of the piece from any of those eyes, measured on the built parts"
+      },
+      "outlined": false,
+      "outlined_why": "the kit coast's page (scene/kitcoast.ts) draws its packs as lit materials with no outline pass, so no drawn line can dash or flip on this piece"
+    }
+  }
+}

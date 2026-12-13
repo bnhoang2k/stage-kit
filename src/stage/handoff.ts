@@ -3,9 +3,9 @@ import { DEFAULT_GRADE, mergeGrade } from "../finish/stock.js";
 import type * as THREE from "three";
 import { drawCopy } from "./copy.js";
 
-// src: a frame-by-frame study of a reference slide deck, its motion section: advance() during a transition sets b.speed = 3.5.
+// advance() during a transition sets speed = 3.5.
 export const SPEED_UP = 3.5;
-// src: same study: "A reverse transition runs at dur*0.55 with p mirrored."
+// A reverse transition runs at dur*0.55 with p mirrored.
 export const REVERSE_SCALE = 0.55;
 
 /**
@@ -67,7 +67,7 @@ export function createRunCore(dur: number, deliver: () => void): RunCore {
       }
       speed = SPEED_UP;
       if (dir === -1) {
-        // src: the same study: an interruption is acceleration, never a skip or a dropped input. A press in a reverse run
+        // An interruption is acceleration, never a skip or a dropped input. A press in a reverse run
         // turns it forward again from the same p and queues nothing: the run itself is the step.
         dir = 1;
         u = 1 - u;
@@ -210,11 +210,14 @@ export type Handoffs = {
   /** Drops the run of a view that is gone. */
   drop(at: string): void;
   state(): { id: string; at: string; p: number; dir: 1 | -1; queued: number; active: boolean; dur: number }[];
+  /** Where the run of view `at` stands, seconds (`p * dur`), or null when the view has none. Allocates nothing: a film reads it every live frame. */
+  seconds(at: string): number | null;
   /**
    * True when no run changes its picture: every run has ended (a pinned run is active) and the side it draws alone is a still, a page side, or a
-   * scene whose last `update` answered `same`. The stage sleeps only while this holds.
+   * scene whose last `update` answered `same`. The stage sleeps only while this holds. The run of view `skip` is left out (a film's view while the
+   * video rests: the run is held and changes nothing).
    */
-  quiet(): boolean;
+  quiet(skip?: string): boolean;
 };
 
 export function createHandoffs(host: HandoffHost): Handoffs {
@@ -391,8 +394,13 @@ export function createHandoffs(host: HandoffHost): Handoffs {
     drop(at) {
       runs.delete(at);
     },
-    quiet: () =>
+    seconds(at) {
+      const e = runs.get(at);
+      return e ? e.core.p * e.def.dur : null;
+    },
+    quiet: (skip) =>
       [...runs.values()].every((e) => {
+        if (e.at === skip) return true;
         if (e.core.active) return false;
         const i = e.core.p >= 1 ? 1 : 0;
         const side = i === 1 ? e.to : e.from;

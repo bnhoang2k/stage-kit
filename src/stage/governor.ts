@@ -1,28 +1,26 @@
 // The adaptive resolution governor: it watches the frame time and steps the render scale down when frames run slow,
 // and back up when they run fast for long enough. It is pure: it reads no clock. The stage hands it each frame's length.
-// src: a frame-by-frame study of a reference slide deck: its adaptive resolution governor, and its frame loop with dt clamp,
-// hidden-tab and spike guards.
 
 export const GOVERNOR = {
-  /** Weight of a new frame in the average: rt = rt * 0.94 + dt * 0.06. src: the deck study. */
+  /** Weight of a new frame in the average: rt = rt * 0.94 + dt * 0.06. */
   ema: 0.06,
-  /** Step down when the average is above this, ms. src: the deck study, "rt > 21 ms". */
+  /** Step down when the average is above this, ms. */
   down: 21,
-  /** Step up only while the average is under this, ms. src: the deck study, "under 18.5 ms". */
+  /** Step up only while the average is under this, ms. */
   up: 18.5,
-  /** Seconds of frames under `up` before a step up. src: the deck study, "5 s of frames under 18.5 ms". */
+  /** Seconds of frames under `up` before a step up. */
   upAfter: 5,
-  /** Render scales, largest first. src: the deck study, "J=[1,.84,.7,.58]". */
+  /** Render scales, largest first. */
   scales: [1, 0.84, 0.7, 0.58],
-  /** Step-ups allowed from one level. src: the deck study, "limited to 3 retries per level". */
+  /** Step-ups allowed from one level. */
   maxRetries: 3,
-  /** Milliseconds a level must have lasted before a step down. src: the deck study, "after 1200 ms". */
+  /** Milliseconds a level must have lasted before a step down. */
   downAfter: 1200,
-  /** Milliseconds a level must have lasted before a step up. src: the deck study, "with 6 s elapsed". */
+  /** Milliseconds a level must have lasted before a step up. */
   upElapsed: 6000,
-  /** The average after any step, in milliseconds. src: the deck study, "resets the average to 14". */
+  /** The average after any step, in milliseconds. */
   resetAvg: 14,
-  /** A frame longer than this many milliseconds is ignored. src: the deck study, "ignores ... frames over 200 ms". */
+  /** A frame longer than this many milliseconds is ignored. */
   ignoreOver: 200,
 } as const;
 

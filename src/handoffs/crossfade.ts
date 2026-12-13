@@ -3,7 +3,7 @@ import { FULL_VERT, createQuad } from "../stage/composite.js";
 import type { Quad } from "../stage/composite.js";
 import type { HandoffDef } from "../types.js";
 
-// src: a frame-by-frame study of a reference slide deck: a 0.7 s smoothstep crossfade of two render targets.
+// A 0.7 s smoothstep crossfade of two render targets.
 const DUR = 0.7;
 
 // Premultiplied in, premultiplied out. The weights are exactly 1 and 0 at the ends, so the output is one side alone.

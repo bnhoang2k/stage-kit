@@ -4,9 +4,9 @@ import { FULL_VERT, createQuad } from "../stage/composite.js";
 import type { Quad } from "../stage/composite.js";
 import type { Box, HandoffDef, Side } from "../types.js";
 
-// src: borrowed from the deck's fold transition (a frame-by-frame study of a reference slide deck). There 1.64 s is where the last fold window ends on a longer timeline, not a swing length.
+// The fold lasts 1.64 s.
 const DUR = 1.64;
-// src: borrowed from the deck's fold (a frame-by-frame study of a reference slide deck: a 5% damped give on the fold angle). Here B lands from 5% too large.
+// A 5% damped give on the fold angle: B lands from 5% too large.
 const LAND = 0.05;
 // The distance of the eye from the sheet, in half-heights of the box. It sets how strongly the near edge swells.
 const EYE = 3;
@@ -118,13 +118,13 @@ export const fold: HandoffDef = {
         const x = clamp01(p);
         const hinge = anchorOf(a, "fold", box)?.x ?? 0.5;
         const land = anchorOf(b, "land", box) ?? { x: 0.5, y: 0.5 };
-        // The swing eases with the quintic (a long move gets a high-order smooth end, as in the deck study). A turns edge-on at the end.
+        // The swing eases with the quintic (a long move gets a high-order smooth end). A turns edge-on at the end.
         const e = EASES.quintic(x);
         // B draws under A from the first moment of the swing; at p = 0 it is hidden, so the output is A alone.
         if (B && x > 0) {
           ub["uTex"]!.value = B;
           (ub["uAnchor"]!.value as THREE.Vector2).set(land.x, 1 - land.y);
-          // B settles with an out4 (things arrive on a strong ease-out, as in the deck study). Exactly 1 at p = 1.
+          // B settles with an out4 (things arrive on a strong ease-out). Exactly 1 at p = 1.
           ub["uScale"]!.value = x >= 1 ? 1 : 1 + LAND * (1 - EASES.out4(x));
           ub["uHingeUv"]!.value = hinge;
           ub["uThrow"]!.value = x >= 1 ? 0 : THROW_DARK * Math.sin(Math.PI * e);

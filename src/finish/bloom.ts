@@ -21,10 +21,10 @@ import { LUMA_GLSL } from "./grain.js";
  * threshold once, whatever the radius.
  */
 
-/** src: a frame-by-frame study of a reference slide deck: it blurs across 6 octaves (13-tap down, 9-tap tent up). */
+/** The bloom blurs across 6 octaves (13-tap down, 9-tap tent up). */
 export const LEVELS = 6;
 
-/** src: a frame-by-frame study of a reference slide deck: it clamps sources at 400 and divides by 1 + luma*.12. */
+/** The bloom clamps sources at 400 and divides by 1 + luma*.12, so a single hot pixel does not flare. */
 const FIREFLY_MAX = 400;
 const FIREFLY_LUMA = 0.12;
 
@@ -35,7 +35,7 @@ export function levelWeights(radius: number): number[] {
 
 // src: Jimenez, "Next Generation Post Processing in Call of Duty: Advanced Warfare" (SIGGRAPH 2014): the 13-tap
 // downsample (weights 0.125 centre and inner corners, 0.0625 edges, 0.03125 outer corners) and the 9-tap tent upsample
-// (1 2 1 / 2 4 2 / 1 2 1, over 16). These are the same 13-tap down, 9-tap tent up that the study found in the deck.
+// (1 2 1 / 2 4 2 / 1 2 1, over 16).
 const down13 = (tap: string): string => /* glsl */ `
   vec3 skDown13(vec2 uv, vec2 t) {
     vec3 o = ${tap}(uv) * 0.125;
@@ -65,7 +65,7 @@ const PREFILTER_FRAG = /* glsl */ `
   ${LUMA_GLSL}
   vec3 skBright(vec2 uv) {
     vec3 s = min(texture2D(uSrc, clamp(uv, uClamp.xy, uClamp.zw)).rgb, vec3(${FIREFLY_MAX.toFixed(1)}));
-    // src: a frame-by-frame study of a reference slide deck, k = max(0, maxChannel - thr) / maxChannel. The max() only keeps 0 / 0 out.
+    // k = max(0, maxChannel - thr) / maxChannel. The max() only keeps 0 / 0 out.
     float m = max(s.r, max(s.g, s.b));
     s *= max(0.0, m - uThreshold) / max(m, 1e-6);
     // The firefly divide, on the part above the threshold, so the threshold is the same for every hue.
