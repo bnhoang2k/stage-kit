@@ -93,10 +93,11 @@ function parseCue(raw: unknown, beatId: string, seen: Set<string>): Cue {
   return { ...base, dur, ease: ease as keyof typeof EASES };
 }
 
-function parseBeat(raw: unknown, seen: Set<string>): Beat {
+function parseBeat(raw: unknown, seen: Set<string>, earlier: Set<string>, afterSide: boolean): Beat {
   if (!isObj(raw)) throw new CueSheetError("(beat)", "a beat must be an object");
   const id = raw["id"];
   if (typeof id !== "string" || id === "") throw new CueSheetError("(beat)", "a beat is missing its id");
+  if (earlier.has(id)) throw new CueSheetError(id, "duplicate beat id");
   const drive = raw["drive"];
   if (!DRIVES.includes(drive as Drive)) throw new CueSheetError(id, "unknown drive " + JSON.stringify(drive));
   const beat: Beat = { id, drive: drive as Drive, cues: [] };
@@ -110,9 +111,17 @@ function parseBeat(raw: unknown, seen: Set<string>): Beat {
     if (raw["clock"] && drive !== "time" && drive !== "step") throw new CueSheetError(id, "only a time or step beat can be a clock");
     beat.clock = raw["clock"];
   }
+  if (!("after" in raw) && afterSide) throw new CueSheetError(id, "it follows a side beat, so it must say what it hangs off (after)");
+  if ("after" in raw) {
+    const after = raw["after"];
+    // a beat hangs off a beat written before it, so the sheet's order is still an order to play it in
+    if (typeof after !== "string" || !earlier.has(after)) throw new CueSheetError(id, "after names no earlier beat (" + JSON.stringify(after) + ")");
+    beat.after = after;
+  }
   const cues = raw["cues"];
   if (!Array.isArray(cues)) throw new CueSheetError(id, "cues must be an array");
   beat.cues = cues.map((c) => parseCue(c, id, seen));
+  earlier.add(id);
   return beat;
 }
 
@@ -124,5 +133,9 @@ export function parseCueSheet(json: unknown): CueSheet {
   const beats = json["beats"];
   if (!Array.isArray(beats)) throw new CueSheetError(scene, "beats must be an array");
   const seen = new Set<string>();
-  return { scene, beats: beats.map((b) => parseBeat(b, seen)) };
+  const earlier = new Set<string>();
+  const out: Beat[] = [];
+  // a beat with no `after` hangs off the beat before it; after a side beat that would move the rest of the line onto the side stop, so it must say
+  for (const b of beats) out.push(parseBeat(b, seen, earlier, out[out.length - 1]?.after !== undefined));
+  return { scene, beats: out };
 }

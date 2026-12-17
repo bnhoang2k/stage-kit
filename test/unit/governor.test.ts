@@ -38,6 +38,16 @@ describe("governor", () => {
     expect(feed(createGovernor(), 5000, 40)).toBe(0.58);
   });
 
+  it("minScale stops the steps at that scale, and comes back up as before", () => {
+    const g = createGovernor({ minScale: 0.84 });
+    expect(feed(g, 5000, 40)).toBe(0.84);
+    expect(feed(g, 2000, 10)).toBe(1);
+  });
+
+  it("minScale outside (0, 1] is refused", () => {
+    for (const bad of [0, -0.5, 1.2, Number.NaN]) expect(() => createGovernor({ minScale: bad })).toThrow(/minScale/);
+  });
+
   it("frames under 18.5 ms climb back to 1 after 6000 ms and not before", () => {
     const g = createGovernor();
     feed(g, 48, 25);

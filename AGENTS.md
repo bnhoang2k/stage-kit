@@ -39,6 +39,8 @@ The cue sheet is JSON beside the scene. A scene is a list of beats, and each bea
 - `scroll`: `p` follows the value passed to `scroll(progress)`. It never moves on by itself. The page calls it: `stage.view` returns a `ViewHandle`, whose `clock` is the view's beat clock, and the page's scroll listener passes `handle.clock.scroll(progress)` the 0 to 1 progress it measures.
 - `input`: waits at 0 (`waiting` is true) until `input()`, then plays like a `time` beat.
 
+**A side beat.** A beat hangs off the beat written before it, so a sheet is a line. Give a beat `after` (the id of a beat written earlier) to hang it off that beat instead. The sheet is then a tree, and that beat is a side stop: a view the page reaches from one stop without passing the others. The beats on the way to the current beat catch up 3 times as fast, and the current beat plays. Every beat that is not on the way to it drains. Write side stops last: a beat written after a side beat must give its own `after`, and `parseCueSheet` refuses one that does not. `advance()` and a `time` beat's own move on take the first beat that follows the current one. `back()` goes to the beat the current one hangs off. Reach a side beat with `go(beat)`, then `input()` if it waits. The gate walks the line a sheet plays by itself, so its checks reach a side beat only through an input log (`--log`).
+
 **A cue** has `id`, `role`, `start`, `src`, `motion`, `rel`, and one timing form: `dur` plus `ease` (a name from `EASES`), or `spring` with `visualDuration` and `bounce`. A spring may pass 1 before it settles. Every cue id is unique in the whole sheet.
 
 **The `src` rule.** Every cue says in `src` where its numbers come from: a file and symbol, a bar and its knobs, or a measured source. A cue with no `src` fails `parseCueSheet`. Write numbers only. The words calm, sleek, snappy and whimsical are banned as keys and as timing values, and the parser rejects them.
@@ -63,7 +65,7 @@ Order follows importance and reading order, not file order. Do not give every it
 
 **Exits are shorter and together.** A leaving element stops taking space at once. Do not reverse-stagger an exit. An exit matches its entry.
 
-**Interruption.** A beat can be left at any moment. A press mid-way must stop the motion in flight before new motion starts, and never stack two runs. `back()` and `go()` rely on the clock for this: passed beats catch up, later beats drain, and progress never snaps.
+**Interruption.** A beat can be left at any moment. A press mid-way must stop the motion in flight before new motion starts, and never stack two runs. `back()` and `go()` rely on the clock for this: the beats on the way to the current beat catch up, every other beat drains, and progress never snaps.
 
 **Reduced motion collapses the choreography.** Under reduced motion the stage jumps every beat to its end, shows `input` beats at their end state and cuts hand-offs, so do not write opacity fades as a reduced fallback: the end state is what shows. Read `s.reduced` to stop idle loops and to jump a sequence that is the explanation between its frames. Never read the media query yourself.
 

@@ -203,6 +203,8 @@ export type Stage = {
 export type StageOptions = {
   stock?: Stock;
   headless?: boolean;
+  /** The smallest render scale the resolution governor may step down to (`createGovernor`). Default: all its scales, down to 0.58. */
+  minScale?: number;
   maxHeavy?: number;
   holds?: Hold[];
   admissions?: Admission[];
@@ -429,7 +431,7 @@ export function createStage(opts: StageOptions = {}): Stage {
   /** The frame index: the grain's and the dither's seed. */
   let frameIndex = 0;
   const scheduler = opts.scheduler ?? createScheduler(opts);
-  const governor = createGovernor();
+  const governor = createGovernor(opts.minScale === undefined ? {} : { minScale: opts.minScale });
   /** The render scale the frame target and view targets were last sized for. The canvas keeps its full size. */
   let frameScale = 1;
   /** The shadow-map types scenes have set so far (read before the guard puts the stage's own back), for warm-up. */

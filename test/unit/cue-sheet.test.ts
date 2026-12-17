@@ -178,3 +178,28 @@ describe("cueTable", () => {
     expect(cueTable(sheet)).toContain("a\\|b");
   });
 });
+
+describe("parseCueSheet: `after` (the beat a beat hangs off)", () => {
+  const b = (id: string, extra: Record<string, unknown> = {}) => ({ id, drive: "step", cues: [], ...extra });
+  it("keeps an `after` that names an earlier beat, and leaves it off the others", () => {
+    const s = parseCueSheet({ scene: "h", beats: [b("a"), b("b"), b("s", { after: "a" })] });
+    expect(s.beats.map((x) => x.after)).toEqual([undefined, undefined, "a"]);
+  });
+  it("refuses an `after` that is not a beat id, names a later beat or itself, or sits on the first beat", () => {
+    expect(() => parseCueSheet({ scene: "h", beats: [b("a"), b("s", { after: 3 })] })).toThrow(CueSheetError);
+    expect(() => parseCueSheet({ scene: "h", beats: [b("a"), b("s", { after: "z" })] })).toThrow("after names no earlier beat");
+    expect(() => parseCueSheet({ scene: "h", beats: [b("a"), b("s", { after: "s" })] })).toThrow("after names no earlier beat");
+    expect(() => parseCueSheet({ scene: "h", beats: [b("a", { after: "b" }), b("b")] })).toThrow("after names no earlier beat");
+  });
+  it("refuses two beats with one id", () => {
+    expect(() => parseCueSheet({ scene: "h", beats: [b("a"), b("a")] })).toThrow("duplicate beat id");
+  });
+});
+
+describe("parseCueSheet: a beat written after a side beat", () => {
+  const b = (id: string, extra: Record<string, unknown> = {}) => ({ id, drive: "step", cues: [], ...extra });
+  it("must say what it hangs off, so the line never moves onto a side stop without a word", () => {
+    expect(() => parseCueSheet({ scene: "h", beats: [b("a"), b("b"), b("s", { after: "a" }), b("c")] })).toThrow("it follows a side beat");
+    expect(parseCueSheet({ scene: "h", beats: [b("a"), b("b"), b("s", { after: "a" }), b("c", { after: "b" })] }).beats.length).toBe(4);
+  });
+});

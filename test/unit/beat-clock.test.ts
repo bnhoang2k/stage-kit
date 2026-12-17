@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createBeatClock } from "../../src/clock/beat-clock.ts";
+import { beatParents, createBeatClock, nextBeat, onBeatPath } from "../../src/clock/beat-clock.ts";
 import { EASES, springEase } from "../../src/clock/ease.ts";
 import type { Beat, CueSheet, Drive } from "../../src/types.ts";
 
@@ -445,5 +445,125 @@ describe("beat clock: still (a step of any length changes nothing)", () => {
     c.step(0.5);
     expect(c.p[0]).toBe(0);
     expect(c.still).toBe(false);
+  });
+});
+
+describe("beat clock: side beats (`after` names the beat a beat hangs off)", () => {
+  // a is the root; b then c follow it in a line; s hangs off a, beside b.
+  const tree = () => sheetOf(beat("a", "step", 0.6), beat("b", "step", 0.6), beat("c", "step", 0.6), beat("s", "step", 0.6, { after: "a" }));
+  const settleAt = (c: ReturnType<typeof createBeatClock>, target: number) => {
+    c.go(target);
+    c.step(5);
+    c.step(5);
+  };
+
+  it("a side beat plays and the line beside it stays at 0", () => {
+    const c = createBeatClock(tree());
+    c.step(1);
+    c.go(3);
+    c.step(0.3);
+    expect([...c.p]).toEqual([1, 0, 0, 0.5]);
+    c.step(1);
+    expect([...c.p]).toEqual([1, 0, 0, 1]);
+    expect(c.still).toBe(true);
+    expect(c.dir).toBe(0);
+  });
+
+  it("go() across branches drains the beats left behind while the side beat plays", () => {
+    const c = createBeatClock(tree());
+    settleAt(c, 2);
+    expect([...c.p]).toEqual([1, 1, 1, 0]);
+    c.go(3);
+    expect(c.dir).toBe(1);
+    c.step(0.05);
+    expect(c.p[0]).toBe(1);
+    expect(c.p[1]).toBeCloseTo(1 - (0.05 / 0.6) * 2.4, 12);
+    expect(c.p[2]).toBeCloseTo(1 - (0.05 / 0.6) * 2.4, 12);
+    expect(c.p[3]).toBeCloseTo(0.05 / 0.6, 12);
+  });
+
+  it("go() from a side beat onto the line drains the side beat", () => {
+    const c = createBeatClock(tree());
+    settleAt(c, 3);
+    c.go(1);
+    c.step(0.05);
+    expect(c.p[3]).toBeCloseTo(1 - (0.05 / 0.6) * 2.4, 12);
+    expect(c.p[1]).toBeCloseTo(0.05 / 0.6, 12);
+    c.step(5);
+    expect([...c.p]).toEqual([1, 1, 0, 0]);
+  });
+
+  it("back() goes to the beat a beat hangs off, and advance() takes the first beat that follows", () => {
+    const c = createBeatClock(tree());
+    settleAt(c, 3);
+    c.back();
+    expect(c.beat).toBe(0);
+    expect(c.dir).toBe(-1);
+    c.advance();
+    expect(c.beat).toBe(1);
+    c.go(3);
+    c.advance();
+    expect(c.beat).toBe(3); // nothing follows s
+  });
+
+  it("a time beat moves on to the first beat that follows it, and a side time beat with nothing after it stays", () => {
+    const c = createBeatClock(sheetOf(beat("a", "time", 0.6, { hold: 1 }), beat("b", "step", 0.6), beat("s", "time", 0.6, { after: "a", hold: 1 })));
+    c.step(0.6);
+    c.step(1.01);
+    expect(c.beat).toBe(1);
+    c.go(2);
+    c.step(5);
+    c.step(5);
+    expect(c.beat).toBe(2);
+    expect(c.still).toBe(true);
+  });
+
+  it("an input beat on the way to the target counts as triggered and catches up 3x", () => {
+    const c = createBeatClock(sheetOf(beat("a", "step", 0.6), beat("b", "input", 0.6), beat("c", "step", 0.6), beat("s", "input", 0.6, { after: "a" })));
+    c.step(1);
+    c.go(2);
+    c.step(0.1);
+    expect(c.p[1]).toBeCloseTo((0.1 / 0.6) * 3, 12);
+    expect(c.p[2]).toBeCloseTo(0.1 / 0.6, 12);
+    c.go(3);
+    expect(c.waiting).toBe(true); // the target itself still waits for its input
+    c.input();
+    c.step(5);
+    c.step(5);
+    expect([...c.p]).toEqual([1, 0, 0, 1]);
+    c.go(1);
+    expect(c.waiting).toBe(true); // b drained to 0, so it waits again
+  });
+
+  it("settle() and place() fill the beats on the way and empty the rest", () => {
+    const c = createBeatClock(tree());
+    settleAt(c, 2);
+    c.go(3);
+    c.settle();
+    expect([...c.p]).toEqual([1, 0, 0, 1]);
+    c.place(3, 0.5);
+    expect(c.beat).toBe(3);
+    expect([...c.p]).toEqual([1, 0, 0, 0.5]);
+    c.place(2, 0.25);
+    expect([...c.p]).toEqual([1, 1, 0.25, 0]);
+  });
+
+  it("rejects an `after` that names no earlier beat", () => {
+    expect(() => createBeatClock(sheetOf(beat("a", "step", 0.6), beat("b", "step", 0.6, { after: "z" })))).toThrow(RangeError);
+    expect(() => createBeatClock(sheetOf(beat("a", "step", 0.6), beat("b", "step", 0.6, { after: "b" })))).toThrow(RangeError);
+    expect(() => createBeatClock(sheetOf(beat("a", "step", 0.6, { after: "b" }), beat("b", "step", 0.6)))).toThrow(RangeError);
+  });
+
+  it("rejects a beat with no `after` written right after a side beat", () => {
+    expect(() => createBeatClock(sheetOf(beat("a", "step", 0.6), beat("s", "step", 0.6, { after: "a" }), beat("b", "step", 0.6)))).toThrow("it follows a side beat");
+  });
+
+  it("beatParents gives each beat the index it hangs off, and onBeatPath says which beats lead to one", () => {
+    const parents = beatParents(tree());
+    expect(parents).toEqual([-1, 0, 1, 0]);
+    expect([0, 1, 2, 3].map((i) => onBeatPath(parents, 3, i))).toEqual([true, false, false, true]);
+    expect([0, 1, 2, 3].map((i) => onBeatPath(parents, 2, i))).toEqual([true, true, true, false]);
+    expect(nextBeat(parents, 0)).toBe(1);
+    expect(nextBeat(parents, 3)).toBe(-1);
   });
 });

@@ -115,3 +115,19 @@ describe("scrubPlan: when the scrub steps in and goes back", () => {
     expect(restFailure("v", 10)).toBe('scrub-symmetry: view "v" did not rest for 3 frames by 10 s after the cut back');
   });
 });
+
+describe("momentsOf, beatEnds and scrubPlan on a sheet with a side beat: they follow the line the sheet plays by itself", () => {
+  const b = (id: string, extra: Record<string, unknown> = {}) => ({ id, drive: "time", dur: 1, hold: 1, cues: [], ...extra });
+  // a, then b, then c play by themselves; s hangs off a beside b and is reached only by go().
+  const tree = parseCueSheet({ scene: "t", beats: [b("a"), b("b"), b("s", { after: "a", dur: 7 }), b("c", { after: "b" })] });
+  it("the moments are those of a, b and c; the side beat adds none", () => {
+    expect(momentsOf([tree])).toEqual([500, 1000, 2500, 3000, 4500, 5000]);
+    expect(beatEnds(tree).map((e) => e.id)).toEqual(["a", "b", "c"]);
+  });
+  it("the scrub trips into the beat that follows the first, not the beat written second", () => {
+    const side = parseCueSheet({ scene: "t", beats: [b("a"), b("s", { dur: 7 }), b("b", { after: "a" })] });
+    // s is written second and hangs off a by default, so it is the line here: the trip is timed by its 7 s
+    const line = parseCueSheet({ scene: "t", beats: [b("a"), b("s", { dur: 7 })] });
+    expect(scrubPlan(side, 2.4)).toEqual(scrubPlan(line, 2.4));
+  });
+});

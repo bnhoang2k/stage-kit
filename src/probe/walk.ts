@@ -9,7 +9,7 @@ import type { Sampler } from "./sampler.js";
 import type { InputEvent } from "../stage/input-log.js";
 
 type Rect = { x: number; y: number; w: number; h: number };
-type ViewState = { id: string; beat: number; drives: string[]; p: number[]; box: Rect | null };
+type ViewState = { id: string; beat: number; drives: string[]; p: number[]; box: Rect | null; sheet: { beats: { id: string; after?: string }[] } };
 type StageHook = {
   probe: Sampler;
   state(): { views: ViewState[]; handoffs: { id: string }[]; caps: { float: boolean; samples: number }; margin?: number };
@@ -58,9 +58,19 @@ async function walkView(stage: StageHook, id: string, recorded: InputEvent[]): P
     const v = find();
     if (!v) return;
     const drive = v.drives[v.beat];
-    const last = v.beat >= v.drives.length - 1;
+    // Nothing follows this beat. This is the clock's `nextBeat` written out: the page gets the walk and the sampler only, so the walk imports
+    // nothing else of the kit.
+    const beats = v.sheet.beats;
+    const hangsOff = (j: number): number => (beats[j]?.after === undefined ? j - 1 : beats.findIndex((x, k) => k < j && x.id === beats[j]?.after));
+    const last = !beats.some((_, j) => j > v.beat && hangsOff(j) === v.beat);
     if (drive !== "step" && drive !== "input") {
-      if (last && (v.p[v.beat] ?? 0) >= 1) return;
+      if (last && (v.p[v.beat] ?? 0) >= 1) {
+        // The end of a line. A side stop is one too, and the log may go on from it (back, or a cut to another stop): play that before stopping.
+        const next = recorded.findIndex((e) => navFor(e, id));
+        if (next < 0) return;
+        const [press] = recorded.splice(next, 1);
+        if (press) stage.feed([press]);
+      }
       await frame();
       continue;
     }

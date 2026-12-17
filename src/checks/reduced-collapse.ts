@@ -1,6 +1,6 @@
 import type { Check } from "./check.js";
 import { FRAME_WAIT_MS, NoFrameError, playLog, readState, showView, waitFrames } from "./check.js";
-import { DEFAULT_HOLD, beatDurations } from "../clock/beat-clock.js";
+import { DEFAULT_HOLD, beatDurations, beatParents, mainLine } from "../clock/beat-clock.js";
 
 /** src: `test/pages/page.test.ts` `reduced-collapse`: two frames "0.5 s apart" of page time. */
 const APART = 0.5;
@@ -50,7 +50,8 @@ export const check: Check = {
         await h.page.evaluate(() => (document.documentElement.dataset["motion"] = "reduced"));
         await waitFrames(h, 3);
         const durs = beatDurations(v.sheet as never);
-        const beats = v.sheet.beats as unknown as { id: string; drive: string; delay?: number; hold?: number }[];
+        const beats = v.sheet.beats as unknown as { id: string; drive: string; delay?: number; hold?: number; after?: string }[];
+        const parents = beatParents({ beats });
         // In the window first: a view that is not drawn is held, and its clock does not move.
         // With a log, the view stays where the viewer left it (`reach` ends at the log's last scroll); a view held until a click opens it is not
         // drawn yet, so its beats are sampled only as the log's inputs reach it.
@@ -58,7 +59,7 @@ export const check: Check = {
         /** Waits for beat `i` (-1: the beat the view is at) to land within `bound` s of page time, then compares two reads 0.5 s apart. False on a failure. */
         const sample = async (i: number, bound: number): Promise<boolean> => {
             const landed = await h.page.evaluate(
-              ({ id, i, bound, limit }) =>
+              ({ id, i, bound, limit, parents }) =>
                 new Promise<Landed>((resolve) => {
                   type Original = { requestAnimationFrame(cb: FrameRequestCallback): number };
                   type St = { t: number; views: { id: string; beat: number; p: number[] }[] };
@@ -75,14 +76,19 @@ export const check: Check = {
                       lastAt = performance.now();
                     }
                     const at = i < 0 ? view.beat : i;
-                    if (view.beat === at && view.p.every((x, k) => (k <= at ? x === 1 : x === 0))) return resolve("landed");
+                    // Landed: the beats that lead to the beat are built, every other beat is empty (`onBeatPath`, written out for the page).
+                    const on = (k: number): boolean => {
+                      for (let j = at; j >= 0; j = parents[j] ?? -1) if (j === k) return true;
+                      return false;
+                    };
+                    if (view.beat === at && view.p.every((x, k) => (on(k) ? x === 1 : x === 0))) return resolve("landed");
                     if (s.t - t0 > bound) return resolve("late");
                     if (performance.now() - lastAt > limit) return resolve("stalled");
                     raf(tick);
                   };
                   raf(tick);
                 }),
-              { id: v.id, i, bound, limit: FRAME_WAIT_MS },
+              { id: v.id, i, bound, limit: FRAME_WAIT_MS, parents },
             );
             if (landed === "stalled") throw new NoFrameError();
             if (i < 0) i = (await readState(h)).views.find((x) => x.id === v.id)?.beat ?? 0;
@@ -149,10 +155,13 @@ export const check: Check = {
         };
         let ok = true;
         let sampled = !ctx.log;
-        for (let i = 0; i < beats.length && !ctx.log; i++) {
-          const prev = beats[i - 1];
+        // The line the sheet plays by itself. A side beat (`after`) is reached only by an input, so only a log reaches it.
+        const line = ctx.log ? [] : mainLine(parents);
+        for (const [n, i] of line.entries()) {
+          const before = line[n - 1] ?? -1;
+          const prev = beats[before];
           // Beat 0 lands at once under reduced motion. A later beat lands when the beat before it moves on.
-          const bound = prev ? (prev.delay ?? 0) + (durs[i - 1] ?? 0) + (prev.hold ?? DEFAULT_HOLD) + 1 : 1;
+          const bound = prev ? (prev.delay ?? 0) + (durs[before] ?? 0) + (prev.hold ?? DEFAULT_HOLD) + 1 : 1;
           if (!(await sample(i, bound))) {
             ok = false;
             break;

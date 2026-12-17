@@ -33,8 +33,13 @@ export type Governor = {
   readonly scale: number;
 };
 
-export function createGovernor(): Governor {
-  const G = GOVERNOR;
+/**
+ * minScale: the smallest render scale the governor may step down to. The scales under it are left out, so a page that would
+ * rather run slower than look soft stops at, say, 0.84. Default: every scale (down to 0.58). It must be in (0, 1].
+ */
+export function createGovernor({ minScale }: { minScale?: number } = {}): Governor {
+  if (minScale !== undefined && !(minScale > 0 && minScale <= 1)) throw new Error(`governor: minScale must be in (0, 1], got ${minScale}`);
+  const G = { ...GOVERNOR, scales: GOVERNOR.scales.filter((s) => s >= (minScale ?? 0)) };
   let level = 0;
   let rt: number = G.resetAvg;
   /** Time spent at this level, ms. */

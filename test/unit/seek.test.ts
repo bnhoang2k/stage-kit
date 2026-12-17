@@ -130,3 +130,22 @@ describe("placeBeat", () => {
     expect(() => placeBeat(c, 3, 0)).toThrow(RangeError);
   });
 });
+
+describe("placeBeat on a side beat", () => {
+  const sheet: CueSheet = {
+    scene: "s",
+    beats: [
+      { id: "a", drive: "time", dur: 1, cues: [] },
+      { id: "b", drive: "time", dur: 2, cues: [] },
+      { id: "s", drive: "time", dur: 2, after: "a", cues: [] },
+    ],
+  };
+  it("builds the beat it hangs off, leaves the line beside it at 0 and plays t seconds into it", () => {
+    const c = createBeatClock(sheet);
+    placeBeat(c, 2, 0.5);
+    expect(c.beat).toBe(2);
+    expect(c.p[0]).toBe(1);
+    expect(c.p[1]).toBe(0);
+    expect(c.p[2]).toBeCloseTo(0.25, 9);
+  });
+});

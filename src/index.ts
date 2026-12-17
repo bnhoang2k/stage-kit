@@ -6,7 +6,7 @@ export type { EaseName } from "./clock/ease.js";
 export type { Beat, Cue, CueSheet, Drive } from "./types.js";
 export { CueSheetError, parseCueSheet } from "./clock/cue-sheet.js";
 export { cueTable } from "./clock/cue-table.js";
-export { CATCH_UP, DRAIN, createBeatClock } from "./clock/beat-clock.js";
+export { CATCH_UP, DRAIN, beatParents, createBeatClock, mainLine, nextBeat, onBeatPath } from "./clock/beat-clock.js";
 export type { BeatClock } from "./clock/beat-clock.js";
 export { createScheduler } from "./stage/scheduler.js";
 export type { Scheduler } from "./stage/scheduler.js";

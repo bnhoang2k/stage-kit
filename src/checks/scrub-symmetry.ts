@@ -1,6 +1,6 @@
 import type { Check } from "./check.js";
 import { reach, readState, tallWindow } from "./check.js";
-import { DEFAULT_HOLD, DRAIN, beatDurations } from "../clock/beat-clock.js";
+import { DEFAULT_HOLD, DRAIN, beatDurations, beatParents, nextBeat, onBeatPath } from "../clock/beat-clock.js";
 import type { InputEvent } from "../stage/input-log.js";
 import type { PageHandle } from "./harness.js";
 import type { ScrubPlan } from "./moments.js";
@@ -161,7 +161,7 @@ export const check: Check = {
   },
 };
 
-type Sheet = { beats: { drive: string; delay?: number; hold?: number }[] };
+type Sheet = { beats: { id: string; drive: string; delay?: number; hold?: number; after?: string }[] };
 
 /**
  * The first logged `step` of view `id` at which its beat has landed, as a scrub plan from that moment and the log before it. The trip into the next
@@ -170,6 +170,7 @@ type Sheet = { beats: { drive: string; delay?: number; hold?: number }[] };
 async function fromLog(h: PageHandle, id: string, sheet: Sheet, log: readonly InputEvent[]): Promise<{ plan: ScrubPlan; prefix: InputEvent[] } | null> {
   const sorted = [...log].sort((a, b) => a.t - b.t);
   const durs = beatDurations(sheet as never);
+  const parents = beatParents(sheet);
   for (const e of sorted) {
     if (!("kind" in e) || e.kind !== "step" || e.owner !== id) continue;
     const prefix = sorted.filter((x) => x.t < e.t);
@@ -184,11 +185,13 @@ async function fromLog(h: PageHandle, id: string, sheet: Sheet, log: readonly In
       },
       { id, prefix, ms: e.t * 1000 },
     );
-    if (!at || !at.p.every((x, k) => (k <= at.beat ? x === 1 : x === 0))) continue;
+    // Landed: the beats that lead to the beat are built and every other beat is empty.
+    if (!at || !at.p.every((x, k) => (onBeatPath(parents, at.beat, k) ? x === 1 : x === 0))) continue;
     const b0 = sheet.beats[at.beat];
-    if (!b0 || at.beat + 1 >= sheet.beats.length) continue;
+    const next = nextBeat(parents, at.beat); // the beat a step from here goes into
+    if (!b0 || next < 0) continue;
     const room = b0.drive === "time" ? (b0.hold ?? DEFAULT_HOLD) : Infinity;
-    const plan = tripFrom(e.t, room, durs[at.beat + 1] ?? 0, DRAIN);
+    const plan = tripFrom(e.t, room, durs[next] ?? 0, DRAIN);
     if (plan) return { plan, prefix };
   }
   return null;

@@ -58,7 +58,7 @@ export type WarmView = {
 };
 
 /**
- * A fresh clock put at the start (`at` 0) or part-way (`at` 0.5) through beat `beat`, every earlier beat complete, then given one
+ * A fresh clock put at the start (`at` 0) or part-way (`at` 0.5) through beat `beat`, every beat on the way to it complete, then given one
  * step of `WARM_DT`. The draw resets the state to complete, steps by 1e-4 s and renders.
  */
 export function clockAt(sheet: CueSheet, beat: number, at: number): BeatClock {

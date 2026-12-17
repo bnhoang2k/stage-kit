@@ -27,7 +27,11 @@ export type Cue = {
  * is never a moment the page settles at. The seek checks' moments rule (`momentsOf`, `beatEnds`, and so `logMoments`' settle) ends the sheet
  * before such a beat.
  */
-export type Beat = { id: string; drive: Drive; delay?: number; dur?: number; hold?: number; clock?: boolean; cues: Cue[] };
+/**
+ * `after`: the id of the beat this beat hangs off, written earlier in the sheet. Left out, a beat hangs off the beat before it, so the sheet is a
+ * line. With it, the sheet is a tree: a side stop is a beat whose `after` names the stop it branches from.
+ */
+export type Beat = { id: string; drive: Drive; delay?: number; dur?: number; hold?: number; clock?: boolean; after?: string; cues: Cue[] };
 
 export type CueSheet = { scene: string; beats: Beat[] };
 

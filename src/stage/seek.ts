@@ -137,8 +137,8 @@ export function seekEndScroll(ms: number, log: readonly InputEvent[]): number {
 }
 
 /**
- * Puts a beat clock at beat `beat`, `t` seconds in: every earlier beat built (p 1), every later beat at its start.
- * The clock has no setter, so this drives it: it fills the beats up to `beat`, drains `beat` back to 0 the way a back
+ * Puts a beat clock at beat `beat`, `t` seconds in: every beat on the way to it built (p 1), every other beat at its start.
+ * The clock has no setter, so this drives it: it fills the beats on the way to `beat`, drains `beat` back to 0 the way a back
  * navigation does, enters it going forward, then steps `t` in whole 1/60 s steps and one shorter one.
  * Throws a RangeError for a beat the sheet does not have.
  */
@@ -148,7 +148,7 @@ export function placeBeat(clock: BeatClock, beat: number, t: number): void {
   clock.go(beat);
   if (beat > 0) {
     clock.settle();
-    clock.go(beat - 1);
+    clock.back(); // to the beat it hangs off: the beat before it on a line
     // Later beats drain while the clock steps, so this ends: each step takes a fixed share off p.
     while ((clock.p[beat] ?? 0) > 0) clock.step(STEP);
     clock.go(beat);

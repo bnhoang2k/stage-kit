@@ -1,4 +1,4 @@
-import { DEFAULT_HOLD, beatDurations } from "../clock/beat-clock.js";
+import { DEFAULT_HOLD, beatDurations, beatParents, mainLine, nextBeat } from "../clock/beat-clock.js";
 import { STEP } from "../clock/page-clock.js";
 import type { CueSheet } from "../types.js";
 
@@ -15,7 +15,9 @@ export function momentsOf(sheets: readonly CueSheet[]): number[] {
   for (const sheet of sheets) {
     const durs = beatDurations(sheet);
     let start = 0;
-    for (const [i, b] of sheet.beats.entries()) {
+    // The line the sheet plays by itself: a side beat (`after`) is reached only by `go()`, so it has no moment.
+    for (const i of mainLine(beatParents(sheet))) {
+      const b = sheet.beats[i] as CueSheet["beats"][number];
       if ((b.drive !== "time" && b.drive !== "step") || b.clock) break;
       const dur = durs[i] ?? 0;
       const delay = b.delay ?? 0;
@@ -93,12 +95,13 @@ export function restTime(back: number, restSince: number | null, wait: number = 
  * driven by time (a step beat waits, so its room has no end). Returns null when the sheet has no two beats to scrub between, or the trip does not fit.
  */
 export function scrubPlan(sheet: CueSheet, drain: number): ScrubPlan | null {
-  const [b0, b1] = sheet.beats;
-  if (!b0 || !b1 || (b0.drive !== "time" && b0.drive !== "step")) return null;
+  const b0 = sheet.beats[0];
+  const i1 = b0 ? nextBeat(beatParents(sheet), 0) : -1; // the beat that follows the first
+  if (!b0 || i1 < 0 || (b0.drive !== "time" && b0.drive !== "step")) return null;
   const durs = beatDurations(sheet);
   const e0 = (b0.delay ?? 0) + (durs[0] ?? 0);
   const room = b0.drive === "time" ? (b0.hold ?? DEFAULT_HOLD) : Infinity;
-  return tripFrom(e0 + 2 * STEP, room, durs[1] ?? 0, drain);
+  return tripFrom(e0 + 2 * STEP, room, durs[i1] ?? 0, drain);
 }
 
 /** The end of every beat a sheet plays on its own, as `{ id, ms }` (page-clock milliseconds), by the same rules as `momentsOf`. */
@@ -106,7 +109,8 @@ export function beatEnds(sheet: CueSheet): { id: string; ms: number }[] {
   const out: { id: string; ms: number }[] = [];
   const durs = beatDurations(sheet);
   let start = 0;
-  for (const [i, b] of sheet.beats.entries()) {
+  for (const i of mainLine(beatParents(sheet))) {
+    const b = sheet.beats[i] as CueSheet["beats"][number];
     if ((b.drive !== "time" && b.drive !== "step") || b.clock) break;
     out.push({ id: b.id, ms: Math.round((start + (b.delay ?? 0) + (durs[i] ?? 0)) * 1000) });
     if (b.drive === "step") break;

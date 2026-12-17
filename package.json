@@ -1,6 +1,6 @@
 {
   "name": "stage-kit",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "The frame layer on three.js: one canvas, one clock, one finishing pass.",
   "private": true,
   "type": "module",
