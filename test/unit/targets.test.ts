@@ -1,5 +1,6 @@
+import * as THREE from "three";
 import { describe, expect, it } from "vitest";
-import { pixelRatioFor, sceneRatioFor, viewFormat } from "../../src/stage/targets.ts";
+import { checkGrainDepth, grainDepthFactor, makeTarget, pixelRatioFor, sceneRatioFor, viewFormat } from "../../src/stage/targets.ts";
 
 describe("pixelRatioFor", () => {
   // the device's own ratio, no cap at 2
@@ -68,5 +69,69 @@ describe("viewFormat", () => {
   });
   it("changes nothing on a stage without float targets: a resample scene draws straight into its target there", () => {
     expect(viewFormat(eight, true)).toEqual({ caps: eight, depth: true });
+  });
+});
+
+describe("makeTarget depthTexture", () => {
+  const float = { float: true, samples: 4, maxSize: 16384 };
+  const eight = { float: false, samples: 0, maxSize: 16384 };
+  it("leaves a target without it as before: a depth renderbuffer, stencil resolved", () => {
+    const t = makeTarget(64, 32, float);
+    expect(t.depthTexture).toBeNull();
+    expect(t.resolveStencilBuffer).toBe(true);
+    expect(t.depthBuffer && t.stencilBuffer).toBe(true);
+  });
+  it("gives an opted-in view a readable DEPTH24_STENCIL8 texture its size, and resolves depth only when multisampled", () => {
+    const t = makeTarget(64, 32, float, { depthTexture: true });
+    expect(t.depthTexture?.isDepthTexture).toBe(true);
+    expect(t.depthTexture?.format).toBe(THREE.DepthStencilFormat);
+    expect(t.depthTexture?.type).toBe(THREE.UnsignedInt248Type);
+    expect([t.depthTexture?.image.width, t.depthTexture?.image.height]).toEqual([64, 32]);
+    expect(t.resolveStencilBuffer).toBe(false);
+    const single = makeTarget(64, 32, eight, { depthTexture: true });
+    expect(single.depthTexture?.isDepthTexture).toBe(true);
+    expect(single.resolveStencilBuffer).toBe(true);
+  });
+  it("gives a target with no depth no depth texture (a resample view on a float stage)", () => {
+    const f = viewFormat(float, true);
+    expect(makeTarget(64, 32, f.caps, { depth: f.depth, depthTexture: true }).depthTexture).toBeNull();
+  });
+});
+
+describe("grain by depth", () => {
+  // the study room's numbers: full grain inside 25 m, a quarter beyond 30 m; camera near 0.05 m, far 27000 m
+  const g = { from: 25, to: 30, amount: 0.25 };
+  const near = 0.05;
+  const far = 27000;
+  /** The depth buffer's value at `m` metres (the inverse of the pass's conversion). */
+  const zAt = (m: number): number => (far * (m - near)) / (m * (far - near));
+  const nine = (m: number): number[] => Array.from({ length: 9 }, () => zAt(m));
+  it("keeps full grain inside `from` and `amount` beyond `to`", () => {
+    expect(grainDepthFactor(nine(2), near, far, g)).toBeCloseTo(1, 9);
+    expect(grainDepthFactor(nine(24.9), near, far, g)).toBeCloseTo(1, 9);
+    expect(grainDepthFactor(nine(30), near, far, g)).toBeCloseTo(0.25, 6);
+    expect(grainDepthFactor(nine(5000), near, far, g)).toBeCloseTo(0.25, 9);
+  });
+  it("fades smoothly between, halfway at the middle", () => {
+    expect(grainDepthFactor(nine(27.5), near, far, g)).toBeCloseTo(0.625, 6);
+    const a = grainDepthFactor(nine(26), near, far, g);
+    const b = grainDepthFactor(nine(29), near, far, g);
+    expect(a).toBeLessThan(1);
+    expect(b).toBeGreaterThan(0.25);
+    expect(a).toBeGreaterThan(b);
+  });
+  it("averages the nine classes, never the depths: one near sample over the far valley moves the grain by a ninth", () => {
+    const edge = [zAt(1.2), ...Array.from({ length: 8 }, () => zAt(2000))];
+    expect(grainDepthFactor(edge, near, far, g)).toBeCloseTo(0.25 + 0.75 / 9, 6);
+    // averaging the raw depths first would class this pixel near (a depth buffer's values crowd near 1), a hard halo
+    const avgZ = edge.reduce((s, z) => s + z, 0) / 9;
+    expect(grainDepthFactor(Array.from({ length: 9 }, () => avgZ), near, far, g)).not.toBeCloseTo(0.25 + 0.75 / 9, 2);
+  });
+  it("refuses distances out of order and an amount outside 0 to 1", () => {
+    expect(checkGrainDepth(g, "room")).toBe(g);
+    expect(() => checkGrainDepth({ from: 30, to: 25, amount: 0.25 }, "room")).toThrow(/grainDepth/);
+    expect(() => checkGrainDepth({ from: -1, to: 25, amount: 0.25 }, "room")).toThrow(/grainDepth/);
+    expect(() => checkGrainDepth({ from: 25, to: 30, amount: 1.5 }, "room")).toThrow(/grainDepth/);
+    expect(() => checkGrainDepth({ from: 25, to: Number.NaN, amount: 0.25 }, "room")).toThrow(/grainDepth/);
   });
 });

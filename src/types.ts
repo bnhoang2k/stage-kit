@@ -53,6 +53,19 @@ export type EdgeWidth = number | { share: number };
 /** Fade widths at the edges of a view. Declared on the view, never read from CSS. */
 export type FadeEdges = { top?: EdgeWidth; right?: EdgeWidth; bottom?: EdgeWidth; left?: EdgeWidth };
 
+/**
+ * Grain by depth (`SceneDef.grainDepth`): the view's grain at full strength up to `from` metres from the camera, `amount` times it from `to`
+ * metres on, a smoothstep between. Depth is the camera's view-space distance, read from the view target's own resolved depth.
+ */
+export type GrainDepth = {
+  /** Metres: full grain up to here. */
+  from: number;
+  /** Metres: `amount` of the grain from here on. Above `from`. */
+  to: number;
+  /** The share of the grain left beyond `to`, 0 to 1. */
+  amount: number;
+};
+
 /** A scene's render target: the stage's own target, or a side target from `ctx.target`. */
 export type Target = THREE.WebGLRenderTarget;
 
@@ -212,6 +225,15 @@ export type SceneDef = {
    * float targets) draws at the stage's ratio whatever it declares.
    */
   maxRatio?: number;
+  /**
+   * Opt-in: less grain on what is far from the camera (a landscape behind a window keeps its haze clean while the room keeps its grain). The
+   * view's target then keeps its resolved depth as a texture (it replaces the resolve's own depth, so no extra memory) and the finishing pass
+   * classifies each pixel by it: the far share is averaged over the 3 x 3 pixels around it, so a thin near edge over the distance (a leaf,
+   * a window bar) gets no hard halo. Only the grain's amount changes, never the colour. The resolve then carries no stencil: a scene that
+   * reads its view target's stencil after the draw leaves this out. A view with no usable depth (a `resample` view on a float stage, a camera
+   * that is not perspective, a hand-off owning the view) keeps its full grain. Left out, nothing changes.
+   */
+  grainDepth?: GrainDepth;
   /**
    * Where the scene holds a light, as fractions of its view's box (`x` from the left, `y` from the top). The gate's `hdr-headroom` expects the view's
    * target to hold a value above 1.0 at each one, read at the end of each beat the light is lit in (`beats`: beat ids; left out, every beat). A scene with no light leaves it out.

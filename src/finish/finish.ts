@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import type { Box, Cutout, Finish, Grade } from "../types.js";
+import type { Box, Cutout, Finish, Grade, GrainDepth } from "../types.js";
 import { BOX_VERT, createQuad } from "../stage/composite.js";
 import { TENT_GLSL, createBloom, levelWeights } from "./bloom.js";
 import type { BloomView } from "./bloom.js";
@@ -33,10 +33,23 @@ const FILM_FRAG = /* glsl */ `
   uniform float uVignette;
   uniform float uGrain;
   uniform uint uSeed;
+  // Grain by depth (SceneDef.grainDepth). uDepthOn 0: full grain. uDepthNF: the camera's near and far (m).
+  // uDepthGrain: from (m), to (m), amount. uDepthTexel: 1 / the depth texture's size.
+  uniform float uDepthOn;
+  uniform sampler2D uDepth;
+  uniform vec2 uDepthNF;
+  uniform vec3 uDepthGrain;
+  uniform vec2 uDepthTexel;
   ${LUMA_GLSL}
   ${TONE_GLSL}
   ${TENT_GLSL}
   ${GRAIN_GLSL}
+  // The far share of one depth sample: the depth value to view-space metres, then smoothstep(from, to, metres).
+  float skFarAt(vec2 at) {
+    float z = texture2D(uDepth, clamp(at, 0.5 * uDepthTexel, 1.0 - 0.5 * uDepthTexel)).r;
+    float m = uDepthNF.x * uDepthNF.y / (uDepthNF.y - z * (uDepthNF.y - uDepthNF.x));
+    return smoothstep(uDepthGrain.x, uDepthGrain.y, m);
+  }
   void main() {
     vec2 uv = gl_FragCoord.xy / uRes;
     vec4 f = texture2D(uFrame, uv);
@@ -53,7 +66,16 @@ const FILM_FRAG = /* glsl */ `
     vec2 d = (css - uView.xy) / uView.zw - 0.5;
     c *= 1.0 - uVignette * 2.0 * dot(d, d);
     c = clamp(c, 0.0, 1.0);
-    gl_FragColor = vec4(skFilm(c * a, a, uGrain, uSeed), a);
+    // Grain by depth: the far share averaged over the 3 x 3 depth samples around this pixel (each classed on its own, never the
+    // depth averaged), the grain scaled by mix(1, amount, share). The view's depth texture spans its whole box; v is 0 at the top.
+    float grain = uGrain;
+    if (uDepthOn > 0.5) {
+      vec2 at = vec2(d.x + 0.5, 0.5 - d.y);
+      float share = 0.0;
+      for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) share += skFarAt(at + vec2(float(i), float(j)) * uDepthTexel);
+      grain *= mix(1.0, uDepthGrain.z, share / 9.0);
+    }
+    gl_FragColor = vec4(skFilm(c * a, a, grain, uSeed), a);
   }
 `;
 
@@ -64,7 +86,13 @@ const RAW_FRAG = /* glsl */ `
   void main() { gl_FragColor = texture2D(uFrame, gl_FragCoord.xy / uRes); }
 `;
 
-export type FinishView = { cutout: Cutout; grade: Grade; finish: Finish };
+/**
+ * A view's grain by depth for the finishing pass (`SceneDef.grainDepth`): its target's resolved depth, the camera's near and far it was
+ * drawn with, and the scene's distances. Null or left out: full grain.
+ */
+export type FinishDepth = { texture: THREE.Texture; near: number; far: number; grain: GrainDepth };
+
+export type FinishView = { cutout: Cutout; grade: Grade; finish: Finish; depth?: FinishDepth | null };
 
 export type FinishPass = {
   /**
@@ -109,6 +137,11 @@ export function createFinish(renderer: THREE.WebGLRenderer, opts: { float: boole
     uVignette: { value: 0 },
     uGrain: { value: 0 },
     uSeed: { value: 0 },
+    uDepthOn: { value: 0 },
+    uDepth: { value: null },
+    uDepthNF: { value: new THREE.Vector2(0.1, 1000) },
+    uDepthGrain: { value: new THREE.Vector3(0, 1, 1) },
+    uDepthTexel: { value: new THREE.Vector2(1, 1) },
   });
   const raw = pass(RAW_FRAG, { ...box, ...shared });
   const size = new THREE.Vector2();
@@ -162,6 +195,16 @@ export function createFinish(renderer: THREE.WebGLRenderer, opts: { float: boole
         (fu["uVignette"] as THREE.IUniform).value = g.vignette;
         (fu["uGrain"] as THREE.IUniform).value = g.grain;
         (fu["uSeed"] as THREE.IUniform).value = seed >>> 0;
+        const dp = v.depth;
+        const img = dp?.texture.image as { width?: number; height?: number } | undefined;
+        const useDepth = dp != null && g.grain > 0 && (img?.width ?? 0) > 0 && (img?.height ?? 0) > 0;
+        (fu["uDepthOn"] as THREE.IUniform).value = useDepth ? 1 : 0;
+        (fu["uDepth"] as THREE.IUniform).value = useDepth ? dp.texture : null;
+        if (useDepth) {
+          (fu["uDepthNF"]?.value as THREE.Vector2).set(dp.near, dp.far);
+          (fu["uDepthGrain"]?.value as THREE.Vector3).set(dp.grain.from, dp.grain.to, dp.grain.amount);
+          (fu["uDepthTexel"]?.value as THREE.Vector2).set(1 / (img?.width ?? 1), 1 / (img?.height ?? 1));
+        }
         quad.draw(renderer, film, null);
       }
     },

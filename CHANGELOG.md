@@ -3,6 +3,16 @@
 Each version starts with a short list in plain words, then the details. At release, add a
 section for the new version at the top.
 
+## 0.5.0
+
+### In plain words
+
+- A scene can ask for less film grain on what is far away, so a landscape seen through a window stays clean while the room keeps its grain.
+
+### Details
+
+- `SceneDef.grainDepth { from, to, amount }` (opt-in): full grain up to `from` metres from the camera, `amount` of it from `to` metres on, a smoothstep between. The view's target keeps its resolved depth as a `DEPTH24_STENCIL8` texture in place of the resolve's renderbuffer (no extra memory, no extra draw); a multisampled target then resolves depth only. The finishing pass classes each of the 3 x 3 depth samples around a pixel, averages the classes and scales only the grain. Full grain where depth is missing: a `resample` view on a float stage, a camera that is not perspective, a hand-off owning the view. `stage.view` refuses bad numbers (`checkGrainDepth`). `grainDepthFactor` mirrors the shader. Views that leave it out are unchanged.
+
 ## 0.4.0
 
 ### In plain words

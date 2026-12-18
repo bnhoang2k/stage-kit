@@ -33,7 +33,7 @@ import { isReduced, watchReduced } from "./reduced.js";
 import { writeAnimations } from "./waapi.js";
 import { createPageAnimations } from "./page-anims.js";
 import { createFinish } from "../finish/finish.js";
-import type { FinishView } from "../finish/finish.js";
+import type { FinishDepth, FinishView } from "../finish/finish.js";
 import { DEFAULT_GRADE, STOCK, mergeGrade } from "../finish/stock.js";
 import { readCutout } from "./cutout.js";
 import { banRenderer, driftRenderer, guardRenderer, snapshotRenderer } from "./hygiene.js";
@@ -59,7 +59,7 @@ import { createFilmRun } from "./film-run.js";
 import type { FilmHandle, FilmOpts, FilmRun } from "./film-run.js";
 import type { FilmState } from "./film.js";
 import { createNoGlStage } from "./no-gl.js";
-import { clampSide, detectCaps, makeTarget, pixelRatioFor, sceneRatioFor, snappedSide, viewFormat } from "./targets.js";
+import { checkGrainDepth, clampSide, detectCaps, makeTarget, pixelRatioFor, sceneRatioFor, snappedSide, viewFormat } from "./targets.js";
 import type { TargetCaps } from "./targets.js";
 import { makeViewCamera, readCamera } from "./camera.js";
 import type { ViewCamera } from "./camera.js";
@@ -1003,6 +1003,19 @@ export function createStage(opts: StageOptions = {}): Stage {
     rouse();
   }
 
+  /**
+   * A view's grain by depth for the finishing pass (`SceneDef.grainDepth`), or null for full grain: its target holds a resolved depth texture,
+   * no hand-off draws over its picture, and its scene's camera is perspective (the depth is turned into metres with its near and far).
+   */
+  function grainDepthOf(v: View): FinishDepth | null {
+    const g = v.def.grainDepth;
+    const tex = v.target?.depthTexture;
+    if (g === undefined || !tex || handoffs.owns(v.id)) return null;
+    const cam = v.instance?.camera as THREE.PerspectiveCamera | undefined;
+    if (!cam?.isPerspectiveCamera) return null;
+    return { texture: tex, near: cam.near, far: cam.far, grain: g };
+  }
+
   /** Allocates or resizes a view's target to its box. Frees it for a box with no area. */
   function ensureTarget(v: View, box: Box): void {
     if (!(box.w > 0 && box.h > 0)) {
@@ -1015,7 +1028,7 @@ export function createStage(opts: StageOptions = {}): Stage {
     const h = snappedSide(cb.y, cb.h, ratio * frameScale, caps);
     if (!v.target) {
       const f = viewFormat(caps, v.def.resample);
-      v.target = makeTarget(w, h, f.caps, { owner: v.id, samples: v.def.samples, depth: f.depth });
+      v.target = makeTarget(w, h, f.caps, { owner: v.id, samples: v.def.samples, depth: f.depth, depthTexture: v.def.grainDepth !== undefined });
       v.needsRender = true;
       v.blank = true;
     } else if (v.target.width !== w || v.target.height !== h) {
@@ -1050,7 +1063,7 @@ export function createStage(opts: StageOptions = {}): Stage {
     const w = snappedSide(cb.x, cb.w, ratio * frameScale, caps);
     const h = snappedSide(cb.y, cb.h, ratio * frameScale, caps);
     const f = viewFormat(caps, v.def.resample);
-    const scratch = makeTarget(w, h, f.caps, { owner: v.id, samples: v.def.samples, depth: f.depth });
+    const scratch = makeTarget(w, h, f.caps, { owner: v.id, samples: v.def.samples, depth: f.depth, depthTexture: v.def.grainDepth !== undefined });
     const sides: THREE.WebGLRenderTarget[] = [];
     let cancelled = false;
     let drew = 0;
@@ -1492,7 +1505,7 @@ export function createStage(opts: StageOptions = {}): Stage {
         clip: cut.clip,
         edges: v.edges,
       });
-      finished.push({ cutout: cut, grade: v.grade, finish: v.finish });
+      finished.push({ cutout: cut, grade: v.grade, finish: v.finish, depth: grainDepthOf(v) });
     }
     compositor.draw(renderer, ft, items, { w: win.w, h: win.h + 2 * margin }, ratio * frameScale);
 
@@ -2044,6 +2057,7 @@ export function createStage(opts: StageOptions = {}): Stage {
   return {
     view(el, def, vopts) {
       if (views.has(def.id) || players.has(def.id)) throw new Error(`stage: "${def.id}" is already a view or a player`);
+      if (def.grainDepth !== undefined) checkGrainDepth(def.grainDepth, def.id);
       const clockForView = createBeatClock(def.sheet);
       const v: View = {
         id: def.id,

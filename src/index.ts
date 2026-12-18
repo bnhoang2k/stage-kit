@@ -37,6 +37,7 @@ export type { CameraFrame, ViewCamera } from "./stage/camera.js";
 export { paintHost } from "./guests/paint-host.js";
 export type { GuestMake, HostView, PaintHostShape, Painter } from "./guests/paint-host.js";
 export { DEFAULT_GRADE, PLAIN_GRADE, STOCK, checkStock, mergeGrade } from "./finish/stock.js";
+export { grainDepthFactor } from "./stage/targets.js";
 export type {
   Cutout,
   Band,
@@ -46,6 +47,7 @@ export type {
   FrameState,
   Grade,
   GradeInput,
+  GrainDepth,
   SceneDef,
   SceneInstance,
   StageContext,

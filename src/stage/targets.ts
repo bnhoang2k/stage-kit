@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import type { GrainDepth } from "../types.js";
 
 // Total pixels are capped to about 2560x1600. The device ratio is not capped at 2: it draws at the device's own ratio (a deliberate choice: phones draw at
 // their own ratio), so a dpr-3 phone draws as sharp as its screen. The pixel count is the window's: the riding canvas's margin is not
@@ -101,12 +102,16 @@ export function detectCaps(renderer: THREE.WebGLRenderer): TargetCaps {
   return { float, samples, maxSize };
 }
 
-/** A render target in the stage's format. `owner` tags it with the view that holds it. */
+/**
+ * A render target in the stage's format. `owner` tags it with the view that holds it. `depthTexture` (with depth): the depth and stencil
+ * land in a readable texture (`target.depthTexture`, DEPTH24_STENCIL8, the multisampled buffer's own format so the resolve copies it) in
+ * place of a renderbuffer. A multisampled target then resolves depth only: the stencil stays in the multisampled buffer.
+ */
 export function makeTarget(
   w: number,
   h: number,
   caps: TargetCaps,
-  opts: { depth?: boolean | undefined; samples?: number | undefined; owner?: string | undefined; plain?: boolean | undefined } = {},
+  opts: { depth?: boolean | undefined; samples?: number | undefined; owner?: string | undefined; plain?: boolean | undefined; depthTexture?: boolean | undefined } = {},
 ): THREE.WebGLRenderTarget {
   const depth = opts.depth ?? true;
   const t = new THREE.WebGLRenderTarget(clampSide(w, caps), clampSide(h, caps), {
@@ -122,7 +127,35 @@ export function makeTarget(
   // `plain` keeps 8-bit bytes as they are (a guest layer holds display values): no hardware encode or decode.
   if (!caps.float && opts.plain !== true) t.texture.colorSpace = THREE.SRGBColorSpace;
   if (opts.owner !== undefined) t.texture.userData["owner"] = opts.owner;
+  if (depth && opts.depthTexture === true) {
+    t.depthTexture = new THREE.DepthTexture(t.width, t.height, THREE.UnsignedInt248Type);
+    t.depthTexture.format = THREE.DepthStencilFormat;
+    if (t.samples > 0) t.resolveStencilBuffer = false;
+  }
   return t;
+}
+
+/** `grainDepth` checked: finite metres with `to` above `from` (and `from` at least 0), `amount` within 0 to 1. Throws with the reason otherwise. */
+export function checkGrainDepth(g: GrainDepth, id: string): GrainDepth {
+  const ok = Number.isFinite(g.from) && Number.isFinite(g.to) && Number.isFinite(g.amount) && g.from >= 0 && g.to > g.from && g.amount >= 0 && g.amount <= 1;
+  if (!ok) throw new Error(`stage-kit: scene "${id}" grainDepth needs 0 <= from < to (metres) and amount within 0 to 1, got ${JSON.stringify(g)}`);
+  return g;
+}
+
+/**
+ * The finishing pass's grain multiplier for one pixel, as `FILM_FRAG` computes it (for tests and checks): each of the 3 x 3 depth samples
+ * (0 to 1, the depth buffer's own values) is turned into view-space metres with the camera's `near` and `far`, classed far by
+ * smoothstep(from, to, metres), the nine classes averaged, then mix(1, amount, average).
+ */
+export function grainDepthFactor(samples: readonly number[], near: number, far: number, g: GrainDepth): number {
+  const smooth = (a: number, b: number, x: number): number => {
+    const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
+    return t * t * (3 - 2 * t);
+  };
+  let farShare = 0;
+  for (const z of samples) farShare += smooth(g.from, g.to, (near * far) / (far - z * (far - near)));
+  farShare /= samples.length;
+  return 1 + (g.amount - 1) * farShare;
 }
 
 /**
