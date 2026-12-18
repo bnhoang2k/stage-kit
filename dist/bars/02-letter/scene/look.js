@@ -1,0 +1,483 @@
+import { COPE_Y, END_Z, LANE_X, OUTLET } from "./route.js";
+export const isLook = (s) => !!s && Object.prototype.hasOwnProperty.call(LOOKS, s);
+const LAMP_COL = [1.0, 0.56, 0.24];
+const TESTED = {
+    L1: {
+        key: { to: [-0.12, 0.75, -0.65], color: 0xfff1de, i: 3.0, radius: 7 },
+        hemi: [0xc9d1dc, 0x2b2a27, 0.2],
+        env: 0.3,
+        waterEnv: 0.5,
+        ao: 2.2,
+        foot: [0.32, 0.34],
+        haze: { even: 0.02, ground: 0.025, fall: 1.0, col: [0.25, 0.28, 0.315], sun: [0.42, 0.4, 0.37], low: 0.3 },
+        sky: { zen: 0x7a8592, hor: 0x8f99a3, glow: 0x2a2620 },
+        skyK: 0.7,
+        grade: { gain: [1.25, 1.25, 1.25], pivot: 0.16, contrast: 1.22, sat: 0.9, warmCut: 0.45, cool: [0.9, 0.97, 1.1] },
+        rain: { n: 1100, alpha: 0.5, len: 0.07, speed: 3.2, lift: 2.2 },
+        lamps: { i: 0, glass: 0, mirror: 0, air: 0 },
+        lit: 0,
+        paperGlow: 0.5,
+    },
+    L2: {
+        key: { to: [-0.12, 0.75, -0.65], color: 0xa9bde6, i: 0.15, radius: 9 },
+        hemi: [0x6a7ba3, 0x15161a, 0.17],
+        env: 0.14,
+        waterEnv: 0.2,
+        ao: 2.2,
+        foot: [0.3, 0.34],
+        haze: { even: 0.02, ground: 0.03, fall: 1.0, col: [0.032, 0.046, 0.08], sun: [0.06, 0.07, 0.1], low: 0.5 },
+        sky: { zen: 0x1a2744, hor: 0x3c4b6c, glow: 0x161a26 },
+        skyK: 0.22,
+        grade: { gain: [1.2, 1.2, 1.2], pivot: 0.06, contrast: 1.15, sat: 0.95, warmCut: 0.15, cool: [0.88, 0.96, 1.12] },
+        rain: { n: 1100, alpha: 0.5, len: 0.07, speed: 3.2, lift: 2.2 },
+        lamps: { i: 0.15, glass: 6, mirror: 5, air: 0.0025 },
+        lit: 0.22,
+        paperGlow: 0.3,
+    },
+    L3: {
+        key: { to: [-0.12, 0.75, -0.65], color: 0xc6d2ec, i: 1.1, radius: 8 },
+        hemi: [0x7f8fb0, 0x18191c, 0.18],
+        env: 0.17,
+        waterEnv: 0.25,
+        ao: 2.3,
+        foot: [0.3, 0.34],
+        haze: { even: 0.02, ground: 0.03, fall: 1.0, col: [0.06, 0.075, 0.11], sun: [0.13, 0.13, 0.15], low: 0.45 },
+        sky: { zen: 0x2a3956, hor: 0x56657f, glow: 0x262422 },
+        skyK: 0.35,
+        grade: { gain: [1.2, 1.2, 1.2], pivot: 0.08, contrast: 1.2, sat: 0.9, warmCut: 0.3, cool: [0.88, 0.96, 1.12] },
+        rain: { n: 1100, alpha: 0.5, len: 0.07, speed: 3.2, lift: 2.2 },
+        lamps: { i: 0.13, glass: 5, mirror: 4, air: 0.002 },
+        lit: 0.14,
+        paperGlow: 0.5,
+    },
+};
+// The kit proof: L1 exactly, but for the rain. In L1 the drops read as hard white hairlines against the dark walls: a real drop in a
+// 1/50 s exposure is a faint grey blur a few pixels wide, so here each streak is at least 2.4 px wide (its alpha falls in step), fainter
+// and less lifted over the haze.
+// One motivated light. The key is the dawn sky's bright side, low behind the camera and to its right (the
+// lane's open end): cool, soft, and weaker than L1's (an overcast key is about one and a half times its sky's fill, not four), so it
+// rakes the end wall and the left front and leaves the right front in its own shadow. The wall lantern is lit (the bake's lantern
+// layer, kitlane.ts), so the frame has a warm practical against the cool sky; the grade keeps warm hues (L1 pulled them to grey).
+const KIT = {
+    ...TESTED.L1,
+    key: { to: [0.62, 0.42, 0.66], color: 0xd2ddf0, i: 2.4, radius: 9 },
+    sky: { zen: 0x76849a, hor: 0x9aa2a8, glow: 0x3a2e22 },
+    haze: { ...TESTED.L1.haze, sun: [0.46, 0.42, 0.37] },
+    grade: { ...TESTED.L1.grade, gain: [1.45, 1.42, 1.4], sat: 1.0, warmCut: 0.12 },
+    rain: { n: 1400, alpha: 0.26, len: 0.06, speed: 3.2, lift: 1.0, soft: 2.4 },
+    lamps: { i: 0, glass: 0, mirror: 2.5, air: 0.0016 },
+    paperGlow: 0,
+    kit: true,
+};
+const LIGHTS = {
+    sun: {
+        key: { to: [0.1, 0.62, 0.78], color: 0xffcf9a, i: 6, radius: 3 },
+        hemi: [0xb9c6dc, 0x2b2a27, 0.3],
+        env: 0.3,
+        waterEnv: 0.5,
+        haze: { even: 0.02, ground: 0.025, fall: 1.0, col: [0.24, 0.28, 0.34], sun: [0.62, 0.5, 0.36], low: 0.35 },
+        sky: { zen: 0x6f7f98, hor: 0xa3a6a6, glow: 0x5a4028 },
+        skyK: 0.7,
+        grade: { gain: [1.55, 1.55, 1.55], pivot: 0.16, contrast: 1.2, sat: 1.05, warmCut: 0.0, cool: [0.9, 0.97, 1.1] },
+        lamps: { i: 0, glass: 0, mirror: 0, air: 0 },
+        lit: 0,
+        smear: 0.05,
+        // The same morning out of the culvert: a low warm sun from the side (from behind, the culvert's bank shaded the boat as it came
+        // out, and paper in shade reads as a ghost on the water), under a clearing sky. The rain ends in the culvert.
+        coast: { sun: [0.7, 0.74, 0.4], sunCol: 0xffd2a0, sunI: 3.6, zen: 0x4a7abf, hor: 0xc6d4e2, glow: 0x6a4a28, sky: 0xbcd0ee, hemiI: 0.85, fog: 0xc2d0de },
+        culvert: [0.42, 0.5, 0.62],
+        kitLight: { sky: 0.28, skyColor: [0.86, 0.97, 1.15], lantern: 0, glass: 0, window: 0 },
+    },
+    dusk: {
+        key: { to: [-0.12, 0.75, -0.65], color: 0xa9bde6, i: 0.25, radius: 9 },
+        hemi: [0x6a7ba3, 0x15161a, 0.26],
+        env: 0.2,
+        waterEnv: 0.25,
+        haze: { even: 0.02, ground: 0.03, fall: 1.0, col: [0.04, 0.056, 0.095], sun: [0.07, 0.08, 0.11], low: 0.5 },
+        sky: { zen: 0x1a2744, hor: 0x3c4b6c, glow: 0x161a26 },
+        skyK: 0.28,
+        grade: { gain: [2.0, 2.0, 2.0], pivot: 0.06, contrast: 1.15, sat: 1.0, warmCut: 0.0, cool: [0.88, 0.96, 1.12] },
+        lamps: { i: 0.35, glass: 6, mirror: 6, air: 0.0025 },
+        lit: 0.3,
+        smear: 0.05,
+        kitLight: { sky: 0.07, skyColor: [0.6, 0.78, 1.25], lantern: 40, glass: 8, window: 0.9 },
+    },
+    soft: {
+        key: { to: [-0.5, 0.8, 0.35], color: 0xf4f0e8, i: 2.6, radius: 12 },
+        hemi: [0xd3d9e2, 0x34322e, 0.4],
+        env: 0.4,
+        waterEnv: 0.7,
+        haze: { even: 0.02, ground: 0.025, fall: 1.0, col: [0.36, 0.39, 0.43], sun: [0.5, 0.49, 0.46], low: 0.4 },
+        sky: { zen: 0x97a1ad, hor: 0xb4bcc4, glow: 0x2a2620 },
+        skyK: 1.0,
+        grade: { gain: [2.7, 2.7, 2.7], pivot: 0.2, contrast: 1.15, sat: 1.0, warmCut: 0.1, cool: [0.94, 0.98, 1.06] },
+        lamps: { i: 0, glass: 0, mirror: 0, air: 0 },
+        lit: 0,
+        smear: 0.05,
+        kitLight: { sky: 0.45, skyColor: [0.95, 1.0, 1.05], lantern: 0, glass: 0, window: 0 },
+    },
+};
+const onCode = (l) => {
+    const { kitLight: _k, ...light } = l;
+    // The letter's own glow is set for the flat dawn: under a real key it burns out, so it keeps little of it.
+    return { ...TESTED.L1, rain: KIT.rain, paperGlow: 0.15, ...light };
+};
+const onKit = (l) => ({ ...KIT, ...l });
+export const LOOKS = {
+    ...TESTED,
+    kit: KIT,
+    sun: onCode(LIGHTS.sun),
+    dusk: onCode(LIGHTS.dusk),
+    soft: onCode(LIGHTS.soft),
+    // The kit coast stands in for the code's under the sun break only.
+    // Its grade (by eye, against the kit lane at 20 s): the coast's morning came out at over twice the lane's mean light and blue-grey,
+    // so it is darkened, warmed and given the lane's contrast and cool shade, then faded out from 28 to 30 s, before the sunset.
+    // The coast's morning had no direction, its sun high behind the camera's right shoulder, so nothing threw a
+    // shadow the camera could see. Its sun is now low on the camera's left and a little behind (about 27 degrees up): the trees and the
+    // cottage throw their shade forward across the banks, the west bank's face falls into shade, the cottage's gable and back are lit (a
+    // sun ahead was tried: it left the cottage black; one further behind put the boat in the head wall's shade at 25 s, a grey ghost). The sky's fill is cut so the shade reads; the kit surfaces see
+    // less of the sky where they meet the ground (kitcoast.ts kcSky).
+    "kit-sun": {
+        ...onKit(LIGHTS.sun),
+        coast: { ...LIGHTS.sun.coast, sun: [-0.78, 0.45, 0.36], sunCol: 0xffd6a6, sunI: 4.6, hemiI: 0.45 },
+        kitCoast: true,
+        coastGrade: { gain: [0.8, 0.74, 0.66], pivot: 0.1, contrast: 1.2, sat: 1.05, cool: [0.9, 0.97, 1.1], fade: [28, 30] },
+    },
+    "kit-dusk": onKit(LIGHTS.dusk),
+    "kit-soft": onKit(LIGHTS.soft),
+};
+export function lookUniforms(THREE, p, ground, lamps) {
+    const v3 = (a) => new THREE.Vector3(...a);
+    const g = p.grade;
+    const to = new THREE.Vector3(...p.key.to).normalize();
+    const L = Array.from({ length: 3 }, (_, i) => (lamps[i] ? new THREE.Vector4(...lamps[i], 2.2) : new THREE.Vector4(1e4, 1e4, 1e4, 0.001)));
+    return {
+        uLkOn: { value: 0 },
+        uLkAO: { value: new THREE.Vector4(p.ao, p.foot[0], p.foot[1], ground) },
+        uLkHaze: { value: new THREE.Vector4(p.haze.even, p.haze.ground, p.haze.fall, ground) },
+        uLkHazeC: { value: v3(p.haze.col) },
+        uLkHazeS: { value: v3(p.haze.sun) },
+        uLkSun: { value: to },
+        uLkGrade: { value: new THREE.Vector4(g.pivot, g.contrast, g.sat, g.warmCut) },
+        uLkGain: { value: v3(g.gain) },
+        uLkCool: { value: v3(g.cool) },
+        uLkLamp: { value: L },
+        uLkLampC: { value: v3(LAMP_COL) },
+        uLkLampK: { value: new THREE.Vector4(p.lamps.i, p.lamps.glass, p.lamps.mirror, p.lamps.air) },
+        uLkSkyK: { value: p.skyK },
+        uLkLit: { value: p.lit },
+        uLkHazeLow: { value: p.haze.low },
+        uLkEmK: { value: p.paperGlow },
+        /** The kit look's water at the boat: its level (world y) and whether the boat is on it (w); the letter's paper wets below it. */
+        uLkWater: { value: new THREE.Vector4(0, 0, 0, 0) },
+        /** 1 while a mirror pass draws (take.ts kitMirror): the look's haze, not its grade (the water that shows the picture grades it). */
+        uLkRaw: { value: 0 },
+        /** The daylight from the culvert's far opening, on what is inside it (its colour; 0 with no such light). */
+        uLkPipe: { value: new THREE.Vector3(...(p.culvert ?? [0, 0, 0])) },
+        /** The kit look's mirror of the lane in its water: the picture, the matrix from world to it, and [ripple shift, smear, -, on]. */
+        uLkRefl: { value: null },
+        uLkReflM: { value: new THREE.Matrix4() },
+        uLkReflK: { value: new THREE.Vector4(0.015, p.smear ?? 0.014, 0, 0) },
+    };
+}
+const DECL = /* glsl */ `
+const float LK_END=${END_Z.toFixed(4)},LK_COPE=${COPE_Y.toFixed(4)},LK_LANE=${LANE_X.toFixed(4)};
+uniform float uLkOn;uniform vec4 uLkAO;uniform vec4 uLkHaze;uniform vec3 uLkHazeC;uniform vec3 uLkHazeS;uniform vec3 uLkSun;
+uniform vec4 uLkGrade;uniform vec3 uLkGain;uniform vec3 uLkCool;uniform vec4 uLkLamp[3];uniform vec3 uLkLampC;uniform vec4 uLkLampK;
+uniform float uLkSkyK;uniform float uLkLit;uniform float uLkHazeLow;uniform float uLkEmK;uniform vec4 uLkWater;uniform float uLkRaw;uniform vec3 uLkPipe;
+// The lanterns' light scattered toward the eye along the ray from o, direction v, length L (the point light's airlight in an even
+// medium: the integral of 1 / r^2 along the ray, closed form).
+vec3 lkAir(vec3 o,vec3 v,float L){vec3 s=vec3(0.);if(uLkLampK.w<=0.)return s;
+  for(int i=0;i<3;i++){vec3 q=uLkLamp[i].xyz-o;float b=dot(q,v);float h=max(length(q-b*v),.02);
+    s+=(atan((L-b)/h)+atan(b/h))/h;}
+  return s*uLkLampC*uLkLampK.w;}
+// Haze over a point wp seen from the eye: an even part and a ground part falling off with height (exact along the ray), its colour
+// warmer toward the key; then the lanterns' glow in it.
+vec3 lkHaze(vec3 c,vec3 wp){vec3 d=wp-cameraPosition;float L=length(d);vec3 v=d/max(L,1e-4);
+  // Inside the culvert the air is dark: the haze stops at the end wall's face (the pipe's inside read as a glowing disc).
+  if(wp.z<LK_END&&wp.y<LK_COPE&&abs(wp.x-LK_LANE)<1.5&&cameraPosition.z>LK_END)L*=(cameraPosition.z-LK_END)/max(cameraPosition.z-wp.z,1e-4);
+  float a=(cameraPosition.y-uLkHaze.w)/uLkHaze.z,b=(wp.y-uLkHaze.w)/uLkHaze.z,dy=b-a;
+  float g=abs(dy)>1e-3?(exp(-a)-exp(-b))/dy:exp(-a);
+  float od=uLkHaze.x*L+uLkHaze.y*L*g;float tr=exp(-od);
+  vec3 hc=mix(uLkHazeC,uLkHazeS,pow(max(dot(v,uLkSun),0.),3.));
+  // Down in a lane the air sees less of the sky, so it is lit less: its haze is darker there.
+  hc*=mix(uLkHazeLow,1.,smoothstep(0.,6.,.5*(cameraPosition.y+wp.y)-uLkHaze.w));
+  return mix(hc,c,tr)+lkAir(cameraPosition,v,L);}
+// The grade, on linear light: gain, warm hues pulled toward grey, a contrast curve round the pivot, shadows cooled.
+vec3 lkGrade(vec3 c){c*=uLkGain;float l=dot(c,vec3(.2126,.7152,.0722));
+  float warm=clamp((c.r-c.b)/max(c.r,1e-4),0.,1.);c=mix(vec3(l),c,uLkGrade.z*(1.-uLkGrade.w*warm*smoothstep(.0,.3,warm)));
+  float l2=max(dot(c,vec3(.2126,.7152,.0722)),1e-6);float ln=uLkGrade.x*pow(l2/uLkGrade.x,uLkGrade.y);c*=ln/l2;
+  return c*mix(vec3(1.),uLkCool,1.-smoothstep(0.,1.5*uLkGrade.x,ln));}
+`;
+/**
+ * The kit look's fixes to the page-side tells of the 20 s frame, on the two surfaces that carry them.
+ * - The channel's water: rain rings were perfect outlined circles, every one the same size, width and life. Here each drop's ring has
+ *   its own size, growth and crest width, its crest breaks into arcs along its round, and it is a little weaker.
+ * - The boat had no contact with the water: the water darkens close round the hull (what the hull hides of the sky), and its
+ *   meniscus is a narrower, brighter line. The letter's paper wets and darkens just over the water's level (uLkWater).
+ */
+function kitTells(f, paper) {
+    if (f.includes("vec2 aqRings(") && f.includes("aqRings(q,.11,1.1,.6,0.)")) {
+        f = f.replace("vec2 aqRings(", `vec2 aqRingsK(vec2 q,float cell,float rate,float dens,float seed){vec2 g=q/cell,c0=floor(g);vec2 G=vec2(0.);
+  for(int a=-1;a<2;a++)for(int b=-1;b<2;b++){vec2 c=c0+vec2(float(a),float(b));if(h1(vec3(c,seed+5.))>dens)continue;
+    float sz=.45+.75*h1(vec3(c,seed+9.)),rt=rate*(.7+.6*h1(vec3(c,seed+11.)));
+    float tt=fract(uTime*rt+h1(vec3(c,seed+7.)));vec2 v=g-c-vec2(h1(vec3(c,seed+1.)),h1(vec3(c,seed+2.)));float r=max(length(v),1e-4);
+    float w=.002+.004*h1(vec3(c,seed+13.))+.005*tt,d=r-tt*.8*sz;
+    float br=smoothstep(.25,.7,ns(vec3(v/r*2.2+c*1.7,seed+3.*tt)));
+    G+=exp(-d*d/w)*(1.-tt)*(1.-tt)*(-2.*d/w)*v/r*br*sz*.7;}
+  return G/cell;}
+vec2 aqRings(`);
+        // Under steady rain the drops are many and small, and each ring lives a fraction of a second. A finer, faster layer of
+        // impacts sits over the larger rings, and a fine, quick roughness breaks every reflection a little everywhere, not only round
+        // the boat.
+        f = f.replace("aqRings(q,.11,1.1,.6,0.)", "(aqRingsK(q,.11,1.1,.6,0.)+.55*aqRingsK(q,.05,2.6,.8,3.)+.35*aqRingsK(q,.028,4.1,.85,6.))");
+        f = f.replace("G+=Gr;", "G+=Gr;if(uLkReflK.w>.5){vec3 fa=aqN(q*38.+vec2(0.,uTime*1.7)),fb=aqN(q*61.-vec2(uTime*1.3,0.));G+=(.00045*fa.yz*38.+.00025*fb.yz*61.)*rain;}");
+        // The water's body: rain-stirred silt, a murky brown-grey that the sky lights, not black.
+        f = f.replace("body=mix(body*.4,", "body=mix(uLkReflK.w>.5?vec3(.026,.025,.021)*(.8+.4*fbm(vec3(q*3.,7.))):body*.4,");
+        // What it reflects: the lane itself, from the mirror pass (take.ts kitMirror), its picture shifted by the ripples' tilt and
+        // smeared up and down (a rippled surface stretches a reflection toward the eye), blurrier the more the surface is broken. The
+        // boat's reflection comes from the same picture, so the drawn copy of it is not used.
+        f = f.replace("vec3 env=aqEnv(p,rd,inP);", "vec3 env=aqEnv(p,rd,inP);if(uLkReflK.w>.5)env=lkMirror(p,n,env);");
+        f = f.replace("if(uBoat.w>0.){vec3 bp=vec3(uBoat.x,uBoat.y,uBoat.z);", "if(uBoat.w>0.&&uLkReflK.w<.5){vec3 bp=vec3(uBoat.x,uBoat.y,uBoat.z);");
+        f = f.replace("vec3 aqShade(", `uniform sampler2D uLkRefl;uniform mat4 uLkReflM;uniform vec4 uLkReflK;
+vec3 lkMirror(vec3 p,vec3 n,vec3 fb){vec4 c=uLkReflM*vec4(p,1.);vec2 uv=c.xy/c.w+n.xz*vec2(1.,-1.)*uLkReflK.x;
+  float br=clamp(length(n.xz)*12.,0.,1.);float s=uLkReflK.y*(.35+.65*br);vec3 a=vec3(0.);float ws=0.;
+  for(int i=-5;i<=5;i++){float k=float(i)/5.;float w=exp(-2.5*k*k);a+=texture2D(uLkRefl,uv+vec2(.12*k*s,k*s)).rgb*w;ws+=w;}
+  float e=smoothstep(0.,.02,uv.x)*smoothstep(1.,.98,uv.x)*smoothstep(0.,.02,uv.y)*smoothstep(1.,.98,uv.y);
+  return mix(fb,a/ws,e);}
+vec3 aqShade(`);
+    }
+    const men = "*.05*exp(-pow((m-1.02)/.06,2.))*uBoat.w*uBoatR.z;}";
+    if (f.includes(men))
+        f = f.replace(men, "*.05*exp(-pow((m-1.01)/.035,2.))*uBoat.w*uBoatR.z;col*=1.-.5*(1.-smoothstep(.6,1.5,m))*uBoat.w*uBoatR.z;}");
+    // The letter is paper, lit only by the scene (no glow of its own, paperGlow 0). Rain has damped it all over, so it
+    // reflects about three fifths of the light (dry paper four fifths); it cockles as it soaks (a soft, slow wave over the sheet, fixed to the paper); it lets some light through, so a face
+    // turned from the key still glows a little with it; and from the water up it wicks wet, darker, glossier and more translucent, its
+    // wet edge ragged.
+    if (paper)
+        f = f.replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>
+if(uLkOn>.5){vec2 pu=vec2(0.);
+#ifdef USE_MAP
+  pu=vMapUv;
+#endif
+  diffuseColor.rgb*=.62;
+  vec3 ck=vec3(sin(pu.x*21.+pu.y*9.)+.6*sin(pu.y*29.-pu.x*13.+1.3),sin(pu.y*17.+pu.x*5.+.7)+.5*sin(pu.x*33.+pu.y*19.),0.);
+  float wet=0.;if(uLkWater.w>.5){float rag=.5+.5*sin(pu.x*61.+pu.y*23.)*sin(pu.y*47.-pu.x*11.);
+    float dy=vLkW.y-uLkWater.x;wet=1.-smoothstep(0.,.012+.03*rag,dy);}
+  normal=normalize(normal+.05*(1.+wet)*(ck.x*normalize(cross(normal,vec3(0.,1.,0.))+1e-4)+ck.y*vec3(0.,1.,0.)));
+  diffuseColor.rgb*=mix(1.,.58,wet);roughnessFactor=mix(roughnessFactor,.3,wet);
+#if NUM_DIR_LIGHTS > 0
+  totalEmissiveRadiance+=diffuseColor.rgb*directionalLights[0].color*max(dot(-normal,directionalLights[0].direction),0.)*mix(.16,.38,wet)/3.14159;
+#endif
+  if(vLkW.z<LK_END){vec3 wn=normalize((vec4(normal,0.)*viewMatrix).xyz);totalEmissiveRadiance+=diffuseColor.rgb*uLkPipe*(.9+.6*max(-wn.z,0.));}
+}`);
+    return f;
+}
+/** Patches one material of the dawn town to read the look. `kind`: what it is, for the few that get more (the lanterns' glass). */
+function patch(m, u, extra) {
+    const base = m.onBeforeCompile;
+    const key = m.customProgramCacheKey() + "|look" + (extra.lantern ? "-lantern" : "") + (extra.paper ? "-paper" : "") + (extra.soft ? "" : "-hard") + (extra.baked ? "-baked" : "") + (extra.kit ? "-kit" : "");
+    const std = m.isMeshStandardMaterial === true;
+    m.onBeforeCompile = (s, r) => {
+        base.call(m, s, r);
+        Object.assign(s.uniforms, u);
+        s.vertexShader = s.vertexShader
+            .replace("#include <common>", "#include <common>\nvarying vec3 vLkW;")
+            .replace("#include <fog_vertex>", "#ifdef USE_INSTANCING\nvLkW=(modelMatrix*instanceMatrix*vec4(transformed,1.)).xyz;\n#else\nvLkW=(modelMatrix*vec4(transformed,1.)).xyz;\n#endif\n#include <fog_vertex>");
+        let f = s.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vLkW;\n" + DECL);
+        const hasSAO = f.includes("float sAO");
+        const lit = f.includes("#include <normal_fragment_begin>") || f.includes("vec3 normal=");
+        // A kit surface with the bake's light (kitlane.ts) already holds its sky occlusion: the look's own would darken it twice.
+        if (lit && !extra.baked && f.includes("#include <aomap_fragment>"))
+            f = f.replace("#include <aomap_fragment>", `#include <aomap_fragment>
+if(uLkOn>.5){vec3 lkN=normalize((vec4(normal,0.)*viewMatrix).xyz);float lkO=1.;${hasSAO ? "lkO*=pow(max(sAO,.001),uLkAO.x-1.);" : ""}
+lkO*=mix(mix(uLkAO.y,1.,smoothstep(0.,uLkAO.z,vLkW.y-uLkAO.w)),1.,abs(lkN.y));
+reflectedLight.indirectDiffuse*=lkO;reflectedLight.indirectSpecular*=mix(1.,lkO,.75);${extra.soft ? "" : "reflectedLight.directDiffuse*=.12;"}}`);
+        // The key is a soft light (an overcast sky's bright side, not a sun): its highlights are as broad as a light of some size makes
+        // them, not pin points. Its direct light only: reflections keep their own roughness. The water keeps its own (broadened, the
+        // gutter read as grey plastic; a rippled surface under a bright patch of sky does glitter). Water scatters little of a key back
+        // (its own diffuse was set for the old, weak key): under the look's stronger key it keeps an eighth of it.
+        if (std && extra.soft && f.includes("#include <lights_fragment_begin>"))
+            f = f.replace("#include <lights_fragment_begin>", "float lkR0=material.roughness;if(uLkOn>.5)material.roughness=max(material.roughness,.3);\n#include <lights_fragment_begin>\nmaterial.roughness=lkR0;");
+        // The water already mirrors the sky the key stands for (its environment): the key's own highlight on it counted that sky twice.
+        if (std && !extra.soft && f.includes("#include <lights_fragment_begin>"))
+            f = f.replace("#include <lights_fragment_begin>", "#include <lights_fragment_begin>\nif(uLkOn>.5)reflectedLight.directSpecular*=.1;");
+        if (std && f.includes("#include <lights_fragment_end>"))
+            f = f.replace("#include <lights_fragment_end>", `if(uLkOn>.5&&uLkLampK.x>0.){for(int i=0;i<3;i++){vec4 Lp=uLkLamp[i];vec3 lv=(viewMatrix*vec4(Lp.xyz,1.)).xyz-geometryPosition;float d=length(lv);
+float w=clamp(1.-pow(d/Lp.w,4.),0.,1.);IncidentLight il;il.direction=lv/max(d,1e-4);il.color=uLkLampC*uLkLampK.x*w*w/(d*d+.03);il.visible=true;
+RE_Direct(il,geometryPosition,geometryNormal,geometryViewDir,geometryClearcoatNormal,material,reflectedLight);}}
+#include <lights_fragment_end>`);
+        // The wet ground's film: its sky scaled with the look, and the lanterns mirrored in it, stretched along the view (a rippled film
+        // smears a light into a column toward the eye: narrow across, long along).
+        if (f.includes("rainEnv(vWP,reflect(V,wn));")) {
+            f = f.replace("rainEnv(vWP,reflect(V,wn));", "lkEnv(vWP,reflect(V,wn));");
+            f = f.replace("void main() {", `vec3 lkEnv(vec3 P,vec3 R){vec3 e=rainEnv(P,R);if(uLkOn<.5)return e;e*=uLkSkyK;
+  if(uLkLampK.z>0.){vec2 rh=normalize(R.xz+1e-5);for(int i=0;i<3;i++){vec3 d=uLkLamp[i].xyz-P;float L=length(d);d/=L;
+    float ca=dot(rh,normalize(d.xz+1e-5)),el=R.y-d.y;e+=uLkLampC*uLkLampK.z*exp(-(1.-ca)/.003-el*el/.08)/(1.+.6*L*L);}}
+  return e;}
+void main() {`);
+        }
+        // The town's lit windows (L2, L3): the wall's drawn storeys, the panes and the sills read the look's share.
+        f = f.split("step(1.-uLit,key)").join("step(1.-(uLkOn>.5?uLkLit:uLit),key)").split("if(uLit>0.&&ws>.5").join("if((uLkOn>.5?uLkLit:uLit)>0.&&ws>.5");
+        f = f.replace(/step\(1\.-(\d*\.?\d+),key\)/g, "step(1.-(uLkOn>.5?uLkLit:$1),key)");
+        // The letter's paper glows a little of itself (paper.ts): in a darker town, less.
+        // The kit's paper block goes in first, so the glow's share lands before it: after it, the share (0 under the kit looks) wiped out
+        // the light the block adds (the key through the sheet, the culvert's daylight), and the boat was black inside the culvert.
+        if (extra.kit)
+            f = kitTells(f, extra.paper);
+        if (extra.paper)
+            f = f.replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\nif(uLkOn>.5)totalEmissiveRadiance*=uLkEmK;");
+        // The pipe's inside takes the far opening's daylight too.
+        if (extra.kit && m.name === "Pipe" && f.includes("#include <emissivemap_fragment>"))
+            f = f.replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\nif(uLkOn>.5)totalEmissiveRadiance+=diffuseColor.rgb*uLkPipe*.5*" + PIPE_FALL + ";");
+        // Under a look with the culvert's daylight (a kit coast): the pipe's sheen of the sky and its own light fall off from the
+        // far opening toward the camera, so the opening is the brightest thing in the culvert and the pipe darkens behind it (it read evenly
+        // lit to the camera). With no such light (uLkPipe 0) nothing changes.
+        if (extra.kit && m.name === "Pipe" && f.includes("#include <lights_fragment_end>"))
+            f = f.replace("#include <lights_fragment_end>", "#include <lights_fragment_end>\nif(uLkOn>.5&&dot(uLkPipe,vec3(1.))>0.){float kf=" + PIPE_FALL + ";reflectedLight.indirectSpecular*=kf;reflectedLight.indirectDiffuse*=kf;}");
+        if (extra.lantern)
+            f = f.replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\nif(uLkOn>.5&&vRM.x<.1)totalEmissiveRadiance+=uLkLampC*uLkLampK.y;");
+        f = f.replace("#include <fog_fragment>", "if(uLkOn>.5){gl_FragColor.rgb=lkHaze(gl_FragColor.rgb,vLkW);if(uLkRaw<.5)gl_FragColor.rgb=lkGrade(gl_FragColor.rgb);}else{\n#include <fog_fragment>\n}");
+        s.fragmentShader = f;
+    };
+    m.customProgramCacheKey = () => key;
+    m.needsUpdate = true;
+}
+/** The visible sky's dome, graded as the town is. */
+function patchSky(m, u) {
+    Object.assign(m.uniforms, u);
+    m.fragmentShader = m.fragmentShader.replace("void main(){", DECL + "void main(){").replace("gl_FragColor = vec4(c, 1.0);", "gl_FragColor = vec4(uLkOn>.5&&uLkRaw<.5?lkGrade(c):c, 1.0);");
+    m.needsUpdate = true;
+}
+/** The culvert's light by the distance from its far opening (the outlet, OUTLET): all of it at the opening, CULVERT_FALL.floor of it far
+ * back, falling over CULVERT_FALL.reach units. GLSL, read where the look's world position vLkW is known. */
+export const CULVERT_FALL = { floor: 0.18, reach: 1.1 };
+const PIPE_FALL = `(${CULVERT_FALL.floor.toFixed(3)}+${(1 - CULVERT_FALL.floor).toFixed(3)}*exp(-length(vLkW-vec3(${OUTLET.map((v) => v.toFixed(3)).join(",")}))/${CULVERT_FALL.reach.toFixed(3)}))`;
+/** Puts the look on the dawn town's scene: every surface patched, the uniforms switched on only while it draws. */
+export function applyLook(THREE, scene, sky, u, skip, kit = false, letter) {
+    const seen = new Set();
+    // The kit look knows the letter by its group (its pictured paper has no glow to know it by).
+    const letterM = new Set();
+    letter?.traverse((n) => (n.isMesh ? [n.material].flat().forEach((m) => letterM.add(m)) : undefined));
+    const skipM = new Set();
+    for (const o of skip)
+        o.traverse((n) => (Array.isArray(n.material) ? n.material : [n.material]).forEach((m) => m && skipM.add(m)));
+    seen.add(sky.material);
+    patchSky(sky.material, u);
+    scene.traverse((n) => {
+        const mats = n.material;
+        if (!mats)
+            return;
+        for (const m of Array.isArray(mats) ? mats : [mats]) {
+            if (seen.has(m) || skipM.has(m))
+                continue;
+            seen.add(m);
+            // The pipe's far end writes only alpha 0 (an opening): left alone.
+            if (m.blending === THREE.NoBlending)
+                continue;
+            if (m.isShaderMaterial)
+                continue;
+            const e = m.emissive;
+            // The kit lane's own glowing parts (its lantern's glass, its lit window) are not paper: they keep their glow.
+            const kitPart = m.userData["kitBaked"] !== undefined;
+            const paper = (!kitPart && !!e && m.emissiveIntensity > 0 && e.getHex() !== 0) || (kit && letterM.has(m));
+            const soft = !["GutterWater", "Pipe"].includes(m.name);
+            if (kit)
+                patch(m, u, { lantern: n.name === "Lantern", paper, soft, baked: m.userData["kitBaked"] === true, kit: true });
+            else
+                patch(m, u, { lantern: n.name === "Lantern", paper, soft });
+        }
+    });
+    scene.onBeforeRender = () => {
+        u.uLkOn.value = 1;
+    };
+    scene.onAfterRender = () => {
+        u.uLkOn.value = 0;
+    };
+}
+/**
+ * Soft rain: lit streaks, not white lines. Each drop is a quad turned to the camera in the vertex shader, its place a pure function of
+ * the take's clock (uT) and the camera, as the old lines were (a box of drops round the camera, each keeping its place in the air). A
+ * streak is as long as a drop falls in a 1/50 s shutter, at least a pixel wide, its alpha the share of that width its real width
+ * fills; near the lens it spreads (out of focus) and fades in step. Its light is the haze's, brighter toward the key and near a lantern.
+ * It leaves the target's alpha alone (the town's alpha marks its openings).
+ */
+export function softRain(THREE, p, u) {
+    const n = p.rain.n;
+    const seed = new Float32Array(n * 4 * 3);
+    const corner = new Float32Array(n * 4 * 2);
+    const idx = new Uint32Array(n * 6);
+    const h = (i, k) => {
+        const x = Math.sin(i * 12.9898 + k * 78.233) * 43758.5453;
+        return x - Math.floor(x);
+    };
+    for (let i = 0; i < n; i++) {
+        for (let c = 0; c < 4; c++) {
+            seed.set([h(i, 1), h(i, 2), h(i, 3)], (i * 4 + c) * 3);
+            corner.set([c & 1 ? 1 : -1, c & 2 ? 1 : 0], (i * 4 + c) * 2);
+        }
+        idx.set([i * 4, i * 4 + 1, i * 4 + 2, i * 4 + 2, i * 4 + 1, i * 4 + 3], i * 6);
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.BufferAttribute(new Float32Array(n * 4 * 3), 3));
+    g.setAttribute("aSeed", new THREE.BufferAttribute(seed, 3));
+    g.setAttribute("aCorner", new THREE.BufferAttribute(corner, 2));
+    g.setIndex(new THREE.BufferAttribute(idx, 1));
+    const uT = { value: 0 };
+    const uRes = { value: new THREE.Vector2(1280, 800) };
+    // The kit look's softer streak: its least width (a replace, so the tested looks keep their program exactly).
+    // A drop within about five metres of the lens is far out of focus: it fades out, not drawn as a long bright line.
+    const soft = (src) => p.rain.soft
+        ? src.replace("float wd=max(wpx,1.)+coc;", `float wd=max(wpx,${p.rain.soft.toFixed(2)})+coc;`).replace("vA=uRain.x*min(1.,wpx/wd)*exp(-.22*z);", "vA=uRain.x*min(1.,wpx/wd)*exp(-.22*z)*smoothstep(.3,1.2,z);")
+        : src;
+    const m = new THREE.ShaderMaterial({
+        transparent: true,
+        depthWrite: false,
+        fog: false,
+        side: THREE.DoubleSide,
+        uniforms: { ...u, uT, uRes, uRain: { value: new THREE.Vector4(p.rain.alpha, p.rain.len, p.rain.speed, p.rain.lift) } },
+        vertexShader: soft(DECL +
+            /* glsl */ `
+uniform float uT;uniform vec2 uRes;uniform vec4 uRain;attribute vec3 aSeed;attribute vec2 aCorner;varying vec2 vC;varying float vA;varying vec3 vCol;
+float wr(float v,float mid,float size){return mid+mod(v-mid+.5*size,size)-.5*size;}
+void main(){
+  vec3 c=cameraPosition;
+  vec3 p=vec3(wr(aSeed.x*8.,c.x,8.),wr(aSeed.y*6.-uT*uRain.z*(.85+.3*aSeed.z),c.y,6.),wr(aSeed.z*9.,c.z-2.,9.));
+  vec3 dir=normalize(vec3(.06,-1.,.03));float len=uRain.y*(.8+.4*aSeed.x);
+  vec4 va=viewMatrix*vec4(p,1.),vb=viewMatrix*vec4(p+dir*len,1.);
+  if(va.z>-.06||vb.z>-.06){gl_Position=vec4(2.,2.,2.,1.);vA=0.;return;}
+  vec4 ca=projectionMatrix*va,cb=projectionMatrix*vb;vec2 sa=ca.xy/ca.w*uRes*.5,sb=cb.xy/cb.w*uRes*.5;
+  vec2 ax=sb-sa;float al=length(ax);vec2 t=al>1e-4?ax/al:vec2(0.,1.);vec2 nr=vec2(-t.y,t.x);
+  float z=-mix(va.z,vb.z,aCorner.y);float f=projectionMatrix[1][1]*uRes.y*.5;
+  float wpx=.0009*f/z;float coc=min(14.,2.5*max(0.,.7/z-1.));float wd=max(wpx,1.)+coc;
+  vec4 cc=aCorner.y>.5?cb:ca;vec2 ss=(aCorner.y>.5?sb:sa)+nr*aCorner.x*(.5*wd+.5)+t*(aCorner.y>.5?1.:-1.)*.5*wd;
+  gl_Position=vec4(ss/(uRes*.5)*cc.w,cc.z,cc.w);
+  vC=vec2(aCorner.x*(.5*wd+.5)/(.5*wd),aCorner.y);
+  vA=uRain.x*min(1.,wpx/wd)*exp(-.22*z);
+  vec3 vw=normalize(p-c);vec3 hc=mix(uLkHazeC,uLkHazeS,pow(max(dot(vw,uLkSun),0.),3.));
+  vec3 lamp=vec3(0.);for(int i=0;i<3;i++){vec3 q=uLkLamp[i].xyz-p;lamp+=uLkLampC*uLkLampK.x*12./(dot(q,q)+.02);}
+  vCol=hc*uRain.w*(1.+1.2*pow(max(dot(vw,uLkSun),0.),2.))+lamp;
+}`),
+        fragmentShader: DECL +
+            /* glsl */ `
+varying vec2 vC;varying float vA;varying vec3 vCol;
+void main(){float a=vA*max(0.,1.-vC.x*vC.x)*pow(sin(3.14159*clamp(vC.y,0.,1.)),.6);if(a<.002)discard;gl_FragColor=vec4(lkGrade(vCol),a);}`,
+    });
+    m.blending = THREE.CustomBlending;
+    m.blendEquation = m.blendEquationAlpha = THREE.AddEquation;
+    m.blendSrc = THREE.SrcAlphaFactor;
+    m.blendDst = THREE.OneMinusSrcAlphaFactor;
+    m.blendSrcAlpha = THREE.ZeroFactor;
+    m.blendDstAlpha = THREE.OneFactor;
+    const mesh = new THREE.Mesh(g, m);
+    mesh.frustumCulled = false;
+    mesh.renderOrder = 5;
+    mesh.onBeforeRender = (r) => {
+        const t = r.getRenderTarget();
+        if (t)
+            uRes.value.set(t.width, t.height);
+        else
+            r.getDrawingBufferSize(uRes.value);
+    };
+    return { mesh, uT };
+}
