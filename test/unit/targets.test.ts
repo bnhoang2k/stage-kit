@@ -10,11 +10,12 @@ describe("pixelRatioFor", () => {
     expect(pixelRatioFor(800, 500, 3)).toBe(3);
     expect(pixelRatioFor(800, 600, 1.5)).toBe(1.5);
   });
-  it("keeps the window's buffer near 2560 x 1600 pixels", () => {
-    // 1920 x 1200 CSS px at ratio 2 would be 9.2 M pixels; the cap is 4.096 M.
-    const pr = pixelRatioFor(1920, 1200, 2);
-    expect(1920 * 1200 * pr * pr).toBeCloseTo(2560 * 1600, 0);
-    expect(pr).toBeLessThan(2);
+  it("draws a large window at the device's own ratio: no cap on the pixel count", () => {
+    // 1920 x 1200 CSS px at ratio 2 is 9.2 M pixels, and a 5K screen (2560 x 1440 at ratio 2) is 14.7 M: both draw at 2
+    expect(pixelRatioFor(1920, 1200, 2)).toBe(2);
+    expect(pixelRatioFor(1920, 963, 2)).toBe(2);
+    expect(pixelRatioFor(2560, 1440, 2)).toBe(2);
+    expect(pixelRatioFor(3840, 2160, 1)).toBe(1);
   });
   it("leaves a small window alone", () => {
     expect(pixelRatioFor(1280, 720, 1)).toBe(1);
@@ -33,18 +34,18 @@ describe("pixelRatioFor", () => {
     // a wide window: the width is the longest side
     const wide = pixelRatioFor(2400, 400, 2, gpu(400 + 480));
     expect(Math.floor(2400 * wide)).toBeLessThanOrEqual(4096);
-    // the window's pixel cap still applies first
-    expect(pixelRatioFor(1920, 1200, 2, gpu(1200 + 480))).toBe(pixelRatioFor(1920, 1200, 2));
+    // a canvas that fits the GPU's side keeps the device's ratio, whatever its pixel count
+    expect(pixelRatioFor(1920, 1200, 2, gpu(1200 + 480))).toBe(2);
   });
 });
 
 describe("sceneRatioFor", () => {
   // Scenes that declare maxRatio 2: their side target is
-  // min(2, the device's ratio), never the window-capped stage's, and their view target stays at the stage's ratio
+  // min(2, the device's ratio), never the stage's (the GPU's largest side may hold that lower), and their view target stays at the stage's ratio
   it("gives a scene that declares maxRatio 2 a ratio of 2 on a dpr-3 phone", () => {
     expect(sceneRatioFor(3, 3, 2)).toBe(2);
   });
-  it("caps at the device's ratio, not the stage's: a dpr-2 desktop whose window cap holds the stage at 1.41 still gets 2", () => {
+  it("caps at the device's ratio, not the stage's: a dpr-2 desktop whose GPU side holds the stage at 1.41 still gets 2", () => {
     expect(sceneRatioFor(1.41, 2, 2)).toBe(2);
     expect(sceneRatioFor(1, 1, 2)).toBe(1);
   });

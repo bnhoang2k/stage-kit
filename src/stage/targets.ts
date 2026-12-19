@@ -1,10 +1,9 @@
 import * as THREE from "three";
 import type { GrainDepth } from "../types.js";
 
-// Total pixels are capped to about 2560x1600. The device ratio is not capped at 2: it draws at the device's own ratio (a deliberate choice: phones draw at
-// their own ratio), so a dpr-3 phone draws as sharp as its screen. The pixel count is the window's: the riding canvas's margin is not
-// counted, so a margin never softens the picture.
-const MAX_PIXELS = 2560 * 1600;
+// The canvas draws at the device's own ratio at every window size: no cap at 2 and no cap on the pixel count, so a dpr-3 phone and a
+// large dpr-2 window both draw as sharp as their screen. A fixed pixel count is a guess about the GPU; the governor measures instead
+// (governor.ts lowers the render scale when frames run slow). The one limit here is the GPU's own largest side.
 
 /** Samples for a view target where multisampled float buffers work. 4-sample MSAA. */
 const MSAA_SAMPLES = 4;
@@ -19,16 +18,13 @@ export type TargetCaps = {
 };
 
 /**
- * Buffer pixels per CSS pixel for a window of `width` x `height` CSS px: the device's own ratio, scaled down only when the window's buffer would
- * pass 2560 x 1600 pixels. The stage passes the window's size, not the canvas's (the canvas adds the margin above and below the window).
- * `gpu`, when given, also holds the canvas (`width` x `canvasHeight` CSS px, the margin included) within `side` buffer px on each side, the GPU's
+ * Buffer pixels per CSS pixel for a window of `width` x `height` CSS px: the device's own ratio, whatever the window's size.
+ * `gpu`, when given, holds the canvas (`width` x `canvasHeight` CSS px, the margin included) within `side` buffer px on each side, the GPU's
  * largest texture, renderbuffer and viewport side (`TargetCaps.maxSize`): a drawing buffer past it is quietly shrunk by the browser, and the
  * views would land in the wrong place. The frame target and every view target are no larger than the canvas's side.
  */
 export function pixelRatioFor(width: number, height: number, dpr: number, gpu?: { side: number; canvasHeight: number }): number {
   let pr = Math.max(dpr, 0.1);
-  const total = width * height * pr * pr;
-  if (total > MAX_PIXELS) pr *= Math.sqrt(MAX_PIXELS / total);
   if (gpu && gpu.side > 0) {
     const longest = Math.max(width, gpu.canvasHeight, height);
     if (longest * pr > gpu.side) pr = gpu.side / longest;
@@ -40,7 +36,7 @@ export function pixelRatioFor(width: number, height: number, dpr: number, gpu?: 
  * The buffer px per CSS px a scene sizes its own side targets at (`ctx.pixelRatio()`). Left out (no valid `maxRatio`), the stage's ratio, the one
  * its view target is sized at. A scene that declares `maxRatio` draws an older canvas's buffer and resamples it into its view (a ported scene whose
  * old canvas drew at min(2, devicePixelRatio)): it gets `maxRatio` capped at the device's own ratio, not at the stage's, which
- * the window's pixel cap may hold lower (a 1920 x 1080 dpr-2 window: 1.41). Its view target stays at the stage's ratio, so a dpr-3 phone keeps
+ * the GPU's largest side may hold lower (a 4400 px wide dpr-2 window on a GPU whose largest side is 8192: 1.86). Its view target stays at the stage's ratio, so a dpr-3 phone keeps
  * the old canvas's 2x buffer resampled once into a 3x view.
  */
 export function sceneRatioFor(stageRatio: number, deviceRatio: number, maxRatio?: number): number {

@@ -677,8 +677,7 @@ export function createStage(opts: StageOptions = {}): Stage {
   function fit(): void {
     const w = Math.max(1, document.documentElement.clientWidth || innerWidth);
     const h = windowHeight();
-    // The canvas is the window plus the margin above and below it. The pixel cap counts the window only (`pixelRatioFor`), so the margin
-    // never lowers the ratio: a 402 x 874 phone at dpr 3 draws at 3 (counting its 240 px margin, the cap would hold it to 2.74).
+    // The canvas is the window plus the margin above and below it. The ratio is the device's own at every window size (`pixelRatioFor`).
     const ch = h + 2 * margin;
     // The GPU's largest side holds the canvas too: a drawing buffer past it would be shrunk by the browser.
     const dpr = window.devicePixelRatio || 1;

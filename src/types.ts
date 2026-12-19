@@ -156,7 +156,7 @@ export type StageContext = {
   stock: Stock;
   /**
    * Buffer px per CSS px a scene sizes its own side targets at, before the render scale `s.q`. Left out `maxRatio`, the stage's ratio, the one
-   * the view's target is sized at; with it, `maxRatio` capped at the device's own ratio (never at the stage's, which the window's pixel cap may
+   * the view's target is sized at; with it, `maxRatio` capped at the device's own ratio (never at the stage's, which the GPU's largest side may
    * hold lower). Read live: a resize or a move to another screen changes it. A scene reads it here, never `devicePixelRatio`, so the stage stays
    * the one source of sharpness.
    */

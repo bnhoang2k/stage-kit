@@ -3,6 +3,16 @@
 Each version starts with a short list in plain words, then the details. At release, add a
 section for the new version at the top.
 
+## 0.5.1
+
+### In plain words
+
+- The picture is as sharp as the screen at every window size. Before, a large window on a sharp screen was drawn with fewer pixels and stretched.
+
+### Details
+
+- `pixelRatioFor` no longer caps the window's buffer at 2560 x 1600 pixels (`MAX_PIXELS`, removed). The canvas draws at `devicePixelRatio` whatever the window's size; the one limit left is the GPU's largest side. A 1920 x 963 window at ratio 2 drew at 1.49 and now draws at 2 (1.8 times the pixels). A page that runs slow at full size is the governor's to handle: it lowers the render scale by measured frame time, down to `StageOptions.minScale`.
+
 ## 0.5.0
 
 ### In plain words
