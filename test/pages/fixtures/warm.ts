@@ -10,6 +10,8 @@
 // ?slow=<ms> (`anchor` busy-waits that long in every update, so the governor sees slow frames),
 // ?deny-mid (the page's own scheduler denies `lit` a build while its flag `busy` is true; `lit`'s first warm draw sets it, as a section's play
 // starting part-way through a near view's warm-up does, and `fx.busy(false)` clears it).
+// ?movescale=<n> (the stage's `moveScale`), ?still (the plain views answer `same` while `window.__still` is true, and nothing while it is
+// false: a move), ?shaders=off (the stage's `checkShaderErrors: false`).
 // ?maxratio=<n> (`lit` declares `maxRatio: n`): `fx.lit` keeps the size of the last warm-up target `lit` drew into, its camera's `dpr` and
 // `ctx.pixelRatio()` at each draw.
 import type * as T from "three";
@@ -20,6 +22,7 @@ import type { SceneDef, SceneInstance, StageContext } from "../../../src/index.j
 
 const q = new URLSearchParams(location.search);
 const slowMs = Number(q.get("slow") ?? 0);
+const stillMode = q.has("still");
 const denyMid = q.has("deny-mid");
 /** ?deny-mid: a build of `lit` is denied while `busy` is true (a test rule, as a section's play denies the builds of the views near it). */
 const sched = denyMid ? createScheduler({ admissions: [{ kind: "build", when: [{ flag: "busy", is: true }], deny: ["lit"] }] }) : null;
@@ -92,6 +95,7 @@ function plain(id: string, hex: string, bypass: boolean): SceneDef {
       return {
         update(s) {
           if (s.dt < 1e-3) fx.warmUpdates[id] = (fx.warmUpdates[id] ?? 0) + 1;
+          if (stillMode && (window as unknown as { __still?: boolean }).__still === true) return { same: true };
           if (id === "anchor" && slowMs > 0) {
             const until = performance.now() + slowMs; // motion-kit:not-motion
             while (performance.now() < until) {
@@ -237,7 +241,13 @@ function side(hex: string, log?: typeof fx.ho): SceneInstance {
   };
 }
 
-const stage = createStage({ headless: q.has("headless"), ...(sched && { scheduler: sched }) });
+const stage = createStage({
+  headless: q.has("headless"),
+  ...(sched && { scheduler: sched }),
+  ...(q.has("movescale") && { moveScale: Number(q.get("movescale")) }),
+  ...(q.get("shaders") === "off" && { checkShaderErrors: false }),
+});
+(window as unknown as { __shaderChecks: () => boolean }).__shaderChecks = () => stage.renderer.debug.checkShaderErrors;
 const el = (id: string): HTMLElement => document.getElementById(id) as HTMLElement;
 stage.view(el("anchor"), plain("anchor", "#c04020", false));
 stage.view(el("raw"), plain("raw", "#2080c0", true));

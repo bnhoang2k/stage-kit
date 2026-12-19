@@ -57,6 +57,24 @@ const boxes = (h: PageHandle): Promise<ViewBox> =>
     return { box: w.__stage.state().views[0]?.box ?? null, rect: { x: r.left, y: r.top } };
   });
 
+describe("idle: a move drawn at the move scale", () => {
+  it("the stage does not sleep on a move-scale picture: it draws the still picture at scale 1 first, then sleeps", async () => {
+    const h = await open("glide=40&live-sched");
+    try {
+      await h.page.waitForFunction("window.__stage.state().sched.q < 1", undefined, { timeout: 15_000, polling: 20 });
+      await h.page.evaluate(() => {
+        (window as unknown as { __gliding: boolean }).__gliding = false;
+      });
+      await settle(h);
+      const s = await h.page.evaluate("window.__stage.state()") as { sched: { q: number }; frame: { w: number; h: number }; canvas: { w: number; h: number } };
+      expect(s.sched.q).toBe(1);
+      expect(s.frame).toEqual({ w: s.canvas.w, h: s.canvas.h });
+    } finally {
+      await h.close();
+    }
+  });
+});
+
 describe("idle: the stage sleeps at rest", () => {
   it("at rest the stage requests no frame and makes no draw call for a second", async () => {
     const h = await open();

@@ -45,6 +45,7 @@ import { SCROLL_SETTLE, movingOver, watchWake } from "./idle.js";
 import { createHandoffs } from "./handoff.js";
 import { readTarget } from "./readback.js";
 import { createGovernor } from "./governor.js";
+import { createMoveGovernor } from "./move-governor.js";
 import { PARK_SCREENS, WARM_DT, isFar, isNear, warm } from "./warm.js";
 import { createSampler } from "../probe/sampler.js";
 import { installHooks, readFlags } from "./hooks.js";
@@ -205,6 +206,21 @@ export type StageOptions = {
   headless?: boolean;
   /** The smallest render scale the resolution governor may step down to (`createGovernor`). Default: all its scales, down to 0.58. */
   minScale?: number;
+  /**
+   * The smallest render scale a frame where a view moves may draw at (`createMoveGovernor`), in (0, 1]. A view moves on a frame its scene
+   * answered neither `same` nor `rest`, and while a hand-off runs. The move governor steps the scale down when move frames miss their beat and
+   * back up between moves; the first frame after a move draws at the still scale again, so a still picture never changes. Left out (or 1),
+   * every frame draws at the still scale, as before. Only for scenes that answer `same` or `rest` when nothing settles: a scene that never
+   * does would draw every frame at the move scale.
+   */
+  moveScale?: number;
+  /**
+   * three.js's check of each graphics program on its first draw (`renderer.debug.checkShaderErrors`). The check asks the driver for the program's
+   * and its shaders' logs, which waits for the program to finish linking: on ANGLE over Metal about 100 ms the first time a close-up drew a new
+   * set of programs, one frozen frame. false skips it (a broken shader then draws nothing instead of logging its error). Default true; under
+   * `?headless`, `?seek` and `?stage-test` it is always on, so a test still sees a shader's error.
+   */
+  checkShaderErrors?: boolean;
   maxHeavy?: number;
   holds?: Hold[];
   admissions?: Admission[];
@@ -402,6 +418,7 @@ export function createStage(opts: StageOptions = {}): Stage {
     return createNoGlStage(glError, { headless: opts.headless === true || flags.headless, seek: flags.seek, stageTest: flags.stageTest });
   }
   const renderer = made;
+  renderer.debug.checkShaderErrors = opts.checkShaderErrors !== false || opts.headless === true || flags.headless || flags.seek || flags.stageTest;
   const sched = flags.liveSched || !(opts.headless === true || flags.headless || flags.seek);
   // The finishing pass encodes to sRGB, so scenes and the frame stay linear.
   renderer.toneMapping = THREE.NoToneMapping;
@@ -432,6 +449,11 @@ export function createStage(opts: StageOptions = {}): Stage {
   let frameIndex = 0;
   const scheduler = opts.scheduler ?? createScheduler(opts);
   const governor = createGovernor(opts.minScale === undefined ? {} : { minScale: opts.minScale });
+  // The move governor (`moveScale`): null when the page left it out or gave 1. `moved`: a view moved in the last frame drawn; `inMove`: the
+  // frames since the first such frame, until a frame where none moved.
+  const moveGov = opts.moveScale === undefined || opts.moveScale === 1 ? null : createMoveGovernor({ minScale: opts.moveScale });
+  let moved = false;
+  let inMove = false;
   /** The render scale the frame target and view targets were last sized for. The canvas keeps its full size. */
   let frameScale = 1;
   /** The shadow-map types scenes have set so far (read before the guard puts the stage's own back), for warm-up. */
@@ -674,6 +696,11 @@ export function createStage(opts: StageOptions = {}): Stage {
    * Matches the canvas to the window and the frame target to the canvas times the governor's scale. The canvas keeps its full size at
    * every scale; the finishing pass reads the (smaller) frame by uv, and the bloom pyramid, built from the frame, shrinks with it.
    */
+  /** The scale this frame draws at: the governor's, or lower while a view moves (`moveScale`). */
+  function drawScale(): number {
+    return moveGov && inMove ? Math.min(governor.scale, moveGov.scale) : governor.scale;
+  }
+
   function fit(): void {
     const w = Math.max(1, document.documentElement.clientWidth || innerWidth);
     const h = windowHeight();
@@ -684,7 +711,8 @@ export function createStage(opts: StageOptions = {}): Stage {
     deviceRatio = dpr;
     const pr = pixelRatioFor(w, h, dpr, { side: caps.maxSize, canvasHeight: ch });
     const resized = !(frameTarget && w === win.w && h === win.h && pr === ratio);
-    const rescaled = governor.scale !== frameScale;
+    const scale = drawScale();
+    const rescaled = scale !== frameScale;
     if (!resized && !rescaled) return;
     if (resized) {
       win = { w, h };
@@ -700,7 +728,7 @@ export function createStage(opts: StageOptions = {}): Stage {
       canvas.style.height = `${ch}px`;
       baseline = snapshotRenderer(renderer);
     }
-    frameScale = governor.scale;
+    frameScale = scale;
     const bw = canvas.width * frameScale;
     const bh = canvas.height * frameScale;
     if (!frameTarget) frameTarget = makeTarget(bw, bh, caps, { depth: false, samples: 0 });
@@ -1296,7 +1324,21 @@ export function createStage(opts: StageOptions = {}): Stage {
     // and the governor drops it). A hand-off in flight is not sampled either. The scale it returns applies from this frame's `fit`.
     // Under reduced motion it holds its level: nothing moves, so a lower scale protects no motion and only re-renders a still picture blurrier
     // (a reduced-motion view once resampled twice on slow frames).
-    if (sched && draw && !replaying && !tabHidden() && !reduced && filmRun?.warmAt() == null) governor.sample(real * 1000, handoffs.state().some((h) => h.active));
+    const liveFrame = sched && draw && !replaying && !tabHidden() && !reduced && filmRun?.warmAt() == null;
+    if (liveFrame) governor.sample(real * 1000, handoffs.state().some((h) => h.active));
+    // The move governor reads the same live frames. A move's first frame was drawn at the still scale and its length includes any sleep
+    // before it, so only the frames after it are sampled.
+    if (moveGov) {
+      const now = liveFrame && moved;
+      if (now && !inMove) {
+        inMove = true;
+        moveGov.begin();
+      } else if (now) moveGov.sample(real * 1000);
+      else if (inMove) {
+        inMove = false;
+        moveGov.end();
+      }
+    }
     fit();
     // 2. Page bindings. A beat clock steps here (a view that updated last frame, and every player), so a binding writes the value
     // the scene reads in step 5. Reduced motion puts every beat clock at its end first.
@@ -1476,6 +1518,12 @@ export function createStage(opts: StageOptions = {}): Stage {
     if (filmRunAsked !== null && draw && handoffs.owns(filmRunAsked)) filmDrew = true;
     filmRunAsked = null;
     trackBeats();
+    // A view moved this frame: its scene ran in the window and answered neither `same` nor `rest`, or a hand-off runs. The next frame's `fit`
+    // reads it (`drawScale`).
+    if (moveGov && draw) {
+      moved = handoffs.state().some((h) => h.active);
+      for (const v of views.values()) if (!moved && ran.has(v.id) && v.inWindow && v.target && v.restSince === null) moved = true;
+    }
     // A film whose video rests draws nothing of its own (`draw` false with no other view), and its page is as still as a quiet one.
     quietLive = (draw || filmRests()) && !replaying && quiet(scrolling);
     // The grain holds on a quiet frame, and on a live frame where only ambient motion runs. Only `quietLive` lets the loop sleep.
@@ -1529,6 +1577,8 @@ export function createStage(opts: StageOptions = {}): Stage {
     let filmId: string | undefined;
     if (filmEl !== null) for (const v of views.values()) if (v.el === filmEl) filmId = v.id;
     if (lost || halted || scrolling || warmOwed || pendingWork.count() > 0 || pageAnims.count() > 0 || !handoffs.quiet(filmId)) return false;
+    // A move just ended and the frame was drawn at the move scale: one more frame draws the still picture at the still scale.
+    if (moveGov && (inMove || frameScale !== governor.scale)) return false;
     for (const [id, pc] of players) {
       if (scheduler.isHeld(id)) continue;
       if (!pc.still) return false;

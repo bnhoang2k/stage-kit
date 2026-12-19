@@ -3,6 +3,18 @@
 Each version starts with a short list in plain words, then the details. At release, add a
 section for the new version at the top.
 
+## 0.5.2
+
+### In plain words
+
+- A camera glide can stay smooth on a slow machine or a large sharp screen: the page can let the stage draw fewer pixels only while something moves, and the still picture keeps every pixel.
+- The first close-up of a new object no longer freezes a frame while three.js checks its graphics programs, if the page asks.
+
+### Details
+
+- `StageOptions.moveScale` (opt-in, in (0, 1]): the smallest render scale a frame where a view moves may draw at. A view moves on a frame its scene answered neither `same` nor `rest`, and while a hand-off runs. The move governor (`src/stage/move-governor.ts`) steps down one level (1, 0.84, 0.7, 0.58, 0.5) after two missed frames in a row (over 20 ms) inside a move, and up one level between moves after a move with no missed frame; a step up that misses again doubles the clean moves the next one waits for (up to 16). The first frame after a move draws at the still scale (the governor's), and the stage stays awake for it. Measured on the study room at 1920 x 1080, ratio 2: glide frames went from a median of 33.3 ms to 16.7 ms. Left out or 1: unchanged.
+- `StageOptions.checkShaderErrors` (default true): false sets three.js's `renderer.debug.checkShaderErrors` off, so a program's first draw does not wait for the driver's logs (about 100 ms on ANGLE over Metal). Always on under `?headless`, `?seek` and `?stage-test`.
+
 ## 0.5.1
 
 ### In plain words

@@ -372,6 +372,58 @@ describe("a view that declares maxRatio", () => {
   });
 });
 
+describe("move scale", () => {
+  it("a moving view's slow frames draw lower; the first still frame draws at the still scale again", async () => {
+    const h = await open("&live-sched&slow=30&movescale=0.5&still");
+    try {
+      // The views answer nothing (they move) and the anchor's frames run 30 ms: the move governor steps down within a few frames.
+      // 12 frames of at least 30 ms: under the 1200 ms the rest governor waits before its first step, so only the move governor can have stepped.
+      await frames(h, 12);
+      const moving = await state(h);
+      expect(moving.sched.q).toBeLessThan(1);
+      const raw = moving.views.find((v) => v.id === "raw") as ViewState;
+      expect(raw.q).toBe(moving.sched.q);
+      // Still: the views answer `same`. The next frames draw at scale 1 again, with full-size targets.
+      await h.page.evaluate(() => {
+        (window as unknown as { __still: boolean }).__still = true;
+      });
+      await h.page.waitForFunction("window.__stage.state().sched.q === 1", undefined, { timeout: 10_000 });
+      await frames(h, 3);
+      const s = await state(h);
+      expect(s.sched.q).toBe(1);
+      const r2 = s.views.find((v) => v.id === "raw") as ViewState;
+      const box = r2.box as { w: number; h: number };
+      const pr = s.canvas.w / VIEWPORT.width;
+      expect(r2.target).toEqual({ w: Math.ceil(box.w * pr), h: Math.ceil(box.h * pr) });
+      expect(s.frame).toEqual({ w: s.canvas.w, h: s.canvas.h });
+    } finally {
+      await h.close();
+    }
+  });
+
+  it("without moveScale the same slow frames keep scale 1 for the first second", async () => {
+    const h = await open("&live-sched&slow=30&still");
+    try {
+      await frames(h, 20);
+      expect((await state(h)).sched.q).toBe(1);
+    } finally {
+      await h.close();
+    }
+  });
+});
+
+describe("shader checks", () => {
+  it("checkShaderErrors: false is ignored under ?headless, so a test still sees a shader's error", async () => {
+    const h = await open("&shaders=off");
+    try {
+      const on = await h.page.evaluate(() => (window as unknown as { __shaderChecks: () => boolean }).__shaderChecks());
+      expect(on).toBe(true);
+    } finally {
+      await h.close();
+    }
+  });
+});
+
 describe("governor", () => {
   it("slow frames step the render scale down; the canvas keeps its size and a raw view's pixels stay right", async () => {
     const h = await open("&live-sched&slow=30");

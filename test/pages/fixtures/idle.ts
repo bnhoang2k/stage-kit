@@ -3,6 +3,8 @@
 // 0.3 s each, the first held 0.6 s: the clock owes a move on until about 1.2 s), ?player (a page player with a `step` hook), ?player=rest
 // (the same player, whose hooks answer `rest()` true), ?sway (the scene answers `rest`: it moves on its clock and never sleeps), ?sway=live
 // (the same, and its def asks for live grain: `restGrain: "live"`), ?move (the scene answers neither `same` nor `rest`: a real change every frame).
+// ?glide=<ms> (the stage's `moveScale: 0.5`; the scene answers nothing, each update busy-waiting <ms>, while `window.__gliding` is not false,
+// and `same` after: a slow move that ends).
 // `__fx.count` counts the rAF callbacks run and the WebGL draw calls made, with the page time of each frame.
 import type * as T from "three";
 import { createStage } from "../../../src/index.js";
@@ -60,6 +62,13 @@ const def: SceneDef = {
       update() {
         if (q.has("sway")) return { rest: true };
         if (q.has("move")) return undefined;
+        if (q.has("glide") && (window as unknown as { __gliding?: boolean }).__gliding !== false) {
+          const until = performance.now() + Number(q.get("glide")); // motion-kit:not-motion
+          while (performance.now() < until) {
+            // A slow move frame, on purpose.
+          }
+          return undefined;
+        }
         return drawn === open ? { same: true } : undefined;
       },
       render(target: T.WebGLRenderTarget) {
@@ -76,7 +85,7 @@ const def: SceneDef = {
   },
 };
 
-const stage = createStage({ headless: q.has("headless") });
+const stage = createStage({ headless: q.has("headless"), ...(q.has("glide") && { moveScale: 0.5 }) });
 const el = document.getElementById("a") as HTMLElement;
 const view = stage.view(el, def);
 stage.onFlag("open", (v) => {
