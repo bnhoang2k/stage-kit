@@ -1,0 +1,20 @@
+{
+    "scene": "letter",
+    "beats": [
+        {
+            "id": "play",
+            "drive": "time",
+            "cues": [
+                {
+                    "id": "letter.rest",
+                    "role": "lead",
+                    "start": 0,
+                    "spring": { "visualDuration": 0.4, "bounce": 0 },
+                    "src": "a resting beat: nothing in the view moves on it. The take's 46 s are the `through` hand-off's run (scene/take.ts TAKE), and its moves are keys in scene/route.ts and scene/take.ts, by eye (notes.md)",
+                    "motion": "none",
+                    "rel": "none: the lead"
+                }
+            ]
+        }
+    ]
+}
