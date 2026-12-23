@@ -1,0 +1,123 @@
+import type { Sampler } from "../probe/sampler.js";
+import type { InputEvent } from "./input-log.js";
+/** What motion-kit's `window.__state()` returns (REFERENCE.md "The objects a page reports"). */
+export type SeekState = {
+    values: Record<string, number>;
+    events: Record<string, number>;
+    units: Record<string, string>;
+    objects: Record<string, {
+        box: [number, number, number, number];
+        moves: string[];
+    }>;
+};
+/** The part of the stage the hooks reach. The stage supplies it; this file touches no stage state itself. */
+export type HookHost = {
+    seek(ms: number, log?: readonly InputEvent[]): Promise<void>;
+    /** A seek that goes on from where the last seek or step left the page, drawing once at `ms`. Rejects with a RangeError for a time behind it. */
+    stepTo(ms: number): Promise<void>;
+    /** The renderer's program count (`renderer.info.programs.length`). */
+    programs(): number;
+    /** The state of the page's film (`Stage.film`): "off" when it has none or it is off. */
+    film(): string;
+    seekScene(sceneId: string, beat: number, t: number): void;
+    handoff(id: string, p: number | null, reverse: boolean): boolean;
+    input(events: InputEvent[]): void;
+    feed(events: InputEvent[]): void;
+    /** The gate's log feed: while on, the live loop holds the page clock whenever work is pending (Stage.pending). */
+    hold(on: boolean): void;
+    state(): unknown;
+    /** How many live frames the stage has run: the gate tells a frame it drew from one it slept through. */
+    frames(): number;
+    /** The events recorded or loaded now. */
+    log(): readonly InputEvent[];
+    probe: Sampler;
+    seekState(): SeekState;
+    /** The id of the view whose scene call is running now, or null between calls. */
+    inScene(): string | null;
+    /** The placeholder element of view `id`, or null. */
+    element(id: string): Element | null;
+    /** Draws one frame with hand-off `id` held at progress `p` (a reverse run at its own progress `p`), `solo` side copied through. False when none has that id. */
+    handoffStill(id: string, p: number, reverse: boolean, solo: 0 | 1 | null): boolean;
+    /** The elements a page binding writes to now. */
+    bound(): Element[];
+    /** The bound elements whose CSS transitions and animations run on the page clock (every bound one but the `bindAnimations` roots). */
+    clocked(): Element[];
+    /** The view's target as last drawn, before the finishing pass, or null while it has none. */
+    target(id: string): {
+        w: number;
+        h: number;
+        float: boolean;
+        data: Float32Array;
+    } | null;
+};
+export type HookFlags = {
+    stageTest: boolean;
+    seek: boolean;
+};
+/**
+ * The flags a page's query string turns on. `?headless` and `?seek` switch parking, warm-up and the resolution governor off, so a
+ * test sees a frame that depends on nothing but the clock. `?live-sched` (with `?stage-test`) turns the three back on, for the tests
+ * of those three.
+ */
+export declare function readFlags(search: string): HookFlags & {
+    headless: boolean;
+    liveSched: boolean;
+};
+/** What `window.__stage` holds under `?stage-test`. The gate types its page code with it (`src/checks/page-driver.ts`). */
+export type StageHooks = ReturnType<typeof stageHooks>;
+declare const stageHooks: (host: HookHost) => {
+    probe: Sampler;
+    /** Resolves once the seek has drawn: at once when no work is pending, later when it held at the pending barrier. */
+    seek: (ms: number) => Promise<void>;
+    /**
+     * Forward only: goes on from the last seek or step and draws once at `ms`, so a film of N frames costs N short runs, not N replays from 0.
+     * The frame equals the one `seek(ms)` draws. A time behind the page rejects; after anything that is not a seek (a still, a fed event) or
+     * a step that was not a whole 1/60 s one, it replays from 0 as `seek` does.
+     */
+    stepTo: (ms: number) => Promise<void>;
+    /** The renderer's program count now. It only grows: a recorder reads it to see which frames compile a shader. */
+    programs: () => number;
+    /** The film's state now: "video", "live", "video-final" or "off". A test, seek or headless page runs no film, so it reads "off". */
+    film: () => string;
+    seekScene: (sceneId: string, beat: number, t: number) => void;
+    /** Holds hand-off `id` at progress `p` (a reverse run at its own progress `p`), or with null lets it go on. */
+    handoff: (id: string, p: number | null, reverse?: boolean) => boolean;
+    /** Loads an input log. The next `seek(ms)` replays it. */
+    input: (events: InputEvent[]) => void;
+    /** Plays events into the live page now, as the viewer would have: a pointer event to its view, a navigation to its clock. The probe walk uses it. */
+    feed: (events: InputEvent[]) => void;
+    /** On: the live loop holds the page clock while work is pending (Stage.pending), so a fed log meets the work at its logged moment. The gate's `playLog` turns it on. */
+    hold: (on: boolean) => void;
+    /** The events recorded so far (or loaded), a copy. */
+    log: () => InputEvent[];
+    state: () => unknown;
+    /** The count of live frames the stage has run. Cheap: a recorder reads it every frame. */
+    frames: () => number;
+    /** The id of the view whose scene call is running now, or null. The gate's `no-screen-writes` asks it at every draw call. */
+    inScene: () => string | null;
+    /** The placeholder element of view `id`. The gate's `swim` compares its box with the drawn one. */
+    element: (id: string) => Element | null;
+    /**
+     * Halts the live loop, holds hand-off `id` at progress `p` (reverse: a reverse run at its own progress `p`; `solo` 0 or 1: that side copied
+     * through, not the hand-off's render) and draws one frame with the grain seeded from the run's progress. The gate's `endpoint-identity` and
+     * `reverse-mirror` read the view's target after it, and `record --handoff` photographs it.
+     */
+    handoffStill: (id: string, p: number, reverse?: boolean, solo?: 0 | 1 | null) => boolean;
+    /** The view's target before the finishing pass: `{ w, h, float, data }`, RGBA per pixel from the bottom row up. The gate's `hdr-headroom`, `scrub-symmetry` and `reduced-collapse` read it. */
+    target: (id: string) => {
+        w: number;
+        h: number;
+        float: boolean;
+        data: Float32Array;
+    } | null;
+    /** The elements the stage writes to through page bindings. The gate's `page-seek` reads their computed style; every other element's CSS is the page's own. */
+    bound: () => Element[];
+    /** The bound elements whose CSS runs on the page clock. Seek-twice reads their animations after a seek and fails one that still runs on its own clock. */
+    clocked: () => Element[];
+};
+/**
+ * Puts the test hooks on `win`. Under `?stage-test`: `__stage`. Under `?seek`: `__seek` and `__state`, motion-kit's
+ * fixed-clock contract (`window.__seek(ms)` is `seek(ms)` with an empty log). Returns the function that takes them off.
+ */
+export declare function installHooks(host: HookHost, flags: HookFlags, win: Window): () => void;
+export {};
