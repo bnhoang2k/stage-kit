@@ -29,7 +29,7 @@ export const SCREEN_WRITES_INIT = `(() => {
  */
 export const check: Check = {
   name: "no-screen-writes",
-  perView: true,
+  subject: "view",
   async run(ctx) {
     // The most each view drew, over every page the walk opened (one per log stop): each page counts from its own start.
     const hits = new Map<string, number>();

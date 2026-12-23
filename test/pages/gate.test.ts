@@ -25,7 +25,7 @@ describe("the gate", () => {
     expect(r.ok).toBe(true);
     expect(r.ran).toEqual(WIRED);
     const lines = formatReport(r);
-    expect(lines[0]).toMatch(/^passed \(\d+\.\d s, 17 checks\)$/);
+    expect(lines[0]).toMatch(/^passed \(\d+\.\d s, 17 checks, \d+ n\/a\)$/);
     expect(lines.filter((l) => l.startsWith("kit:"))).toHaveLength(1);
     expect(lines.find((l) => l.startsWith("kit:"))).toContain("views a, b");
     // The fixture's views use the plain finish, so the band check skips them and the kit line names them.
@@ -250,6 +250,13 @@ describe("the gate", () => {
     expect(bad.failures[0]).toMatch(/^first-frame-spike: \d+ new programs? (was|were) built as view "b" came in/);
   }, 140_000);
 
+  it("a page still loading when the stage exists is waited for: its hand-off is tested, not called n/a", async () => {
+    const r = await run(`${FAULTS}/handoff-at-load.html?slow`, ["endpoint-identity", "reverse-mirror", "stock-drift"]);
+    expect(r.failures).toEqual([]);
+    expect(r.na).toEqual([]);
+    expect(r.untested).toEqual([]);
+  }, 140_000);
+
   // ?late: the fault page makes its views only when a logged input sets the stage value "open" (as the floors of a heavy scroll-driven section open). Each check
   // that tests a named view must play the log first and find the planted fault in that view: not n/a, and no "views:" line. The log scrolls the
   // views into the window, opens them, and steps view b once its first beat has landed (scrub-symmetry needs a logged step).
@@ -331,6 +338,27 @@ describe("the gate", () => {
     const ghost = await runGate({ root: ROOT, page: `${FAULTS}/hdr-headroom.html?ok&ghost`, checks: ["hdr-headroom"] });
     expect(ghost.failures).toEqual([]);
     expect(ghost.warnings).toEqual(['warning: hdr-headroom: view "b" light (0.8, 0.8) is lit in beat(s) "nope", which the sheet never plays by itself, so it was not read']);
+  }, 140_000);
+
+  it("a view a check never looked at is named: stock-drift on a page whose two views stay held prints both untested, on the first line too", async () => {
+    const r = await run(`${FAULTS}/stock-drift.html?held`, ["stock-drift"]);
+    expect(r.failures).toEqual([]);
+    expect(r.untested).toEqual(['untested: stock-drift: view "a"', 'untested: stock-drift: view "b"']);
+    const lines = formatReport(r);
+    expect(lines[0]).toMatch(/^passed \(\d+\.\d s, 1 checks, 2 untested\)$/);
+    expect(lines).toContain('untested: stock-drift: view "b"');
+  }, 140_000);
+
+  it("a page on which nothing of the stage ever shows fails instead of passing with nothing looked at", async () => {
+    const r = await run(`${FAULTS}/empty.html`, ["renderer-hygiene"]);
+    expect(named(r.failures)).toEqual(["page"]);
+    expect(r.ok).toBe(false);
+  }, 140_000);
+
+  it("swim: a fault far down a page that scrolls smoothly is reached", async () => {
+    const r = await run(`${FAULTS}/swim.html?deep`, ["swim"]);
+    expect(named(r.failures)).toEqual(["swim"]);
+    expect(r.untested).toEqual([]);
   }, 140_000);
 
   it("scheduler: more heavy scenes updating than maxHeavy fails scheduler and nothing else", async () => {

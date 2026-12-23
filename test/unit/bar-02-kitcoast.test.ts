@@ -92,9 +92,10 @@ describe("the kit coast's slots and pictures", () => {
 });
 
 describe("the look switch", () => {
-  it("only the sun break carries the kit coast and its grade", () => {
+  it("only the sun break and the real look carry the kit coast, and only the sun break its grade", () => {
+    const coast = ["kit-sun", "real"];
     for (const [name, p] of Object.entries(LOOKS)) {
-      expect(!!p.kitCoast, name).toBe(name === "kit-sun");
+      expect(!!p.kitCoast, name).toBe(coast.includes(name));
       expect(!!p.coastGrade, name).toBe(name === "kit-sun");
     }
   });

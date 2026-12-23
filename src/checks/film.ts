@@ -259,6 +259,7 @@ export async function measureSeam(
 
 export const filmSeam: Check = {
   name: "film-seam",
+  subject: "page",
   async run(ctx) {
     const pick = pickLooks(ctx, true);
     if ("na" in pick) return { failures: [], na: pick.na };
@@ -566,6 +567,7 @@ function freezeLine(label: string, r: FreezeRun): string {
 
 export const filmFreeze: Check = {
   name: "film-freeze",
+  subject: "page",
   async run(ctx) {
     const pick = pickLooks(ctx, false);
     if ("na" in pick) return { failures: [], na: pick.na };
@@ -672,6 +674,7 @@ export async function measureHandback(url: string, look: string, pageFile: strin
 
 export const filmHandback: Check = {
   name: "film-handback",
+  subject: "page",
   async run(ctx) {
     const pick = pickLooks(ctx, false);
     if ("na" in pick) return { failures: [], na: pick.na };
@@ -767,6 +770,7 @@ export async function measureStale(url: string, look: string, track: Track = noT
 
 export const filmStale: Check = {
   name: "film-stale",
+  subject: "page",
   async run(ctx) {
     const pick = pickLooks(ctx, false);
     if ("na" in pick) return { failures: [], na: pick.na };

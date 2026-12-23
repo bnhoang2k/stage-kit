@@ -6,6 +6,10 @@ The moment: a handwritten letter on a desk under a lamp at night folds into a pl
 - The places join through real openings: the room's window, the pipe's outlet and the gap under the cottage door draw alpha 0, and the next place is drawn behind them. No join is a crossfade or a flat mask.
 - The run starts at load: the box is the first thing on the page.
 
+## The looks
+
+The page with no `?look=` draws `real` (`scene/look.ts` `LOOKS.real`, `REAL_*`). Its own parts are the old town (`scene/oldtown.ts`), the street's life (`scene/life.ts`, `lifekit.ts`), the night and sky (`night.ts`, `sky.ts`), a lens with blur, motion and air (`lens.ts`), the letter's sheet and boat (`realpaper.ts`) and the coast (`realcoast.ts`). It also loads the lane's light bake (`models/lane/bake/`, copied from what `model-kit bake` writes). The two looks with a film are `take` (this one) and `kit-sun`. Any name that is not a look (`?look=plain`) draws the first, plainer town live. The sections below on the town, its houses and its light describe that first town, which `real` builds on.
+
 ## Who times what
 
 The hand-off run is the whole take: `through` lasts `TAKE` (46 s), and every place reads the run's time. The camera's route and the letter's moves are keys `[t, ...values]` in `scene/route.ts` and `scene/take.ts`, read as smooth curves. The view's own sheet (`take.cues.json`) holds one resting cue; nothing moves on it.
@@ -16,8 +20,8 @@ Every timing and look value is by eye, with no source to cite, so the numbers st
 
 ## Open
 
-- The bar is kept for its camera move and hand-offs. Its surfaces are stand-ins until paint-kit and model-kit supply them (open). Copy the motion, not the look.
-- The stock bands are a gate. The take uses the default grade (grain 0.0255, vignette 0.225), inside them. A section that keeps a look of its own with no grain uses the `plain` finish.
+- The bar is kept for its camera move and hand-offs. Its look (`real`, below) was approved by eye and belongs to this story: copy the motion, not the look. Known weak spots: the small props in the street fall, the clean desks and mugs, streets with no people.
+- The stock bands are a gate. The take keeps the default grain (0.0255) and vignette (0.225), inside them; its two desks also set contrast, saturation, lift and gain (`scene/look.ts` `REAL_DESK`). A section that keeps a look of its own with no grain uses the `plain` finish.
 - The take's timings and look values are by eye.
 
 ## Props (bars/02-letter/models, built in Blender through model-kit; REPORT.md has every size)
@@ -26,13 +30,11 @@ Every timing and look value is by eye, with no source to cite, so the numbers st
 - The aprons and runners use one `on` host instead of `rests_on` two, because the kit's floaters self-test cannot judge a part held by both ends. That departs from the rule not to change `rests_on` to get a pass. Nothing in the gate checks the second end. Open.
 - The lamp has no joint hardware at its elbow. Open.
 
-## The story
+## How the places join
 
-The story needs at least seven scene changes, over an eight-place storyboard: desk, window, rooftops, gutter, river, sea, front door, second desk. The house on the shore in the sea is the house whose door comes next.
+The stage holds one hand-off per view, and the gate reads only the hand-offs that exist at load. So C to G are drawn inside the outside side of the one `through` hand-off, as change B was, not as a chain of stage hand-offs. That side holds four places (night town, dawn town, coast, the second room), all posed by one `pose()` from one road, so every place sees the same camera. Two joins are real openings, the same kind as the room's window in change A: the pipe's outlet and the gap under the door draw alpha 0, and the next place is drawn behind them. The other changes are the camera moving through one place while its light moves (the coast goes midday, golden, dusk). No join is a crossfade or a flat mask.
 
-Each change was first a flat mask over two pictures whose cameras had stopped, and that read as a slideshow. The take (`scene/take.ts`) builds the changes as one camera move instead: the room has a real window opening, and the night-to-dawn line is the plane's own spine. Its change B is drawn inside one scene, because a view holds one hand-off. The camera move is the way the changes are built.
-
-What the kits offer for surfaces: model-kit builds shapes with plain materials, and its v0 spec leaves texture painting to paint-kit. paint-kit lists paper, denim, foil, glass, matte, sheen, film and water; none is wood, plaster, roof tile or brick. Its host mode draws into whatever framebuffer it is given, so it may paint a sheet into a picture that three.js then lights.
+The room draws every frame. Skipping its draw once the camera has left it makes the page show the room's first picture instead.
 
 ## The slots
 
@@ -49,73 +51,6 @@ Open for the real bar:
 - This kit does not aim for perfect model fidelity, so no separate model review runs on this bar; the model-kit gate stays.
 - Not done: the flat moon, slit-like town windows and steep roofs, the bulb's size in its shade, the near-black drawer front.
 - A missing picture or model throws an error that names the file.
-
-## Code first, Blender as fallback
-
-The whole bar 02 page is built in three.js code first: a code desk read as more real than a Blender desk. model-kit is the fallback, per piece, when something is really difficult to build or attempts in code keep failing. The paint-kit paper choice is unchanged.
-
-The desk place stays as built in Blender, the one Blender place; every later place is built in three.js code. The code desk's lamp shade and paint were weak, and it was not tried inside the stage, on a phone, in the hand-off, or while the letter folds.
-
-## The town in code
-
-The night and rainy town in the take is made in three.js code (`scene/coded.ts`). Each house is one instanced draw: walls, a pitched slate roof with eaves, a chimney with pots, and framed windows. The surfaces are worked out per pixel from each point and its face, so the models need no texture coordinates. The slate courses follow the eaves; some walls are brick and the rest lime render; about four windows in ten are lit at night; the rain makes everything wet. The moon has seas and casts shadows over the roofs. `scene/surfaces.ts` still names every surface; these have the maker `code`.
-
-On a desktop GPU at 722 px wide and pixel ratio 2: 901 frames in 15 s, middle frame 16.7 ms, no frame over 40 ms. The shaders are built up front; otherwise the town's first frame freezes for 1.5 s.
-
-Every look number is by eye. Not tried on a phone.
-
-This page does not aim for paint-kit accuracy. The look bar for this page is: real enough that it does not read as cheap. Effort goes to the scene changes, not to surfaces.
-
-## One box
-
-Bar 02 is one box: all seven changes play in one view, as one camera move. Changes C to G are built next, in code, after A and B in the take. Several boxes are a later bar.
-
-## Changes C to G in one move
-
-The take now plays the whole story, 46 s, as one camera move that never stops. Every number is by eye and not judged.
-
-- C: a gust turns the plane down the wet slates; it slides off the eave, drops into the gutter of a lane, opens on the water and folds into a boat (`scene/route.ts`, `scene/street.ts`).
-- D: the gutter runs into a culvert in the wall at the lane's end. The pipe is dark inside, light only near its ends. Its far end comes out in a stream bank at midday.
-- E: the stream runs between grass banks and trees to a beach; the light goes to a golden sunset over the open sea, and the letter rides the swells.
-- F: the camera swings round to the cottage on the quay at dusk; a wave sets the boat on the doorstep; it opens, folds in half and goes under the door. The gold line under the door is the room's own lamp light seen through the gap.
-- G: through the gap into the room behind; the letter skids across the floor, lifts onto the second desk and opens under the lamp, framed like the first desk (`scene/room2.ts`).
-
-How the places join, and why: the stage holds one hand-off per view, and the gate reads only the hand-offs that exist at load. So C to G are drawn inside the outside side of the one `through` hand-off, as change B was, not as a chain of stage hand-offs. That side holds four places (night town, dawn town, coast, the second room), all posed by one `pose()` from one road, so every place sees the same camera. Two joins are real openings, the same kind as the room's window in change A: the pipe's outlet and the gap under the door draw alpha 0, and the next place is drawn behind them. The other changes are the camera moving through one place while its light moves (the coast goes midday, golden, dusk). No join is a crossfade or a flat mask.
-
-Speed on a desktop GPU (722 px wide, pixel ratio 2): 3194 frames in 53.6 s, middle frame 16.7 ms, no frame over 25 ms in play. All four places are built at load on a real GPU; under software drawing (the headless checks) the later three are built once the run is under way, or the first frame takes 29 s and the lint cannot finish.
-
-Known rough spots: the stream water reads near black; the door's paint is noisy up close; trees are blobs; the letter's light steps a little at each opening (each place lights it). Not tried on a phone.
-
-The room draws every frame. Skipping its draw once the camera has left it makes the page show the room's first picture instead.
-
-## Glitches the take has no more
-
-The take reads as one journey, apart from what paint-kit or model-kit would solve. The glitches seen, and what each was:
-
-- The boat in the culvert: the town's ground, three houses and the end wall's long bore all cut through the pipe where it dips under the street. The ground over the pipe's run is its own strip, hidden once the camera is down in the lane; houses are cleared over the run; the wall is 0.6 deep; the pipe is wider (radius 0.55).
-- The cottage door: two causes. The first window's hole overlapped the door's hole in one wall shape, which broke the wall's triangles (the window moved to x 1.6). And code surfaces took their piece id from a blended vertex value, so a piece on a whole id step flipped colour pixel to pixel (the id is now passed flat).
-- The letter at the door: it was handed from the coast to the room at its middle, so the sheet was cut, then popped. While it straddles the door both places draw it.
-- The small dark square at the end: the first room still counted in the window hand-off; it stops at 7 s.
-- The letter onto the second desk: it kept its water bob to the end and slid over the desk in mid-air. A draught lifts it: it lies open on the floor, swings up like a falling leaf beside the lamp and drops onto the desk at 43 s.
-- Floating houses: houses raised up the slope had walls 4 tall; they now run 8 down.
-- The camera lost the boat on the way to the sea (it caught it up) and once looked straight down into the water at 33 s; both re-keyed.
-- The dark band under the door (about 38.5 to 38.9 s): the room door's underside faces the floor, the room has only the lamp and no fill, so it drew pure black across the top of the picture. It now has the dim warm glow the lit boards throw back up.
-
-Live speed on a desktop GPU, one full run: 3334 frames over 56 s, median 16.7 ms, p99 17.6 ms, none over 25 ms.
-
-## Paint-kit surfaces, bar 02
-
-Seven stand-ins swapped for paint-kit sets, one group at a time, each first seen through `?try=<Name>` beside the page without it. The sets are copied in by file at size 1024. The wood, cloth, plaster and pages sets are stored as `<name>_*`. Looked at 1280 x 800, at about 2 s and 5 s into the take, which is the desk place with the window behind it; no later place shows these surfaces.
-
-**DeskTop and DeskFrame (wood).** The desk top and the desk frame now show a pale, warm flat-sawn grain, with loops about a hand wide at the 0.6 m repeat. Against the stand-in's dark red-brown the desk reads much lighter and the lamp pool on it is brighter and wider; the grain is crisp and clearly lit from the lamp side. No seam and no repeat can be picked out across the desk, and nothing is stretched or mirrored. The colour change is the biggest of the seven (the stand-in's dark tint is gone, per the step). The frame uses the same swatch at the same 0.6 m repeat (its old repeat was 0.5 m); which parts of the room count as the frame was not traced.
-
-**TrimPaint (trim_paint).** The window frame and its trim turn from warm cream to a paler, slightly cooler off-white with a soft satin sheen and a very fine, even tooth; no brush marks or seams show at the 0.5 m repeat. It is flatter than the stand-in, which had a stronger bump (0.8 against 1 now, but a quieter picture). Seen at the desk place only; the take shows no other trim.
-
-**Plaster (plaster).** The room walls show a soft, low-relief unevenness like a lightly crumpled skin, with no repeat, seam or stretching visible at the 1.5 m repeat; the wall colour is a little paler and more orange than the stand-in's. The bump is gentle and catches the lamp light only at the edges. Seen on the wall beside the window.
-
-**ClothRed and ClothGreen (cloth).** The two books keep their red and green through the tint over the pale swatch; both read at about the stand-in's depth of colour. At 0.04 m per repeat the weave is finer than a pixel at this size, so it shows only as a faint grain on the cover. The covers are small in the frame, so this look is thin; no wrong repeat scale, stretching or seam could be seen.
-
-**Pages (pages).** The book's page block reads darker and greyer than the stand-in's light ochre edge, and no ruled page lines can be made out at 0.06 m per repeat at this size. It is not stretched, black or mirrored. It is a few pixels tall in the frame, so this look is thin.
 
 ## The town: what each part is built from
 
@@ -141,7 +76,6 @@ Everything in the town is hand-written three.js code (`scene/coded.ts`, `scene/h
 - Frame time on software GL is over budget at several moments (16.5 s and 20 s most); a measurement on a real GPU decides whether anything is cut. The cheapest step back is `SCAN_ANISO` 2 (already taken) and then 1.
 - The first seek to 6 s is slower than before: the shaders compile up front.
 - The moon's level: moon-away fronts at 6 s stay near L* 7, with windows near 6 median minus p3. Lifting them means changing the moon and the sky.
-- A hitch of about 270 ms at 33 s in live runs is probably the held brook's program compiling on first show; not verified.
 - A dark wedge shows at the brook's far right bank at 28 s, where the brook meets the sea.
 - The closes between the setts-side houses at 16.5 s are still bare ground in places.
 - The landing gable's ashlar is more even than a real wall.

@@ -163,6 +163,12 @@ export type StageContext = {
   pixelRatio(): number;
 };
 
+/**
+ * One picture of a scene that builds programs its first picture does not: another place, a material shown only later. `draw` poses the scene and
+ * draws it into a small target nobody sees. The scene's next `update` must put it back; the stage calls `reset` first.
+ */
+export type WarmMoment = { id: string; draw(target: Target): void };
+
 export type SceneInstance = {
   /** The camera the scene renders with. The stage reads it for `s.camera` and for guests. Without one the view reads as identity matrices. */
   camera?: THREE.Camera;
@@ -188,6 +194,13 @@ export type SceneInstance = {
    * of the clock and the input log only on a fresh page.
    */
   reset?(): void;
+  /**
+   * The moments to draw before the scene shows, so that no program is built while it plays. The stage says when: one a frame while the view is near
+   * and still off screen; all of them just before the first picture of a view that shows at once; never behind a film (its own warm list covers the
+   * take), never once a picture has shown, and never under `?headless`, `?seek` or software drawing. A scene never warms itself. Programs built late
+   * all the same show in `state().lateBuilds`.
+   */
+  warm?: readonly WarmMoment[];
   /** Frees its own resources, never the renderer. */
   dispose(): void;
 };

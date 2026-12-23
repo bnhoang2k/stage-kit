@@ -5,6 +5,7 @@
 import type * as T from "three";
 import { at, gable, type Part } from "./shapes.js";
 import { END_Z, LANE_PLAN } from "./route.js";
+import { growTown, type Unit } from "./oldtown.js";
 
 type V = [number, number, number];
 /** The surfaces every house type fills, in its geometry's group order. */
@@ -644,6 +645,8 @@ export type HouseAt = {
   run: string;
   /** How far its top was lowered (a cottage row), local units. */
   lower: number;
+  /** `?look=real` only: the houses that stand in its cell (oldtown.ts growTown). */
+  units?: Unit[];
 };
 
 /** The run key from a house's place, as the wall shader works it out (coded.ts, wall): column and 3-row band. */
@@ -661,7 +664,8 @@ export const LANE_WALLS = [99, 111, 123, 135, 125, 137, 149];
  * houses), so every place, height and width is unchanged, and the night's stars, drawn next from the same generator, stay put.
  * A second generator (seed 101) picks each house's type, its turn and its shrink. A house only ever shrinks inside its old box.
  */
-export function townLayout(roof: V, outletZ: number): { houses: HouseAt[]; rnd: () => number } {
+/** real: `?look=real`, the varied town. Without it the layout is the take's. */
+export function townLayout(roof: V, outletZ: number, real = false): { houses: HouseAt[]; rnd: () => number } {
   let seed = 7;
   const rnd = (): number => (seed = (seed * 16807) % 2147483647) / 2147483647;
   let seed2 = 101;
@@ -725,6 +729,7 @@ export function townLayout(roof: V, outletZ: number): { houses: HouseAt[]; rnd: 
     }
     void g;
   }
+  if (real) growTown(houses);
   return { houses, rnd };
 }
 
@@ -923,6 +928,8 @@ export function laneFeet(houses: readonly HouseAt[], roof: readonly [number, num
     if (!h.stand) continue;
     const f = footOf(h);
     if (!along(f)) continue;
+    // The old town's cells meet, so two of them reach past the lane's ends by a hand: they are not its fronts.
+    if (h.units && Math.min(f.z + f.hz, LANE_PLAN.nearZ) - Math.max(f.z - f.hz, END_Z) < 0.5) continue;
     if (f.x < LANE_PLAN.road && f.x + f.hx > LANE_PLAN.road - 1) setts.push([f.z + f.hz, f.z - f.hz, f.x + f.hx, f.top]);
     if (f.x > LANE_PLAN.houseBack && f.x - f.hx < LANE_PLAN.houseBack + 1) pavement.push([f.z + f.hz, f.z - f.hz, f.x - f.hx, f.top]);
   }

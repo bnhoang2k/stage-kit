@@ -2,11 +2,15 @@
 // Creases are rigid for the plane and the half fold (points turn about a crease). The boat is a stand-in: its points move straight to place.
 import type * as T from "three";
 import type { PictureSet, Skin } from "./surfaces.js";
+import { makeRealPaper, type Ground, type PaperU } from "./realpaper.js";
 
 type P3 = [number, number, number];
 type Op = { move: number[]; axis: [number, number]; angle: number; from: number; to: number };
 type Form = { flat: P3[]; polys: number[][]; ops?: Op[]; goal?: P3[] };
-export type Fold = { form: "plane" | "boat" | "half"; k: number };
+/** `bend` (`?look=real` only): how a loose sheet bends in the air: `cup` how deep, about the line at `turn` (radians, from the sheet's
+ * width), `wave` a second, shorter bend, `limp` how far it has lost its spring (wet, on the water). `open`: how far a folded plane has
+ * fallen open (1: flat). */
+export type Fold = { form: "plane" | "boat" | "half"; k: number; bend?: { cup: number; turn: number; wave: number; limp?: number }; open?: number };
 export const LEN = 1.294; // US letter, the sheet is 1 wide
 const H = LEN / 2;
 const DEG = Math.PI / 180;
@@ -54,10 +58,14 @@ function halfForm(): Form {
   return { flat, polys: [[0, 1, 3, 2], [2, 3, 5, 4]], ops: [{ move: [0, 1], axis: [2, 3], angle: 178 * DEG, from: 0, to: 1 }] };
 }
 
-export type Paper = { group: T.Group; set(f: Fold): void; tint(hex: number): void; dispose(): void };
+/** Under `?look=real` only (realpaper.ts): `u`, the sheet's own uniforms; `points`, where it is now, in its own frame; `shade`, the shade it
+ * lays on a plane under it. */
+export type Paper = { group: T.Group; set(f: Fold): void; tint(hex: number): void; dispose(): void; u?: PaperU; points?(): Float32Array; shade?(g: Ground | null, pos: Float32Array, m: T.Matrix4, size: number): void };
 
-/** With a `skin` the sheet shows its two pictures (the written side up) and no drawn creases. */
-export function makePaper(THREE: typeof T, skin?: Skin): Paper {
+/** With a `skin` the sheet shows its two pictures (the written side up) and no drawn creases. `real`: the fine, bent sheet of
+ * `?look=real` (realpaper.ts). */
+export function makePaper(THREE: typeof T, skin?: Skin, real = false): Paper {
+  if (real && skin) return makeRealPaper(THREE, skin, { plane: planeForm(), boat: boatForm(), half: halfForm() });
   const group = new THREE.Group();
   const mat = new THREE.MeshStandardMaterial({ color: 0xf3ead8, roughness: 0.7, side: THREE.DoubleSide, flatShading: true, emissive: 0x6b6456, emissiveIntensity: 0.35 });
   // Each face carries colour, normal and roughness pictures; `roughness: 1` leaves the roughness picture in charge.

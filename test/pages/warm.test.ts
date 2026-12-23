@@ -342,8 +342,8 @@ describe("warm-up, parking", () => {
 describe("a view that declares maxRatio", () => {
   // maxRatio sets only the ratio a scene draws its own side targets at (ctx.pixelRatio()). The warm-up
   // scratch is the size the view's own target is, and the camera's `dpr` is the stage's ratio, as the view target's: a fix that sized them from
-  // ctx.pixelRatio() would warm at the wrong cost and hand guests the wrong pixel box. At 1280 x 800 and dpr 3 the window cap holds the stage at
-  // 2; `lit` declares 2.5, so ctx.pixelRatio() reads 2.5 (the device's 3 caps it, not the stage's 2).
+  // ctx.pixelRatio() would warm at the wrong cost and hand guests the wrong pixel box. At dpr 3 the stage draws at 3;
+  // `lit` declares 2.5, so ctx.pixelRatio() reads 2.5.
   it("warms in a scratch the size of its own target, and its camera reads the stage's ratio, not ctx.pixelRatio()", async () => {
     const h = await openPage(`${server.url}${PAGE}?stage-test&headless&live-sched&maxratio=2.5`, { viewport: VIEWPORT, deviceScaleFactor: 3 });
     try {
@@ -357,7 +357,7 @@ describe("a view that declares maxRatio", () => {
       const s = await state(h);
       const f = await h.page.evaluate(() => (window as unknown as { __fx: { lit: { warmTarget: { w: number; h: number } | null; warmDpr: number; liveDpr: number; ratio: number } } }).__fx.lit);
       const stageRatio = s.canvas.w / VIEWPORT.width;
-      expect(stageRatio, "the window cap holds the stage at 2").toBeCloseTo(2, 2);
+      expect(stageRatio, "the stage draws at the device's ratio").toBeCloseTo(3, 2);
       expect(f.ratio, "ctx.pixelRatio(): maxRatio under the device's 3").toBe(2.5);
       expect(f.warmTarget, "the warm-up drew").not.toBeNull();
       expect(f.warmTarget, "the scratch is the size of the view's own target").toEqual(lit(s).target);
@@ -438,8 +438,15 @@ describe("governor", () => {
       const box = raw.box as { w: number; h: number };
       const pr = s.canvas.w / VIEWPORT.width;
       // The view's target and the frame target follow the scale; the canvas does not.
-      expect(raw.target).toEqual({ w: Math.ceil(box.w * pr * q), h: Math.ceil(box.h * pr * q) });
       expect(s.frame).toEqual({ w: Math.ceil(s.canvas.w * q), h: Math.ceil(s.canvas.h * q) });
+      // The target is the whole pixels the box covers in that frame, at the frame's real size (1076 px for 1280, a hair over 0.84).
+      const at = raw.box as { x: number; y: number; w: number; h: number };
+      const side = (start: number, size: number, k: number): number => Math.round((start + size) * k) - Math.round(start * k);
+      const f = s.frame as { w: number; h: number };
+      expect(raw.target).toEqual({
+        w: side(at.x, box.w, (f.w / s.canvas.w) * pr),
+        h: side(at.y + s.margin, box.h, (f.h / s.canvas.h) * pr),
+      });
       expect(s.canvas).toEqual({ w: Math.round(VIEWPORT.width * pr), h: Math.round((VIEWPORT.height + 2 * s.margin) * pr) });
       // The raw view is a solid colour, written linear and unfinished. A pixel well inside it, and one just inside each corner, read the
       // same at this scale as at scale 1 (the reference page has no slow frames, so it stays at 1).

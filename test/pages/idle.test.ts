@@ -257,6 +257,29 @@ describe("idle: the stage sleeps at rest", () => {
     }
   });
 
+  it("a finished hand-off: its end side's answer is the view's, for the sleep, the grain and the gate alike", async () => {
+    // The end side answers `same`: the page sleeps, and the state says so.
+    const still = await open("handoff");
+    try {
+      await settle(still);
+      const v = await still.stage<{ views: { same: boolean; restSince: number | null }[] }>("state");
+      expect(v.views[0]).toMatchObject({ same: true });
+      expect(v.views[0]!.restSince).not.toBeNull();
+    } finally {
+      await still.close();
+    }
+    // The end side answers `rest`: the stage stays awake and the grain keeps its seed, as on a view with no hand-off.
+    const sway = await open("handoff&sway");
+    try {
+      await sway.page.waitForTimeout(SETTLE_MS);
+      const s0 = await grainSeed(sway);
+      expect((await over(sway, 500)).frames).toBeGreaterThan(5);
+      expect(await grainSeed(sway)).toBe(s0);
+    } finally {
+      await sway.close();
+    }
+  });
+
   it("a hidden tab while it sleeps: the hidden time is not counted on the page clock", async () => {
     const h = await open();
     try {

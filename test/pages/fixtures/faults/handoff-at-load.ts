@@ -46,6 +46,12 @@ const b: SceneDef = {
 };
 
 const stage = createStage({ headless: q.has("headless") });
+// ?slow: the page loads for 3 s before it makes a view, as one with models does, and says so to the stage.
+if (q.has("slow")) {
+  const loading = new Promise<void>((done) => setTimeout(done, 3000)); // motion-kit:not-motion
+  stage.pending(loading, "the models");
+  await loading;
+}
 const elA = document.getElementById("a") as HTMLElement;
 const elB = document.getElementById("b") as HTMLElement;
 stage.view(elA, a);

@@ -13,12 +13,15 @@ import type { PropAssets } from "./scene/props.js";
 import { loadKitLane, type KitAssets } from "./scene/kitlane.js";
 import { loadKitCoast, type KitCoastAssets } from "./scene/kitcoast.js";
 import { LOOKS, isLook } from "./scene/look.js";
-import { filmLook, filmOn, filmSources } from "./scene/film.js";
+import { filmLook, filmSources } from "./scene/film.js";
 
 const q = new URLSearchParams(location.search);
 // The film (scene/film.ts): the take and ?look=kit-sun have a recorded video; any other look has none and plays live, as before. A page
 // with a film asks the stage for its no-WebGL2 stage, so the video plays on where live cannot; a page without one still throws there.
 const film = filmLook(q.get("look"));
+// The scene's look: the page with no ?look= is the realistic one (look.ts LOOKS.real). A name that is not in LOOKS (?look=plain) draws the first,
+// plainer look, live.
+const look = q.get("look") ?? "real";
 const stage = createStage({ headless: q.has("headless"), filmFallback: film !== null });
 const sheet = parseCueSheet(cues);
 const el = document.getElementById("letter") as HTMLElement;
@@ -58,9 +61,8 @@ async function load() {
   if (!mesh) throw new Error("bar 02: " + PROPS.bag + " holds no mesh");
   const bm = (mesh as T.Mesh).material as T.MeshStandardMaterial;
   const props: PropAssets = { bag: (mesh as T.Mesh).geometry, bagMaps: { map: bm.map, normalMap: bm.normalMap } };
-  // The kit proof (a kit look only: ?look=kit, kit-sun, kit-dusk, kit-soft): the lane's end from model-kit's bake, with its paint-kit pictures. Without it nothing more loads.
-  const lk = q.get("look");
-  // The kit coast (?look=kit-sun only): its packs, its trees (Draco-compressed: the loader gets a Draco decoder) and its pictures.
+  // The kit lane (`real`, the default, and ?look=kit, kit-sun, kit-dusk, kit-soft): the lane's end from model-kit's bake, with its paint-kit pictures. Without it nothing more loads.
+  // The kit coast (`real` and ?look=kit-sun): its packs, its trees (Draco-compressed: the loader gets a Draco decoder) and its pictures.
   const coastLoad = async (): Promise<KitCoastAssets> => {
     const dracoAt = "/node_modules/three/examples/jsm/loaders/DRACOLoader.js";
     const { DRACOLoader } = (await import(dracoAt)) as { DRACOLoader: new () => { setDecoderPath(p: string): void } };
@@ -71,8 +73,8 @@ async function load() {
     return loadKitCoast(THREE, coastLoader);
   };
   const [kitLane, kitCoast] = await Promise.all([
-    isLook(lk) && LOOKS[lk].kit ? loadKitLane(THREE, loader) : undefined,
-    isLook(lk) && LOOKS[lk].kitCoast ? coastLoad() : undefined,
+    isLook(look) && LOOKS[look].kit ? loadKitLane(THREE, loader) : undefined,
+    isLook(look) && LOOKS[look].kitCoast ? coastLoad() : undefined,
   ] as const);
   return { pics, kit, props, kitLane, kitCoast, models: { study: study!.scene, window: window_!.scene, things: things!.scene } as Models };
 }
@@ -84,12 +86,7 @@ let ctx: StageContext | null = null;
 let B: FlightSide | null = null;
 // The desk lamp's bulb (setRGB 10, 7, 3.4) where it shows at the end of the view's one beat (0.7 s), measured from the drawn target.
 const lights = [{ x: 0.42, y: 0.51 }];
-// The take's own warm-up is left to the stage while its film plays (scene/film.ts `filmOn`): in the test modes and under reduced motion it keeps it.
-// A film that went off while the models loaded (a stale sidecar, a missing video, autoplay refused) leaves the take warming as it does with none.
-const filmState = (): string => filmRun?.state() ?? "off";
-const wanted = filmOn(q.get("look"), q, stage.reduced);
-const skipWarm = wanted === true && filmState() === "off" ? false : wanted;
-const view = stage.view(el, { id: "letter", cost: "light", sheet, lights, create: (c) => ((ctx = c), (B = makeFlightSide(c, pics, kit, props, q.get("look"), kitLane, kitCoast, skipWarm, filmState))) }, { arriving: { def: through, from: { kind: "page", el } } });
+const view = stage.view(el, { id: "letter", cost: "light", sheet, lights, create: (c) => ((ctx = c), (B = makeFlightSide(c, pics, kit, props, look, kitLane, kitCoast))) }, { arriving: { def: through, from: { kind: "page", el } } });
 // With no WebGL2 (a film page only) the stage is the one that draws nothing: it never calls `create`, so there is no scene to hand off and the video plays the whole film.
 const made = (): { c: StageContext; b: FlightSide } | null => (ctx !== null && B !== null ? { c: ctx, b: B } : null);
 const live = made();
@@ -97,7 +94,18 @@ if (live !== null) {
   const A = makeRoomSide(live.c, models, pics, live.b);
   // The checks read the kit coast's triangle counts (kitcoast.ts makeKitCoast) from here; a page without ?stage-test sets nothing.
   if (q.has("stage-test") && live.b.kitCoastCounts) (window as unknown as { __kitCoast: unknown }).__kitCoast = live.b.kitCoastCounts;
-  // The film tests (film.test.ts) read the film's state and the take's whole warm-ups from here; a page without ?film-probe sets nothing.
-  if (q.has("film-probe")) (window as unknown as { __letterFilm: unknown }).__letterFilm = { state: filmState, warms: live.b.warms, built: live.b.built, skipWarm };
+  // The film tests (film.test.ts) read the film's state, and which of the take's warm moments were drawn in what state of it; without ?film-probe nothing is set.
+  if (q.has("film-probe")) {
+    const drawn: { id: string; film: string }[] = [];
+    const filmState = (): string => filmRun?.state() ?? "off";
+    for (const m of live.b.warm ?? []) {
+      const draw = m.draw;
+      m.draw = (target) => {
+        drawn.push({ id: m.id, film: filmState() });
+        draw(target);
+      };
+    }
+    (window as unknown as { __letterFilm: unknown }).__letterFilm = { state: filmState, drawn };
+  }
   void stage.handoff(view, { kind: "scene", scene: A }, { kind: "scene", scene: live.b }, through);
 }

@@ -232,14 +232,24 @@ export function brookUnderLook(m: T.MeshStandardMaterial, height: { tex: T.Textu
   m.needsUpdate = true;
 }
 
+/** Gives a mirror's target the buffers of the target the frame draws into: its sample count, and a stencil beside the depth or none. */
+export function matchFormat(rt: T.WebGLRenderTarget, frame: T.WebGLRenderTarget | null): void {
+  const samples = frame?.samples ?? 0;
+  const stencil = frame?.stencilBuffer ?? false;
+  if (rt.samples === samples && rt.stencilBuffer === stencil) return;
+  rt.dispose(); // three.js sets a target's buffers up once: the next draw makes them anew
+  rt.samples = samples;
+  rt.stencilBuffer = stencil;
+}
+
 /**
  * The brook's mirror pass (as take.ts kitMirror for the lane): the coast drawn from the camera turned over in the water's rest level
  * (SEA_Y), cut at that level (an oblique near plane), at `size` of the frame, into a half-float picture the water reads. `hide`: what
  * the picture leaves out (the sea, the gap under the door; the brook itself draws nothing in it). `during(on)`: called with true before the pass and false
  * after (the grade and the sun's disc off in it: the water grades what it shows, and draws the sun's glint itself). Every value it sets
- * is put back. Returns whether it drew.
+ * is put back. `level`: the height it mirrors at (`?look=real`: the water at the boat); left out, SEA_Y. Returns whether it drew.
  */
-export function brookMirror(THREE: typeof T, s: Set3, u: BrookMirrorU, hide: readonly T.Object3D[], during: (on: boolean) => void): (r: T.WebGLRenderer, w: number, h: number, on: boolean) => boolean {
+export function brookMirror(THREE: typeof T, s: Set3, u: BrookMirrorU, hide: readonly T.Object3D[], during: (on: boolean, r: T.WebGLRenderer) => void, level?: () => number): (r: T.WebGLRenderer, w: number, h: number, on: boolean) => boolean {
   const cam = new THREE.PerspectiveCamera();
   const rt = new THREE.WebGLRenderTarget(2, 2, { type: THREE.HalfFloatType, depthBuffer: true });
   rt.texture.minFilter = rt.texture.magFilter = THREE.LinearFilter;
@@ -260,10 +270,12 @@ export function brookMirror(THREE: typeof T, s: Set3, u: BrookMirrorU, hide: rea
     u.uKbReflK.value.w = on ? 1 : 0;
     if (!on) return false;
     const c = s.camera;
+    if (level) P.y = level();
     C.setFromMatrixPosition(c.matrixWorld);
     const rw = Math.max(2, Math.round(w * B.mirror.size));
     const rh = Math.max(2, Math.round(h * B.mirror.size));
     if (rt.width !== rw || rt.height !== rh) rt.setSize(rw, rh);
+    if (s.real) matchFormat(rt, r.getRenderTarget()); // as take.ts kitMirror
     view.subVectors(P, C).reflect(n).negate().add(P);
     rot.extractRotation(c.matrixWorld);
     look.set(0, 0, -1).applyMatrix4(rot).add(C);
@@ -291,13 +303,18 @@ export function brookMirror(THREE: typeof T, s: Set3, u: BrookMirrorU, hide: rea
       vis[i] = hide[i]!.visible;
       hide[i]!.visible = false;
     }
-    during(true);
+    during(true, r);
     u.uKbReflK.value.z = 1;
+    // The brook is still drawn here (it discards every pixel), so its own picture is unbound while it is drawn into: a target read and
+    // written at once is an error the graphics driver warns of (at 22 to 31 s). Under `real` only, so
+    // that the other looks run exactly the code they had.
+    if (s.real) u.uKbRefl.value = null;
     r.setRenderTarget(rt);
     r.clear(true, true, true);
     r.render(s.scene, cam);
     u.uKbReflK.value.z = 0;
-    during(false);
+    u.uKbRefl.value = rt.texture;
+    during(false, r);
     for (let i = 0; i < hide.length; i++) hide[i]!.visible = vis[i]!;
     r.setRenderTarget(was);
     return true;

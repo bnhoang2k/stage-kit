@@ -11,10 +11,13 @@ import { COAST_GROUND, KIT_COAST_SURFACES, kitCoastPictureNames, kitSlot, type K
 import { mergeWorld } from "./kitlane.js";
 import { BROOK_HELD, ground, type Coast } from "./coast.js";
 import { seaHeight } from "./coded.js";
-import { boatSwell } from "./water.js";
-import { HOUSE, LANE_X, OUTLET, SEA_Y, lateCamera } from "./route.js";
+import { ease } from "./paper.js";
+import { boatSwell, realAfloat } from "./water.js";
+import { DOOR, HOUSE, LANE_X, OUTLET, SEA_Y, SILL, lateCamera } from "./route.js";
 import { FOV } from "./set.js";
 import { brookMirror, brookMirrorUniforms, brookUnderLook, kitSky } from "./coastlook.js";
+import { bankShrubs, bankStones, bankTufts, cutBank, realCoastSurface, twigLeaves, underBank } from "./realbank.js";
+import { realSeaHeight, realSky, realSwellShare, realWater } from "./realcoast.js";
 
 /** Where the coast's packs live, under bars/02-letter. */
 export const KIT_COAST_DIR = "models/coast/";
@@ -576,6 +579,17 @@ export const GRASS_TIERS = [
   { to: Infinity, tuft: { ...GRASS_TUFT, blades: 5, segs: 2, width: 0.075 } },
 ] as const;
 
+/** The same under `?look=real`: more blades, each less than half as wide, longer and drier. */
+const DRY = { base: [0.028, 0.03, 0.012], tip: [0.15, 0.14, 0.06] } as const;
+const REAL_TIERS = {
+  grass: [
+    { to: 3.5, tuft: { ...GRASS_TUFT, ...DRY, blades: 17, width: 0.021, bend: 0.62, spread: 0.2 } },
+    { to: 5, tuft: { ...GRASS_TUFT, ...DRY, blades: 13, segs: 2, width: 0.024, bend: 0.6, spread: 0.2 } },
+    { to: Infinity, tuft: { ...GRASS_TUFT, ...DRY, blades: 8, segs: 2, width: 0.036, bend: 0.55, spread: 0.2 } },
+  ],
+  rush: [{ to: Infinity, tuft: { ...RUSH_TUFT, blades: 11, width: 0.011, bend: 0.2, tip: [0.12, 0.115, 0.05] } }],
+} as const;
+
 /** The blades' material: lit, both faces with one normal (the cards' rule), vertex colours. */
 function bladeMaterial(THREE: typeof T, name: string): T.MeshStandardMaterial {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, side: THREE.DoubleSide });
@@ -729,9 +743,10 @@ export function gradeCoast(THREE: typeof T, scene: T.Scene, g: CoastGrade): { uK
  * Puts the kit coast in the code coast's place: its cottage, quay, trees and the outlet's bank face hidden, the packs, the trees and the
  * blades added, the ground's material swapped. `aniso`: the renderer's largest anisotropy (the cards' leaf picture). `sun`: the
  * direction to the coast's first sun (look.ts `coast`), which the trees keep their shade off the brook from. `grade`: the look's grade
- * for the coast, faded out by the take's clock (gradeCoast).
+ * for the coast, faded out by the take's clock (gradeCoast). `real`: `?look=real`, with the letter's size at road time t: one water and a
+ * clouded sky (realcoast.ts) in place of the brook, the sea and their mirrors.
  */
-export function makeKitCoast(THREE: typeof T, coast: Coast, a: KitCoastAssets, aniso: number, grade?: CoastGrade): KitCoast {
+export function makeKitCoast(THREE: typeof T, coast: Coast, a: KitCoastAssets, aniso: number, grade?: CoastGrade, real?: { size(t: number): number }): KitCoast {
   const P = coast.parts;
   for (const o of [P.bankFace, P.bankTop, P.trees, ...P.house]) o.visible = false;
   const group = new THREE.Group();
@@ -747,6 +762,7 @@ export function makeKitCoast(THREE: typeof T, coast: Coast, a: KitCoastAssets, a
   const solid: Float32Array[] = [];
   let packTris = 0;
   const housed: [T.Mesh, string][] = [];
+  const realMats = new Map<string, T.MeshStandardMaterial>();
   for (const root of [a.cottage, a.bank]) {
     root.updateMatrixWorld(true);
     const groups = new Map<string, { slot: string; own: T.MeshStandardMaterial; geos: T.BufferGeometry[] }>();
@@ -758,6 +774,7 @@ export function makeKitCoast(THREE: typeof T, coast: Coast, a: KitCoastAssets, a
       if (!KIT_COAST_SURFACES[slot]) throw new Error("bar 02: the kit coast's slot " + own.name + " has no surface (surfaces.ts KIT_COAST_SURFACES)");
       const g = mesh.geometry.clone().applyMatrix4(mesh.matrixWorld);
       const key = pieceOf(mesh, root) + "|" + slot;
+      if (real && root === a.bank && (slot === "Soil" || (slot === "BrookStone" && !key.startsWith("QuayToe")))) cutBank(g, slot === "BrookStone");
       if (slot !== "Glass" && slot !== "Root") solid.push((g.index ? g.toNonIndexed() : g).getAttribute("position").array as Float32Array);
       if (!groups.has(key)) groups.set(key, { slot, own, geos: [] });
       groups.get(key)!.geos.push(g);
@@ -780,7 +797,8 @@ export function makeKitCoast(THREE: typeof T, coast: Coast, a: KitCoastAssets, a
       }
       const geo = mergeWorld(THREE, e.geos, false);
       packTris += tris(geo);
-      const o = new THREE.Mesh(geo, mats.get(e.slot)!);
+      const own = real ? realCoastSurface(THREE, realMats, key) : null;
+      const o = new THREE.Mesh(geo, own ? own[1] : mats.get(e.slot)!);
       o.name = "kitcoast:" + key;
       if (root === a.cottage && /^(Quay|Step)\|/.test(key)) housed.push([o, e.slot]);
       // The quay's rubble toe (the bank pack's QuayToe) draws after the quay's mirror, which would otherwise add onto it.
@@ -794,13 +812,14 @@ export function makeKitCoast(THREE: typeof T, coast: Coast, a: KitCoastAssets, a
 
   // The ground: the height field keeps its shape, with the beach's waterline wandering (shoreGround); its surface is the scan, on
   // world x and z.
+  const floorAt = real ? (x: number, z: number): number => shoreGround(x, z) - underBank(x, z) : shoreGround;
   const gg = P.ground.geometry;
   const gp = gg.getAttribute("position");
   const guv = gg.getAttribute("uv");
   const span = COAST_GROUND.metres * COAST_UPM;
   for (let i = 0; i < gp.count; i++) {
     guv.setXY(i, gp.getX(i) / span, -gp.getZ(i) / span);
-    gp.setY(i, shoreGround(gp.getX(i), gp.getZ(i)));
+    gp.setY(i, floorAt(gp.getX(i), gp.getZ(i)));
   }
   guv.needsUpdate = true;
   gp.needsUpdate = true;
@@ -816,7 +835,8 @@ export function makeKitCoast(THREE: typeof T, coast: Coast, a: KitCoastAssets, a
   const hemiL = lights.find((o) => (o as T.HemisphereLight).isHemisphereLight) as T.HemisphereLight;
   if (!sunL || !hemiL) throw new Error("bar 02: the kit coast found no sun or no sky light on the coast");
   const toSun = new THREE.Vector3();
-  const sky = skyMap(THREE, heightMap(solid, shoreGround));
+  const land = heightMap(solid, floorAt);
+  const sky = skyMap(THREE, land);
   for (const [slot, m] of mats) if (slot !== "Glass") finishCoast(THREE, m, sky, slot !== "Turf" && slot !== "Root", fill);
   finishCoast(THREE, P.ground.material as T.MeshStandardMaterial, sky, false, fill);
   const keel = { value: 0 };
@@ -847,6 +867,16 @@ export function makeKitCoast(THREE: typeof T, coast: Coast, a: KitCoastAssets, a
   const v = new THREE.Vector3();
   const sc = new THREE.Vector3();
   const tint = new THREE.Color();
+  // Weathered bark: greyer and darker than the pack's clean wood.
+  const bark = new Map<T.Material, T.MeshStandardMaterial>();
+  const barks = (m: T.MeshStandardMaterial): T.MeshStandardMaterial => {
+    if (!bark.has(m)) {
+      const b = m.clone();
+      b.color.multiply(tint.setRGB(0.4, 0.44, 0.46));
+      bark.set(m, b);
+    }
+    return bark.get(m)!;
+  };
   pieces.forEach((piece, pi) => {
     const mine = spots.filter((s) => s.piece === pi);
     if (!mine.length) return;
@@ -858,7 +888,7 @@ export function makeKitCoast(THREE: typeof T, coast: Coast, a: KitCoastAssets, a
       const use = fine ? mine.filter((s) => s.near) : mine;
       if (!use.length) return;
       const geo = mesh.geometry.clone().applyMatrix4(mesh.matrixWorld);
-      const mat = mesh.material as T.MeshStandardMaterial;
+      const mat = real && !(mesh.material as T.MeshStandardMaterial).map ? barks(mesh.material as T.MeshStandardMaterial) : (mesh.material as T.MeshStandardMaterial);
       if (mat.map) cardMaterial(THREE, mat, aniso);
       const inst = new THREE.InstancedMesh(geo, mat, use.length);
       inst.name = "kitcoast:tree:" + piece.name + ":" + part;
@@ -868,6 +898,7 @@ export function makeKitCoast(THREE: typeof T, coast: Coast, a: KitCoastAssets, a
         m4.compose(v.set(s.x, s.y - 0.05, s.z), q, sc);
         inst.setMatrixAt(i, m4);
         if (mat.map) inst.setColorAt(i, tint.setRGB(0.88 + 0.24 * ((s.yaw * 7.3) % 1), 0.9 + 0.2 * ((s.k * 13.1) % 1), 0.9));
+        if (mat.map && real) inst.setColorAt(i, tint.setRGB(0.72 + 0.2 * ((s.yaw * 7.3) % 1), 0.46 + 0.1 * ((s.k * 13.1) % 1), 0.5));
       });
       inst.castShadow = inst.receiveShadow = true;
       if (mat.map) inst.customDepthMaterial = depth;
@@ -882,9 +913,55 @@ export function makeKitCoast(THREE: typeof T, coast: Coast, a: KitCoastAssets, a
   const grid = rasterBank(turf, block);
   const bm = bladeMaterial(THREE, "KitCoastBlade");
   finishCoast(THREE, bm, sky, false, fill);
+  if (real) {
+    const at = (x: number, z: number): number => {
+      const i = Math.floor((x - land.x0) / land.cell);
+      const j = Math.floor((z - land.z0) / land.cell);
+      return i < 0 || j < 0 || i >= land.nx || j >= land.nz ? shoreGround(x, z) : land.h[j * land.nx + i]!;
+    };
+    const stones = bankStones(THREE, realMats, at);
+    const tufts = bankTufts(THREE, tuftGeometry(THREE, REAL_TIERS.grass[1].tuft), bm, at);
+    group.add(tufts.mesh);
+    const shrubs = bankShrubs(THREE, bm, at);
+    group.add(...stones.meshes, ...shrubs.meshes);
+    counts["realBankTriangles"] = stones.triangles + shrubs.triangles + tufts.triangles;
+    // The pack leaves two straight open slots across the way in, a hand apart (its paving's strip before the threshold): one worn stone lies there.
+    const lip = realMats.get("RealStone");
+    if (lip) {
+      const o = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 0.26, 1, 1).rotateX(-Math.PI / 2), lip);
+      o.position.set(DOOR.x, SILL + 0.003, DOOR.z - 0.885);
+      o.receiveShadow = true;
+      o.name = "realbank:lip";
+      group.add(o);
+    }
+    for (const m of realMats.values()) finishCoast(THREE, m, sky, false, fill);
+  }
+  if (real)
+    pieces.forEach((piece, pi) => {
+      const mine = spots.filter((s) => s.piece === pi);
+      const thin: number[] = [];
+      piece.traverse((o) => {
+        const mesh = o as T.Mesh;
+        if (!mesh.isMesh || !/Shoots|Twigs/.test(mesh.name)) return;
+        const p = mesh.geometry.clone().applyMatrix4(mesh.matrixWorld).getAttribute("position").array;
+        for (let i = 0; i < p.length; i++) thin.push(p[i]!);
+      });
+      if (!mine.length || !thin.length) return;
+      const o = new THREE.InstancedMesh(twigLeaves(THREE, Float32Array.from(thin), 2800, 11 + pi, 0.032), bm, mine.length);
+      o.name = "realbank:leaves:" + pi;
+      mine.forEach((s, i) => {
+        q.setFromAxisAngle(up, s.yaw);
+        o.setMatrixAt(i, m4.compose(v.set(s.x, s.y - 0.05, s.z), q, sc.setScalar(COAST_UPM * s.k)));
+        o.setColorAt(i, tint.setRGB(0.85 + 0.4 * ((s.yaw * 7.3) % 1), 0.85 + 0.25 * ((s.k * 13.1) % 1), 0.8));
+      });
+      o.receiveShadow = true;
+      o.computeBoundingSphere();
+      counts["leafTriangles"] = (counts["leafTriangles"] ?? 0) + 5600 * mine.length;
+      group.add(o);
+    });
   for (const kind of ["grass", "rush"] as const) {
     const at = placeBlades(kind, grid);
-    const tiers = kind === "grass" ? GRASS_TIERS : [{ to: Infinity, tuft: RUSH_TUFT }];
+    const tiers = real ? REAL_TIERS[kind] : kind === "grass" ? GRASS_TIERS : [{ to: Infinity, tuft: RUSH_TUFT }];
     counts[kind + "Tufts"] = at.length / 6;
     counts[kind + "Triangles"] = 0;
     let lo = 0;
@@ -904,6 +981,7 @@ export function makeKitCoast(THREE: typeof T, coast: Coast, a: KitCoastAssets, a
         q.setFromAxisAngle(up, yaw!);
         m4.compose(v.set(x!, y!, z!), q, sc.set(h! * w!, h!, h! * w!));
         inst.setMatrixAt(k, m4);
+        if (real) inst.setColorAt(k, tint.setRGB(0.75 + 0.55 * ((yaw! * 5.7) % 1), 0.75 + 0.35 * ((yaw! * 3.1) % 1), 0.7 + 0.4 * ((h! * 91) % 1)));
       });
       // Blades take the sun and the shadows on them; they cast none (a blade is narrower than a shadow texel, 18 mm here, and its
       // shadow came out as a blocky pattern on the boat).
@@ -914,6 +992,7 @@ export function makeKitCoast(THREE: typeof T, coast: Coast, a: KitCoastAssets, a
     });
   }
   coast.s.scene.add(group);
+  if (real) return realKitCoast(THREE, coast, { group, counts, glass, fill, sunL, hemiL, keel, sky, grade, size: real.size });
   const strip = { value: 1 };
   seaUnderLook(P.sea.material as T.MeshStandardMaterial, (coast.s.scene.fog as T.Fog).color, (P.dome.material as T.ShaderMaterial).uniforms["uZ"]!.value as T.Color, strip);
   const mirror = letterMirror(THREE, coast);
@@ -955,6 +1034,85 @@ export function makeKitCoast(THREE: typeof T, coast: Coast, a: KitCoastAssets, a
       strip.value = t < BROOK_HELD ? 1 : 0;
       domeSky.update(coast.s.camera, P.sunDisc);
       mirrorOn = t < BROOK_HELD;
+    },
+    pre: (r, w, h) => pass(r, w, h, mirrorOn),
+  };
+}
+
+/** The rest of the kit coast under `?look=real`: the real sky, the one water and its mirror pass, which runs until the camera is under the door. */
+function realKitCoast(
+  THREE: typeof T,
+  coast: Coast,
+  k: { group: T.Group; counts: Record<string, number>; glass: T.MeshStandardMaterial[]; fill: CoastFill; sunL: T.DirectionalLight; hemiL: T.HemisphereLight; keel: { value: number }; sky: SkyMap; grade: CoastGrade | undefined; size(t: number): number },
+): KitCoast {
+  const P = coast.parts;
+  P.sea.visible = false;
+  const scene = coast.s.scene;
+  const haze = (scene.fog as T.Fog).color;
+  const dome = realSky(THREE, P.dome, haze);
+  const mu = brookMirrorUniforms(THREE);
+  mu.uKbReflK.value.x = 0.42;
+  const water = realWater(THREE, k.sky, mu, dome.u);
+  scene.add(water.mesh);
+  k.counts["realWaterTriangles"] = water.mesh.geometry.index!.count / 3;
+  const graded = k.grade ? gradeCoast(THREE, scene, k.grade) : null;
+  let level = SEA_Y;
+  let mirrorOn = false;
+  let kept = 1;
+  let back: T.Scene["background"] = null;
+  let alpha = 1;
+  let shown = true;
+  // The mirror's picture keeps alpha 0 where nothing stands: no dome and no background in it, on a clear of alpha 0.
+  const pass = brookMirror(
+    THREE,
+    coast.s,
+    mu,
+    [P.sea, coast.gap, P.dome],
+    (on, r) => {
+      if (graded) {
+        if (on) kept = graded.uKcK.value;
+        graded.uKcK.value = on ? 0 : kept;
+      }
+      // Still in the culvert the town draws the boat; this water shows its picture there too.
+      const boat = coast.s.letter.group;
+      if (on) shown = boat.visible;
+      boat.visible = shown || (on && boat.position.z > OUTLET[2] && boat.position.z < OUTLET[2] + 4);
+      if (on) {
+        back = scene.background;
+        alpha = r.getClearAlpha();
+        scene.background = null;
+        r.setClearAlpha(0);
+      } else {
+        scene.background = back;
+        r.setClearAlpha(alpha);
+      }
+    },
+    () => level,
+  );
+  const toSun = new THREE.Vector3();
+  const sunC = new THREE.Color();
+  const amb = new THREE.Color();
+  return {
+    group: k.group,
+    counts: k.counts,
+    update(t, time) {
+      const glow = Math.max(P.glass.emissiveIntensity - GLASS_GLOW.from, 0) * GLASS_GLOW.k;
+      for (const g of k.glass) g.emissiveIntensity = glow;
+      toSun.subVectors(k.sunL.position, k.sunL.target.position).normalize();
+      k.fill.uKcFillB.value.copy(k.sunL.color).multiplyScalar(k.sunL.intensity * KIT_FILL.bounce * Math.max(toSun.y, 0));
+      k.fill.uKcFillS.value.copy(k.hemiL.color).multiplyScalar(k.hemiL.intensity * KIT_FILL.sky);
+      const g = coast.s.letter.group;
+      k.keel.value = -1e3; // the real sheet darkens itself at the water (realpaper.ts)
+      if (graded) graded.uKcK.value = gradeShare(k.grade!, t);
+      // The water's own level at the boat, so the boat's picture in it starts where the hull does.
+      // (Under the arch, where the water stands higher, the banks come first: realcoast.ts looks them up from there.)
+      level = SEA_Y + (realAfloat(t, g.position.x, 0, g.position.z, 1).level - SEA_Y) * ease(t, 24.8, 25.3) + realSeaHeight(g.position.x, g.position.z, time) * realSwellShare(t, g.position.z);
+      dome.update(coast.s.camera, P.sunDisc, time);
+      sunC.copy(k.sunL.color).multiplyScalar(k.sunL.intensity);
+      amb.copy(k.hemiL.color).multiplyScalar(k.hemiL.intensity / Math.PI).add(haze.clone().multiplyScalar(0.12));
+      water.update(coast.s.camera, t, time, k.size(t), { sun: sunC, amb });
+      mu.uKbReflK.value.y = level;
+      mirrorOn = t > 22.5 && t < 36.8; // it starts while the boat covers the outlet; after, no water is in the picture
     },
     pre: (r, w, h) => pass(r, w, h, mirrorOn),
   };

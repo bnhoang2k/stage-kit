@@ -16,7 +16,7 @@ export type Scheduler = {
   /** What the scheduler holds now, read-only and copied: the gate's `scheduler` check judges the frame's decisions against it. */
   inspect(): SchedulerSnapshot;
   /**
-   * Calls `fn` after a flag or a participant's on state changes value. The stage listens, so a reading the page hands the scheduler directly
+   * Calls `fn` after a flag or a participant's on state changes value, or a participant goes. The stage listens, so a reading the page hands the scheduler directly
    * (an IntersectionObserver's `setFlag`) wakes a sleeping stage. Optional: a scheduler without it never wakes the stage this way. Returns the remover.
    */
   onChange?(fn: () => void): () => void;
@@ -67,8 +67,10 @@ export function createScheduler(opts: { maxHeavy?: number; holds?: Hold[]; admis
       participants.set(p.id, p);
     },
     unregister(id) {
-      participants.delete(id);
+      const had = participants.delete(id);
       on.delete(id);
+      // It may have been the heavy one, or the actor a hold waits on: the views it kept from updating can go now.
+      if (had) changed();
     },
     setFlag(name, v) {
       const was = flags.get(name);

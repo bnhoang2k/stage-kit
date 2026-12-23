@@ -493,10 +493,10 @@ describe("stage", () => {
 
   // A scene that declares maxRatio 2 draws its own picture at min(2, the device's
   // ratio), read as ctx.pixelRatio(); its view target stays at the stage's ratio, as every other view's (a dpr-3 phone's view target stays at 3x; a
-  // dpr-2 desktop whose window cap holds the stage under 2 still gets 2, never the stage's lower ratio).
+  // large dpr-2 desktop draws at 2 as well: no cap on the window's pixel count).
   for (const c of [
     { name: "a dpr-3 phone", vp: { width: 402, height: 874 }, dsf: 3 },
-    { name: "a 1920 x 1080 dpr-2 desktop, the stage held under 2 by the window cap", vp: { width: 1920, height: 1080 }, dsf: 2 },
+    { name: "a 1920 x 1080 dpr-2 desktop", vp: { width: 1920, height: 1080 }, dsf: 2 },
   ]) {
     it(`a view that declares maxRatio 2 on ${c.name}: its target is at the stage's ratio, and ctx.pixelRatio() is min(2, the device's)`, async () => {
       // View b declares maxRatio 2; view a declares none.
@@ -511,7 +511,7 @@ describe("stage", () => {
         const pr = ratio["a"] as number;
         expect(Math.round(c.vp.width * pr), "a reads the stage's ratio").toBe(s.canvas.w);
         if (c.dsf === 3) expect(pr, "the phone's stage draws at its own 3").toBe(3);
-        else expect(pr, "the window cap holds the stage under the device's 2").toBeLessThan(1.5);
+        else expect(pr, "the stage draws at the device's ratio").toBeCloseTo(2, 2);
         const side = (start: number, size: number, r: number): number => Math.round((start + size) * r) - Math.round(start * r);
         const margin = (await h.stage<{ margin: number }>("state")).margin;
         for (const id of ["a", "b"]) {

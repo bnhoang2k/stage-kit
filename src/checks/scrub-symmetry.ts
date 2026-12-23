@@ -1,5 +1,5 @@
 import type { Check } from "./check.js";
-import { reach, readState, tallWindow } from "./check.js";
+import { loaded, reach, readLoaded, readState, tallWindow } from "./check.js";
 import { DEFAULT_HOLD, DRAIN, beatDurations, beatParents, nextBeat, onBeatPath } from "../clock/beat-clock.js";
 import type { InputEvent } from "../stage/input-log.js";
 import type { PageHandle } from "./harness.js";
@@ -29,7 +29,7 @@ type Out = { max: number; x: number; y: number; ref: number[]; got: number[]; re
  */
 export const check: Check = {
   name: "scrub-symmetry",
-  perView: true,
+  subject: "view",
   async run(ctx) {
     // With --log, the views are the ones the log reaches or opens (`opened`: a page plays it), not only those listed once its scrolls are done.
     const opened = await ctx.opened();
@@ -38,19 +38,24 @@ export const check: Check = {
     else {
       const probe = await ctx.open();
       try {
-        views = (await readState(probe)).views;
+        views = (await readLoaded(probe)).views;
       } finally {
         await probe.close();
       }
     }
     const warnings: string[] = [];
+    const none: Record<string, string> = {};
     const subjects = views.flatMap((v) => {
-      if (v.sheet.beats.length < 2 || !ctx.wants(v.id)) return [];
+      if (!ctx.wants(v.id)) return [];
+      if (v.sheet.beats.length < 2) {
+        none[v.id] = "its sheet has one beat";
+        return [];
+      }
       const plan = scrubPlan(v.sheet as never, DRAIN);
       if (!plan) warnings.push(`scrub-symmetry: view "${v.id}" has ${v.sheet.beats.length} beats but its first beat is not driven by time or step, or the trip into its second does not fit in the first one's hold, so it was not scrubbed`);
       return plan ? [{ id: v.id, plan }] : [];
     });
-    if (subjects.length === 0) return { failures: [], warnings, tested: [], na: "no view has two beats that play on their own, so there is nothing to scrub" };
+    if (subjects.length === 0) return { failures: [], warnings, tested: [], none, na: "no view has two beats that play on their own, so there is nothing to scrub" };
     const failures: string[] = [];
     const tested: string[] = [];
     for (const subject of subjects) {
@@ -61,7 +66,10 @@ export const check: Check = {
       try {
         // A seek scrolls to the top, and a view below the window is held there, so its target would be stale. The window is made as tall as the page for this check, so every view is drawn at the top.
         // With a log, the view is where the viewer left it (`reach` ends at the log's last scroll, which the seek replays), so the window stays as it is.
-        if (!ctx.log) await tallWindow(h);
+        if (!ctx.log) {
+          await loaded(h, id);
+          await tallWindow(h);
+        }
         if (ctx.log) {
           await reach(h, ctx.log);
           const sheet = views.find((v) => v.id === id)?.sheet as never;
@@ -157,7 +165,7 @@ export const check: Check = {
         await h.close();
       }
     }
-    return { failures, warnings, tested };
+    return { failures, warnings, tested, none };
   },
 };
 

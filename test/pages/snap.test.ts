@@ -47,6 +47,29 @@ describe("a view's target lands texel for pixel", () => {
       await h.close();
     }
   }, 60_000);
+  // At a fractional device ratio the canvas, the frame target and the finishing pass each rounded the window's size their own way, so the whole
+  // picture was stretched by up to a pixel: grey at the split, more of it toward the right. 960 x 540 at 1.5 divides evenly and is the control.
+  for (const [width, height, ratio] of [[960, 540, 1.5], [961, 541, 1.5], [1537, 731, 1.25], [1745, 900, 1.1]] as const) {
+    it(`no pixel is resampled at ${width} x ${height}, ratio ${ratio}`, async () => {
+      const h = await openPage(`${server.url}/${PAGE}?stage-test&headless`, { viewport: { width, height }, deviceScaleFactor: ratio });
+      try {
+        await h.page.waitForFunction("window.__stage !== undefined", undefined, { timeout: 15_000, polling: 100 });
+        await h.page.evaluate((left) => {
+          const el = document.getElementById("view") as HTMLElement;
+          Object.assign(el.style, { width: "200px", height: "100px", marginLeft: `${left}px` });
+        }, width - 220);
+        await waitFrames(h, 3);
+        const reds = await boxReds(h);
+        expect(reds.filter((v) => v >= 250).length).toBeGreaterThan(1000);
+        expect(reds.filter((v) => v <= 5).length).toBeGreaterThan(1000);
+        // The scene's own split may fall inside one texel when the target is an odd number of px wide: that is one column, not a resample.
+        const rows = Math.floor(100 * ratio);
+        expect(reds.filter((v) => v > 5 && v < 250).length).toBeLessThanOrEqual(rows);
+      } finally {
+        await h.close();
+      }
+    }, 60_000);
+  }
   // A box at x 40.6, 400.3 px wide covers whole pixels 41 to 441 once snapped: 400. `ceil(400.3)` would make the target 401 wide, one texel
   // more than the pixels it lands on, so the picture would be drawn a column narrower than it was made.
   it("a view's target is the box's snapped pixel extent, not its rounded-up size", async () => {
@@ -74,20 +97,21 @@ describe("a view's target lands texel for pixel", () => {
       await h.close();
     }
   }, 60_000);
-  // The canvas starts `margin` (240 px by default) above the window. At a ratio of 1.435, 240 x 1.435 = 344.4 is not a whole pixel, so a box's top
-  // edge on the canvas is not at the same fraction as in the window: `texelBox` snaps the canvas-relative box, and the target must be sized from that
-  // same box (a window-relative snap could differ by one pixel at the bottom edge, and the picture would land one pixel off).
+  // The canvas starts about `margin` (240 px by default) above the window. At a ratio of 1.435, 240 x 1.435 = 344.4 is not a whole pixel: a canvas
+  // that started there would snap a box's edges at another fraction than the window does, and the picture could land one pixel off. It starts on a
+  // whole pixel instead (`Grid.lead`), so the snap in the window, the snap on the canvas and the target's size are one number.
   it("at a fractional margin x ratio, the target's extent equals the extent it lands on", async () => {
     const PR = 1.435;
-    const MARGIN = 240;
-    // a grid of tops and heights; the test counts the ones where the window's snap and the canvas's snap disagree
+    // a grid of tops and heights
     const cases: { top: number; height: number }[] = [];
     for (let top = 30; top < 31; top += 0.1) for (let height = 200; height < 201; height += 0.1) cases.push({ top, height });
     const h = await openPage(`${server.url}/${PAGE}?stage-test&headless`, { viewport: { width: 960, height: 540 }, deviceScaleFactor: PR });
     try {
       await h.page.waitForFunction("window.__stage !== undefined", undefined, { timeout: 15_000, polling: 100 });
       const mismatches: string[] = [];
-      let differing = 0; // cases where the two snapping spaces disagree: the test is only meaningful if some exist
+      const lead = await h.page.evaluate(() => -document.querySelector("canvas")!.getBoundingClientRect().top);
+      expect(Math.abs(lead * PR - Math.round(lead * PR)), `the canvas starts a whole number of pixels above the window (${lead} px)`).toBeLessThan(0.01);
+      expect(Math.abs(lead - 240)).toBeLessThan(1 / PR);
       for (const c of cases) {
         await h.page.evaluate((cc) => {
           const el = document.getElementById("view") as HTMLElement;
@@ -101,12 +125,10 @@ describe("a view's target lands texel for pixel", () => {
           return { box: st.state().views[0]!.box, h: t.h };
         });
         const pr = PR;
-        const landed = Math.round((got.box.y + MARGIN + got.box.h) * pr) - Math.round((got.box.y + MARGIN) * pr);
+        const landed = Math.round((got.box.y + lead + got.box.h) * pr) - Math.round((got.box.y + lead) * pr);
         const inWindow = Math.round((got.box.y + got.box.h) * pr) - Math.round(got.box.y * pr);
-        if (landed !== inWindow) differing++;
-        if (got.h !== landed) mismatches.push(`y ${got.box.y} h ${got.box.h}: target ${got.h}, landed ${landed}`);
+        if (got.h !== landed || got.h !== inWindow) mismatches.push(`y ${got.box.y} h ${got.box.h}: target ${got.h}, landed ${landed}, in the window ${inWindow}`);
       }
-      expect(differing, "some box where the window's snap and the canvas's snap disagree").toBeGreaterThan(0);
       expect(mismatches, "target rows equal the rows it lands on").toEqual([]);
     } finally {
       await h.close();

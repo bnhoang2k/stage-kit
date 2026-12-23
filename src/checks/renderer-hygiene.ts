@@ -8,7 +8,7 @@ import { exercised, readState } from "./check.js";
  */
 export const check: Check = {
   name: "renderer-hygiene",
-  perView: true,
+  subject: "view",
   async run(ctx) {
     const seen = new Map<string, Set<string>>();
     const tested = new Set<string>();

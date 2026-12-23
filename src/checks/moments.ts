@@ -122,6 +122,12 @@ export function beatEnds(sheet: CueSheet): { id: string; ms: number }[] {
 /** The most moments `logMoments` returns. At about 25 s a moment (two fresh pages each), 4 keeps seek-twice under the 150 s bound. */
 export const MAX_LOG_MOMENTS = 4;
 
+/** The midpoint (milliseconds) of each gap between the times of the viewer's inputs in `log` (not a scroll, not a stall), before any thinning. */
+export function gapsOf(log: readonly { t: number; kind?: string }[]): number[] {
+  const times = [...new Set(log.filter((e) => e.kind !== "gap" && e.kind !== "scroll").map((e) => e.t))].sort((a, b) => a - b);
+  return times.slice(1).map((t, i) => Math.round((((times[i] as number) + t) / 2) * 1000));
+}
+
 /**
  * The moments (log-clock milliseconds) the seek checks go to with `--log`: the midpoint of each gap between the times of the viewer's inputs that
  * are not scrolls or stalls (a "gap" event measures a frame, not a viewer: every gap between inputs, so each logged step sits between two comparisons), and the last event plus `settleMs` plus `2 * STEP` (the page
@@ -129,11 +135,9 @@ export const MAX_LOG_MOMENTS = 4;
  * gaps are thinned evenly.
  */
 export function logMoments(log: readonly { t: number; kind?: string }[], settleMs: number): number[] {
+  const gaps = gapsOf(log);
   log = log.filter((e) => e.kind !== "gap");
   if (log.length === 0) return [];
-  const times = [...new Set(log.filter((e) => e.kind !== "scroll").map((e) => e.t))].sort((a, b) => a - b);
-  const gaps: number[] = [];
-  for (let i = 1; i < times.length; i++) gaps.push(Math.round((((times[i - 1] as number) + (times[i] as number)) / 2) * 1000));
   const last = Math.max(...log.map((e) => e.t));
   const end = Math.round(last * 1000 + settleMs + 2 * STEP * 1000);
   const room = MAX_LOG_MOMENTS - 1;

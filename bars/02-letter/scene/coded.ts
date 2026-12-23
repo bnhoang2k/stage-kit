@@ -5,7 +5,7 @@
 import type * as T from "three";
 import { CROW, CROW_MARK, CROW_STONE, GROUND_GRID, GROUND_OPENINGS, LANDING, LANDING_AT, LANE_FEET_N, LANE_MID, SETT_LEVEL, STREET_LEVEL, TOWN_GRID, type Foot, type LaneFoot } from "./houses.js";
 import { COPE_Y, END_Z, LANE_PLAN, LANE_X, MOUTH, OUTLET, PIPE_R, SEA_Y, STREET_Y, WATER_Y } from "./route.js";
-import { BROOK, LEVEL_GLSL, SINK } from "./water.js";
+import { BOAT_FOOT, BROOK, LEVEL_GLSL, SINK } from "./water.js";
 
 /** A number for a shader, to five places. */
 const f = (v: number): string => v.toFixed(5);
@@ -1396,6 +1396,11 @@ return h;}`;
 export type WaterUniforms = {
   uBoat: { value: T.Vector4 };
   uBoatR: { value: T.Vector4 };
+  /** The letter's half width and half length on the water: [flat x, flat z, boat x, boat z], units (water.ts BOAT_FOOT). */
+  uBoatF: { value: T.Vector4 };
+  /** The letter's size against the take's, unused, and the strength of the small rings it sends out. Read only where BOAT_REAL is defined
+   * (`?look=real`, take.ts makeTown): every other look compiles the shader it always had. */
+  uBoatS: { value: T.Vector3 };
   uSkyZ: { value: T.Color };
   uSkyH: { value: T.Color };
   uSkyG: { value: T.Color };
@@ -1407,15 +1412,25 @@ export type WaterUniforms = {
   uOutZ: { value: T.Color };
   uOutH: { value: T.Color };
 };
-const AQ_UNIFORMS = "uniform vec4 uBoat;uniform vec4 uBoatR;uniform vec3 uSkyZ;uniform vec3 uSkyH;uniform vec3 uSkyG;uniform vec3 uSunD;uniform vec3 uSunC;uniform vec3 uAmb;uniform float uEnvI;uniform vec3 uLightB;uniform vec3 uOutZ;uniform vec3 uOutH;";
+const AQ_UNIFORMS = "uniform vec4 uBoat;uniform vec4 uBoatR;\n#ifdef BOAT_REAL\nuniform vec4 uBoatF;uniform vec3 uBoatS;\n#endif\nuniform vec3 uSkyZ;uniform vec3 uSkyH;uniform vec3 uSkyG;uniform vec3 uSunD;uniform vec3 uSunC;uniform vec3 uAmb;uniform float uEnvI;uniform vec3 uLightB;uniform vec3 uOutZ;uniform vec3 uOutH;";
 // Shared by the vertex and the fragment shader: the rise round the letter, and how much of the sea's swell the brook takes at z.
 const AQ_SHARED = /* glsl */ `
 ${AQ_UNIFORMS}
 // The letter's frame: along its heading (a, + ahead) and across (c); e its footprint's distance (1 at its edge). uBoat: x, keel y, z,
 // on the water; uBoatR: heading, pitch (nose down), boat (0 the flat sheet, 1 the boat), speed.
 vec3 aqFrame(vec2 q){vec2 hd=vec2(sin(uBoatR.x),cos(uBoatR.x));vec2 d=q-uBoat.xz;float a=dot(d,hd),c=d.x*hd.y-d.y*hd.x;
-  vec2 hs=mix(vec2(.26,.33),vec2(.075,.34),uBoatR.z);return vec3(a,c,length(vec2(c/hs.x,a/hs.y)));}
-float aqHump(vec2 q,float y){if(uBoat.w<=0.)return 0.;vec3 f=aqFrame(q);
+  
+#ifdef BOAT_REAL
+vec2 hs=mix(uBoatF.xy,uBoatF.zw,uBoatR.z);
+#else
+vec2 hs=mix(vec2(.26,.33),vec2(.075,.34),uBoatR.z);
+#endif
+return vec3(a,c,length(vec2(c/hs.x,a/hs.y)));}
+float aqHump(vec2 q,float y){
+#ifdef BOAT_REAL
+return 0.;
+#endif
+if(uBoat.w<=0.)return 0.;vec3 f=aqFrame(q);
   float tgt=uBoat.y-f.x*sin(uBoatR.y)+mix(-.02,${f(SINK)},uBoatR.z);return max(tgt-y,-.03*uBoatR.z)*(1.-smoothstep(.7,1.2,f.z))*uBoat.w;}
 float aqSwellW(float z){return 1.-smoothstep(${f(BROOK.sea[1])},${f(BROOK.sea[0])},z);}
 // Where it runs out over the sea the brook stands a little above it (the sea's 1-unit grid lifts its troughs by up to 2.5 cm, the letter sinks it by up to 3).
@@ -1458,7 +1473,11 @@ vec2 aqRings(vec2 q,float cell,float rate,float dens,float seed){vec2 g=q/cell,c
     float d=r-tt*.8;G+=exp(-d*d/.004)*(1.-tt)*(-2.*d/.004)*v/r;}
   return G/cell;}
 // The boat's wake: two arms at Kelvin's angle and short waves across its track behind it, steady in its own frame.
-float aqWake(vec2 q){vec3 f=aqFrame(q);float bh=-f.x;if(bh<=0.)return 0.;float c=abs(f.y);float arm=c-bh*.36;float w=.012+.05*bh;
+float aqWake(vec2 q){vec3 f=aqFrame(q);
+#ifdef BOAT_REAL
+f.xy/=uBoatS.x;
+#endif
+float bh=-f.x;if(bh<=0.)return 0.;float c=abs(f.y);float arm=c-bh*.36;float w=.012+.05*bh;
   float e=exp(-arm*arm/(w*w))*exp(-bh*1.1)+.6*exp(-c*c/(.004+.03*bh))*exp(-bh*2.2);return e*sin((bh+.5*c)*52.)*smoothstep(0.,.1,bh);}
 // The sky's dome as its place draws it (coast.ts sky, take.ts skyDome), as the environment reflects it.
 vec3 aqSky(vec3 d,vec3 zen,vec3 hor){float y=max(d.y,0.);vec3 c=mix(hor,zen,pow(y,.45));float s=max(dot(d,uSunD),0.);
@@ -1567,7 +1586,14 @@ vec3 aqShade(vec3 p,out float alpha){
   // In the pipe and just out of it (z over -44) the wake is a third as strong: right behind the boat, under the camera, its curved
   // crests bent the banks' reflections into arcs round the frame's foot at 24.5 s.
   if(uBoat.w>0.){float wk=min(uBoatR.w/2.,1.)*uBoat.w*uBoatR.z*.0025*mix(.35,1.,1.-smoothstep(-46.,-44.,q.y));
-    G+=wk*vec2(aqWake(q+vec2(e,0.))-aqWake(q-vec2(e,0.)),aqWake(q+vec2(0.,e))-aqWake(q-vec2(0.,e)))/(2.*e);}
+
+#ifdef BOAT_REAL
+    float ew=e*uBoatS.x;G+=wk*uBoatS.x*vec2(aqWake(q+vec2(ew,0.))-aqWake(q-vec2(ew,0.)),aqWake(q+vec2(0.,ew))-aqWake(q-vec2(0.,ew)))/(2.*ew);
+    if(uBoatS.z>0.){vec2 bd=q-uBoat.xz;float m=aqFrame(q).z;G+=uBoatS.z*uBoat.w*smoothstep(.95,1.2,m)*exp(-max(m-1.,0.)*1.1)*cos(m*9.-uTime*7.)*bd/max(length(bd),1e-4);}
+#else
+    G+=wk*vec2(aqWake(q+vec2(e,0.))-aqWake(q-vec2(e,0.)),aqWake(q+vec2(0.,e))-aqWake(q-vec2(0.,e)))/(2.*e);
+#endif
+}
   float sx=(aqS(q+vec2(e,0.))-aqS(q-vec2(e,0.)))/(2.*e),sz=(aqS(q+vec2(0.,e))-aqS(q-vec2(0.,e)))/(2.*e);
   vec3 n=normalize(vec3(-sx-G.x,1.,-sz-G.y));
   vec3 v=normalize(cameraPosition-p);if(dot(n,v)<.02)n=normalize(n+v*(.02-dot(n,v)));
@@ -1595,6 +1621,10 @@ vec3 aqShade(vec3 p,out float alpha){
   if(uBoat.w>0.){vec3 bp=vec3(uBoat.x,uBoat.y,uBoat.z);vec2 tc=cameraPosition.xz-bp.xz;vec3 nb=vec3(normalize(tc+vec2(1e-4,0.)),0.).xzy;
     float dn=dot(rd,nb);if(dn<-1e-3){float t=dot(bp-p,nb)/dn;if(t>0.){vec3 h=p+rd*t;vec2 hd=vec2(sin(uBoatR.x),cos(uBoatR.x));
       float side=abs(hd.x*nb.z-hd.y*nb.x);float u=abs(dot(h.xz-bp.xz,vec2(-nb.z,nb.x)));float y=h.y-bp.y;
+#ifdef BOAT_REAL
+u/=uBoatS.x;y/=uBoatS.x;
+#endif
+
       float hull=mix(.135,.36,side),keel=mix(.0,.16,side)*uBoatR.z;float sail=mix(.31,.2,side)*uBoatR.z+.004;
       float w=y<.11?mix(keel,hull,clamp(y/.11,0.,1.)):hull*max(1.-(y-.11)/max(sail-.11,.01),0.);w=mix(mix(.25,.33,side),w,uBoatR.z);
       float k=(1.-smoothstep(-.006,.006,u-w))*step(-.01,y)*step(y,max(sail,.02))*uBoat.w;
@@ -1620,6 +1650,8 @@ vec3 aqShade(vec3 p,out float alpha){
 `;
 
 /** The scans a wall can read (surfaces.ts SCANS), in the order of the shader's uScanL and uScanT. */
+/** The noise and the scans' reading (NOISE), for the old town's surfaces (oldtown-look.ts). */
+export const CODE_NOISE = NOISE;
 export const WALL_SCANS = ["brick", "ashlar", "rubble", "harl"] as const;
 export type WallScan = (typeof WALL_SCANS)[number];
 /** The loaded scans: each set's textures (in its files' order), the mean of its tone, one tile's size in the scene's units and, for a
@@ -1756,6 +1788,8 @@ export function codeMaterial(THREE: typeof T, c: Coded, scan: ScanInput = {}): T
     const wu: WaterUniforms = {
       uBoat: { value: new THREE.Vector4() },
       uBoatR: { value: new THREE.Vector4() },
+      uBoatF: { value: new THREE.Vector4(...BOAT_FOOT) },
+      uBoatS: { value: new THREE.Vector3(1, 1, 0) },
       uSkyZ: { value: C() },
       uSkyH: { value: C() },
       uSkyG: { value: C() },

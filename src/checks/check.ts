@@ -1,5 +1,6 @@
 import type { InputEvent } from "../stage/input-log.js";
 import type { PageHandle } from "./harness.js";
+import { drive, type GateWindow } from "./page-driver.js";
 
 /** The names of the checks the gate runs, in the order the gate runs them. */
 export type CheckName =
@@ -28,16 +29,24 @@ export type CheckName =
 /**
  * What a check found. A failure line starts with the check's name. A warning does not fail the gate. `na` says why the page has nothing for
  * the check to test (no hand-off, no declared light): the gate prints it as `n/a: <name>: <why>`. `n/a` is not a skip: the check ran and found no subject.
+ * `untested`: something the check should have compared and did not (a logged gap left out), one phrase each; the gate prints `untested: <name>: <phrase>`.
  */
 export type Finding = {
   failures: string[];
   warnings?: string[];
   na?: string;
+  untested?: string[];
+};
+
+/** What a check that tests subjects (views or hand-offs) one by one found. */
+export type SubjectFinding = Finding & {
   /**
-   * The views this check tested (read, compared or sampled), for a check that tests views one by one (`Check.perView`). The gate fails a view
-   * `--views` names that no such check tested, so a run of n/a lines cannot pass; a per-view check that leaves it out tested none.
+   * The ids of the subjects this check really read, compared or sampled. A subject the page showed that is neither here nor in `none` is printed as
+   * `untested`, and a view `--views` names that no such check tested fails the run.
    */
-  tested?: string[];
+  tested: string[];
+  /** The subjects with nothing for this check to test, each with the reason (a view with no declared light). */
+  none?: Record<string, string>;
 };
 
 /** A file a page or tour lists as allowed to call the browser's loop functions: only a DOM-only tween outside any scene may be on it. */
@@ -66,6 +75,8 @@ export type GateCtx = {
   /** Opens the page (as `open`) and, for a stop other than null, plays the log to it (`playLog` with `upto`). */
   openAt(stop: number | null, extra?: string): Promise<PageHandle>;
   exemptions: readonly Exemption[];
+  /** The exemptions that let something through so far. The gate warns about the rest: an entry nothing needs hides the next real use. */
+  usedExemptions: Set<Exemption>;
   /**
    * The page's address as a viewer opens it: the page's own query plus `extra`, and none of the gate's flags (`?stage-test&headless`). For the
    * film checks, which need the page as a visitor gets it (the film is off under the gate's flags) and open it in a browser of their own.
@@ -96,15 +107,13 @@ export type GateCtx = {
   log: InputEvent[] | null;
 };
 
-export type Check = {
-  name: CheckName;
-  /**
-   * True for a check that tests views one by one (AGENTS.md, `--views`). The gate counts its `tested` for the `views:` line, and an answer
-   * without `tested` (an `n/a` one) as having tested none, so a per-view check's `n/a` never lets a named view pass untested.
-   */
-  perView?: true;
-  run(ctx: GateCtx): Promise<Finding>;
-};
+/**
+ * A check. `subject` says what it tests one by one: the page's views, its hand-offs, or nothing smaller than the page. A view or hand-off check must
+ * say which subjects it tested, so the compiler stops one that forgets.
+ */
+export type Check =
+  | { name: CheckName; subject: "view" | "handoff"; run(ctx: GateCtx): Promise<SubjectFinding> }
+  | { name: CheckName; subject: "page"; run(ctx: GateCtx): Promise<Finding> };
 
 /** src: the gate's own bound for a page to show its stage (`waitForStage` in `gate.ts`): 15 s. Every frame wait uses the same bound. */
 export const FRAME_WAIT_MS = 15_000;
@@ -122,33 +131,15 @@ export class NoFrameError extends Error {
  * clock held by the pending barrier is not stalled).
  */
 export async function waitFrames(h: PageHandle, n: number): Promise<void> {
-  const ok = await h.page.evaluate(
-    ({ count, limit }) =>
-      new Promise<boolean>((resolve) => {
-        const w = window as unknown as {
-          __stage: { state(): { t: number; pending?: { count: number } } };
-          __stageOriginals?: { requestAnimationFrame(cb: FrameRequestCallback): number };
-        };
-        const raf = w.__stageOriginals?.requestAnimationFrame ?? requestAnimationFrame.bind(window);
-        let last = w.__stage.state().t;
-        let seen = 0;
-        let lastAt = performance.now();
-        const tick = (): void => {
-          const s = w.__stage.state();
-          if (s.t !== last || (s.pending?.count ?? 0) > 0) lastAt = performance.now();
-          if (s.t !== last) {
-            last = s.t;
-            seen++;
-          }
-          if (seen >= count) resolve(true);
-          else if (performance.now() - lastAt > limit) resolve(false);
-          else raf(tick);
-        };
-        raf(tick);
-      }),
+  await drive(h);
+  const out = await h.page.evaluate(
+    ({ count, limit }) => {
+      let seen = 0;
+      return (window as unknown as GateWindow).__gate.eachFrame(limit, ({ fresh }) => ((fresh ? ++seen : seen) >= count ? "seen" : undefined));
+    },
     { count: n, limit: FRAME_WAIT_MS },
   );
-  if (!ok) throw new NoFrameError();
+  if (out === "stalled") throw new NoFrameError();
 }
 
 /** The shape of `window.__stage.state()` that the checks read. */
@@ -188,6 +179,28 @@ export type GateState = {
 
 export const readState = (h: PageHandle): Promise<GateState> => h.stage<GateState>("state");
 
+/** How long `loaded` waits for the page's own load work, ms. Past it a check reads the page as it is; `seek-twice` names work that never settles. */
+const LOAD_WAIT_MS = 60_000;
+
+/**
+ * Waits until the work the page registered while it loads is done (`Stage.pending`), or, with `id`, until that view is listed. The stage exists before
+ * a page's models do: a check that lists the views or hand-offs before then finds none, and would answer `n/a` for a page that has them.
+ */
+export async function loaded(h: PageHandle, id?: string, limitMs = LOAD_WAIT_MS): Promise<void> {
+  const until = Date.now() + limitMs;
+  while (Date.now() < until) {
+    const s = await readState(h);
+    if ((s.pending?.count ?? 0) === 0 || (id !== undefined && s.views.some((v) => v.id === id))) return;
+    await new Promise((r) => setTimeout(r, 50));
+  }
+}
+
+/** The page's state once it has loaded: what a check that lists views, hand-offs or sheets reads. */
+export async function readLoaded(h: PageHandle): Promise<GateState> {
+  await loaded(h);
+  return readState(h);
+}
+
 /**
  * True when view `id` was exercised in state `s`: it left its start state (a beat past 0 or a cue with progress) or its scene ran in the last frame.
  * A view that is only listed (mounted at load, held until a click) is not exercised, so a check that compared it compared nothing of it.
@@ -205,6 +218,7 @@ export const frames = waitFrames;
  * view is not drawn after that (the check cannot read what was never rendered).
  */
 export async function showView(h: PageHandle, id: string): Promise<void> {
+  await loaded(h, id);
   await h.page.evaluate((at) => (window as unknown as { __stage: { element(i: string): Element | null } }).__stage.element(at)?.scrollIntoView({ block: "center", inline: "center", behavior: "instant" }), id);
   await waitFrames(h, 3);
   const v = (await readState(h)).views.find((x) => x.id === id);
@@ -287,26 +301,20 @@ export function inputMoments(log: readonly InputEvent[]): { t: number; events: I
  * `FRAME_WAIT_MS`.
  */
 async function playUntil(h: PageHandle, t: number, known: readonly string[], wasActive: readonly string[]): Promise<{ views: GateState["views"]; active: string[] }> {
+  await drive(h);
   const out = await h.page.evaluate(
-    ({ t, known, wasActive, limit }) =>
-      new Promise<{ views: unknown[]; active: string[]; stalled: boolean }>((resolve) => {
-        type St = { t: number; views: { id: string; beat: number; p: number[] }[]; pending?: { count: number }; scheduler: { ran: string[] } };
-        const w = window as unknown as { __stage: { state(): St }; __stageOriginals?: { requestAnimationFrame(cb: FrameRequestCallback): number } };
-        const raf = w.__stageOriginals?.requestAnimationFrame ?? requestAnimationFrame.bind(window);
-        const have = new Set(known);
-        const views: unknown[] = [];
-        // `exercised` in check.ts, read on every frame: a view may be exercised only while the page runs between two inputs.
-        const on = new Set(wasActive);
-        const active: string[] = [];
-        let last = -1;
-        let lastAt = performance.now();
-        const tick = (): void => {
-          const s = w.__stage.state();
-          // A clock the pending barrier holds is not stalled.
-          if ((s.pending?.count ?? 0) > 0) lastAt = performance.now();
-          if (s.t !== last) {
-            last = s.t;
-            lastAt = performance.now();
+    ({ t, known, wasActive, limit }) => {
+      const have = new Set(known);
+      const views: GateState["views"] = [];
+      // `exercised` in check.ts, read on every frame: a view may be exercised only while the page runs between two inputs.
+      const on = new Set(wasActive);
+      const active: string[] = [];
+      let first = true;
+      return (window as unknown as GateWindow).__gate.eachFrame(
+        limit,
+        ({ s, fresh }) => {
+          if (fresh || first) {
+            first = false;
             for (const v of s.views) {
               if (!on.has(v.id) && (v.beat > 0 || v.p.some((x) => x > 0) || s.scheduler.ran.includes(v.id))) {
                 on.add(v.id);
@@ -314,19 +322,18 @@ async function playUntil(h: PageHandle, t: number, known: readonly string[], was
               }
               if (have.has(v.id)) continue;
               have.add(v.id);
-              views.push(JSON.parse(JSON.stringify(v)));
+              views.push(JSON.parse(JSON.stringify(v)) as GateState["views"][number]);
             }
           }
-          if (s.t >= t) return resolve({ views, active, stalled: false });
-          if (performance.now() - lastAt > limit) return resolve({ views, active, stalled: true });
-          raf(tick);
-        };
-        tick();
-      }),
+          return s.t >= t ? { views, active } : undefined;
+        },
+        true,
+      );
+    },
     { t, known: [...known], wasActive: [...wasActive], limit: FRAME_WAIT_MS },
   );
-  if (out.stalled) throw new NoFrameError();
-  return { views: out.views as GateState["views"], active: out.active };
+  if (out === "stalled") throw new NoFrameError();
+  return out;
 }
 
 /**

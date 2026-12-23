@@ -1,6 +1,6 @@
-import type { Check, GateCtx } from "./check.js";
-import { exercised, loadLog, readState, waitFrames } from "./check.js";
-import { logMoments, momentsOf } from "./moments.js";
+import type { Check, GateCtx, SubjectFinding } from "./check.js";
+import { exercised, loadLog, readLoaded, readState, waitFrames } from "./check.js";
+import { MAX_LOG_MOMENTS, gapsOf, logMoments, momentsOf } from "./moments.js";
 
 type Taken = {
   hash: string;
@@ -16,7 +16,7 @@ type Taken = {
  * (each view's and each page player's) play on their own. Empty when the sheets play nothing by themselves.
  *
  * With `--log`, the moments on the log's own clock come from `logMoments` (one in each gap between the viewer's inputs, and one after the last
- * input once the page has settled), so every logged step meets a comparison.
+ * input once the page has settled). A log with more gaps than fit is thinned, and `thinned` says so.
  */
 export async function seekMoments(ctx: GateCtx): Promise<number[]> {
   if (ctx.seekMs !== null) return [ctx.seekMs];
@@ -30,11 +30,30 @@ export async function seekMoments(ctx: GateCtx): Promise<number[]> {
       const settle = Math.max(0, ...momentsOf([...s.views.filter((v) => ctx.wants(v.id)).map((v) => v.sheet), ...s.players] as never));
       return logMoments(ctx.log, settle);
     }
-    const s = await readState(h);
+    const s = await readLoaded(h);
     return momentsOf([...s.views.map((v) => v.sheet), ...s.players] as never);
   } finally {
     await h.close();
   }
+}
+
+/** The answer of a seek check on a page whose sheets play nothing by themselves: n/a, for the views it lists at load. */
+export async function noMoments(ctx: GateCtx): Promise<SubjectFinding> {
+  const h = await ctx.open();
+  try {
+    const none = Object.fromEntries((await readLoaded(h)).views.map((v) => [v.id, "no beat of its sheet plays on its own"]));
+    return { failures: [], tested: [], none, na: "no beat of the page's cue sheets plays on its own, so there is no moment to seek to (pass --seek-ms to name one)" };
+  } finally {
+    await h.close();
+  }
+}
+
+/** What the thinning of a long log's moments left out (`logMoments`), as the gate's `untested` phrase. Empty when nothing was. */
+export function thinned(ctx: GateCtx): string[] {
+  if (ctx.seekMs !== null || !ctx.log) return [];
+  const gaps = gapsOf(ctx.log).length;
+  const left = gaps - (MAX_LOG_MOMENTS - 1);
+  return left > 0 ? [`${left} of the log's ${gaps} gaps between inputs (at most ${MAX_LOG_MOMENTS} moments are sought; --seek-ms names another)`] : [];
 }
 
 /**
@@ -138,15 +157,15 @@ async function twice(ctx: GateCtx, ms: number, tested: Set<string>): Promise<str
  */
 export const check: Check = {
   name: "seek-twice",
-  perView: true,
+  subject: "view",
   async run(ctx) {
     const moments = await seekMoments(ctx);
-    if (moments.length === 0) return { failures: [], tested: [], na: "no beat of the page's cue sheets plays on its own, so there is no moment to seek to (pass --seek-ms to name one)" };
+    if (moments.length === 0) return noMoments(ctx);
     const tested = new Set<string>();
     for (const ms of moments) {
       const failures = await twice(ctx, ms, tested);
       if (failures.length > 0) return { failures, tested: [...tested] };
     }
-    return { failures: [], tested: [...tested] };
+    return { failures: [], tested: [...tested], untested: thinned(ctx) };
   },
 };

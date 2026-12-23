@@ -45,23 +45,24 @@ import { SCROLL_SETTLE, movingOver, watchWake } from "./idle.js";
 import { createHandoffs } from "./handoff.js";
 import { readTarget } from "./readback.js";
 import { createGovernor } from "./governor.js";
-import { createMoveGovernor } from "./move-governor.js";
-import { PARK_SCREENS, WARM_DT, isFar, isNear, warm } from "./warm.js";
+import { freshFrameMemory, freshViewMemory } from "./frame-memory.js";
+import type { ViewMemory } from "./frame-memory.js";
+import { PARK_SCREENS, WARM_DT, isFar, isNear, isSoftware, warm } from "./warm.js";
 import { createSampler } from "../probe/sampler.js";
 import { installHooks, readFlags } from "./hooks.js";
 import type { SeekState } from "./hooks.js";
 import { createInputLog, logNavigation } from "./input-log.js";
 import type { InputEvent } from "./input-log.js";
 import { createRandom, seedOf } from "./random.js";
-import { gridSteps, placeBeat, seek, seekEndScroll } from "./seek.js";
+import { fedAt, gridSteps, placeBeat, seek, seekEndScroll } from "./seek.js";
 import type { SeekHost } from "./seek.js";
 import { createPending } from "./pending.js";
 import { createFilmRun } from "./film-run.js";
 import type { FilmHandle, FilmOpts, FilmRun } from "./film-run.js";
 import type { FilmState } from "./film.js";
 import { createNoGlStage } from "./no-gl.js";
-import { checkGrainDepth, clampSide, detectCaps, makeTarget, pixelRatioFor, sceneRatioFor, snappedSide, viewFormat } from "./targets.js";
-import type { TargetCaps } from "./targets.js";
+import { checkGrainDepth, detectCaps, gridFor, makeTarget, pixelRatioFor, sceneRatioFor, snappedSide, viewFormat } from "./targets.js";
+import type { Grid, TargetCaps } from "./targets.js";
 import { makeViewCamera, readCamera } from "./camera.js";
 import type { ViewCamera } from "./camera.js";
 import { createGuestLayer, paintHost } from "../guests/paint-host.js";
@@ -113,13 +114,11 @@ export type Stage = {
    */
   setFlag(name: string, v: boolean): void;
   /**
-   * Calls `fn(v, at)` each time flag `name` changes: when the page sets it, when a seek replays a logged `flag` event, and when a seek puts it back
-   * to the value it had before it was first set. `at` is the page time (s) the set is logged at: the page clock's time for a page's set, the
-   * logged event's own time for a replayed one, so a listener sees the same time live and replayed. A set that is not logged passes none: a
-   * seek's put-back, and a derived set (inside a frame or a flag or value listener), whose replay runs at the fed step's start, not at live
-   * play's time. Navigation and flags set inside `fn` are not logged: the replay makes them again. Returns the function that removes the listener.
+   * Calls `fn(v)` each time flag `name` changes: when the page sets it, when a seek replays a logged `flag` event, and when a seek puts it back
+   * to the value it had before it was first set. Act on it at once: the gate's live play and a seek step alike, so a change lands on the same step
+   * in both. Navigation and flags set inside `fn` are not logged: the replay makes them again. Returns the function that removes the listener.
    */
-  onFlag(name: string, fn: (v: boolean, at?: number) => void): () => void;
+  onFlag(name: string, fn: (v: boolean) => void): () => void;
   /**
    * The loss signal: calls `fn(true)` when the stage's WebGL context is lost (the stage stops stepping) and `fn(false)` when it is restored (it
    * steps and draws again). Page code that leans on the stage's frames (a film whose desk is a view) decides what a viewer sees while it is lost;
@@ -204,14 +203,15 @@ export type Stage = {
 export type StageOptions = {
   stock?: Stock;
   headless?: boolean;
-  /** The smallest render scale the resolution governor may step down to (`createGovernor`). Default: all its scales, down to 0.58. */
+  /**
+   * The smallest render scale the governor may step down to when a moving picture runs slow on average (over 21 ms for 1.2 s of moving frames).
+   * Default 0.58; 1 turns that step off. A still picture always draws at full size: a view moves on a frame its scene answered neither `same` nor
+   * `rest`, and while a hand-off runs.
+   */
   minScale?: number;
   /**
-   * The smallest render scale a frame where a view moves may draw at (`createMoveGovernor`), in (0, 1]. A view moves on a frame its scene
-   * answered neither `same` nor `rest`, and while a hand-off runs. The move governor steps the scale down when move frames miss their beat and
-   * back up between moves; the first frame after a move draws at the still scale again, so a still picture never changes. Left out (or 1),
-   * every frame draws at the still scale, as before. Only for scenes that answer `same` or `rest` when nothing settles: a scene that never
-   * does would draw every frame at the move scale.
+   * Lets the governor step down at once when a move misses frames (two in a row over 20 ms), to this scale at the lowest, in (0, 1]: for a camera
+   * glide that must stay smooth from its first frames. Left out or 1: only the slower average rule (`minScale`) steps down.
    */
   moveScale?: number;
   /**
@@ -249,6 +249,8 @@ export type StageOptions = {
  * The default margin, CSS px: the largest `maxScrollStep` seen in two hand flicks on a phone, 240 and 234 px. No headroom is added on top of the measure.
  */
 const DEFAULT_MARGIN = 240;
+/** Rounding noise in a sum of steps, seconds: under it two times are one grid step. */
+const GRID_EPS = 1e-9;
 
 
 /**
@@ -289,6 +291,10 @@ function viewOrder(a: { id: string; el: Element }, b: { id: string; el: Element 
 
 /** Side of a parked view's target, pixels: a parked view's target shrinks to 2 x 2 pixels. */
 const PARKED_SIDE = 2;
+/** The target a scene's warm moments draw into before its first picture. A program does not depend on the size, so it is small. */
+const MOMENT_SIZE = { w: 64, h: 40 };
+/** How many late builds `state().lateBuilds` keeps: enough to name the places, not a log. */
+const LATE_KEPT = 40;
 
 type Status = "loading" | "ready" | "failed";
 
@@ -314,22 +320,11 @@ type View = {
   target: THREE.WebGLRenderTarget | null;
   side: Set<Target>;
   cut: Cutout | null;
-  /** The cutout box composited this frame. */
-  box: Box | null;
-  /** On screen this frame: not hidden, and the box (inside its clip) meets the drawn band (the window and the margin above and below it). */
-  drawn: boolean;
-  /** In the window itself this frame, not only in the margin band above or below it. */
-  inWindow: boolean;
+  /** What the last frame left for the next one (`frame-memory.ts`). A seek starts it afresh. */
+  mem: ViewMemory;
   /** The target holds no picture of the scene: just made, resized or brought back from parking (its contents are lost), or the scene rebuilt. */
   blank: boolean;
   mode: string;
-  needsRender: boolean;
-  /** The page time (s) of the first update in the unbroken run of updates that answered `same` or `rest`; null when the last update answered neither. */
-  restSince: number | null;
-  /** The scene's last `update` answered `same`: its picture holds still (the stage may sleep). `rest` is not enough: it moves on its clock. */
-  same: boolean;
-  /** The scene's last `update` answered `rest`: only motion on its own clock is left. The grain may hold (`SceneDef.restGrain`); the stage stays awake. */
-  rest: boolean;
   /** Stops watching the placeholder's size (`WakeWatch.observe`). */
   offResize: () => void;
   parked: boolean;
@@ -340,10 +335,10 @@ type View = {
   /** What the scene set with `s.grade`, over the default. */
   grade: Grade;
   finish: Finish;
-  /** The beat clock already took this frame's step in frame step 2 (so a binding sees the same value the scene will). */
-  stepped: boolean;
   /** Warm-up: not started, running, or done. A view warms once per build. */
   warm: "none" | "running" | "done";
+  /** The scene's own moments (`SceneInstance.warm`): still to be drawn, or settled (drawn, or a film or a picture came first). Per build. */
+  moments: "owed" | "settled";
   /** Ends a running warm-up at once and puts the scene's state back. Null when none runs. */
   stopWarm: (() => void) | null;
   /** The entry transition the view declared, for warm-up. */
@@ -445,21 +440,14 @@ export function createStage(opts: StageOptions = {}): Stage {
   const caps: TargetCaps = detectCaps(renderer);
   const compositor = createCompositor();
   let finish = createFinish(renderer, { float: caps.float });
-  /** The frame index: the grain's and the dither's seed. */
-  let frameIndex = 0;
   const scheduler = opts.scheduler ?? createScheduler(opts);
-  const governor = createGovernor(opts.minScale === undefined ? {} : { minScale: opts.minScale });
-  // The move governor (`moveScale`): null when the page left it out or gave 1. `moved`: a view moved in the last frame drawn; `inMove`: the
-  // frames since the first such frame, until a frame where none moved.
-  const moveGov = opts.moveScale === undefined || opts.moveScale === 1 ? null : createMoveGovernor({ minScale: opts.moveScale });
-  let moved = false;
-  let inMove = false;
+  /** What the last frame left for the next one. A seek replaces it whole (`resetForSeek`). */
+  let mem = freshFrameMemory(typeof window !== "undefined" ? window.scrollY : 0);
+  const governor = createGovernor({ ...(opts.minScale !== undefined && { minScale: opts.minScale }), ...(opts.moveScale !== undefined && { moveScale: opts.moveScale }) });
   /** The render scale the frame target and view targets were last sized for. The canvas keeps its full size. */
   let frameScale = 1;
   /** The shadow-map types scenes have set so far (read before the guard puts the stage's own back), for warm-up. */
   const seenShadows = new Set<THREE.ShadowMapType>();
-  /** The scroll position the last frame read, to guess where the boxes are before they are read. */
-  let scrollAt = typeof window !== "undefined" ? window.scrollY : 0;
   const clock = createPageClock();
   const views = new Map<string, View>();
   /**
@@ -529,6 +517,11 @@ export function createStage(opts: StageOptions = {}): Stage {
   let reduced = isReduced();
   /** The film (`Stage.film`), or null for a stage that never made one: every film branch below starts with this check. */
   let filmRun: FilmRun | null = null;
+  /** Programs built in live frames after a picture had shown (`state().lateBuilds`). */
+  const lateBuilds: { t: number; programs: number; views: string[]; ms: number | null }[] = [];
+  const programCount = (): number => renderer.info.programs?.length ?? 0;
+  /** Software drawing (SwiftShader, llvmpipe): a whole scene's moments take tens of seconds there, so nothing is drawn ahead of the first picture. */
+  const software = isSoftware(renderer);
   /** The film view drew in the frame that ran last (a warm-up frame is counted only when it did). */
   let filmDrew = false;
   /** The film view whose hand-off run the hand-offs were asked to draw this frame: it counts as drawn only once the run's render is through. */
@@ -541,7 +534,7 @@ export function createStage(opts: StageOptions = {}): Stage {
     if (r) filmRun?.off("reduced motion");
     scheduler.setFlag("reduced", r);
     // Every scene draws again, so the end state shows at once.
-    for (const v of views.values()) v.needsRender = true;
+    for (const v of views.values()) v.mem.needsRender = true;
     rouse();
   });
 
@@ -551,11 +544,12 @@ export function createStage(opts: StageOptions = {}): Stage {
   /** The margin passed the bound at a later window size; the error is logged once. */
   let overBound = false;
   let ratio = 1;
+  /** The canvas, the frame target and how a CSS box lands on them, all in whole pixels. Made in `fit` only. */
+  let grid: Grid = gridFor(1, 1, margin, 1, 1, caps);
   /** The device's own buffer px per CSS px (`devicePixelRatio`), read at each `fit`: `ctx.pixelRatio()` of a scene that declares `maxRatio` caps it. */
   let deviceRatio = 1;
   let lost = false;
   let disposed = false;
-  let last: number | undefined;
   let raf = 0;
   /**
    * Asleep: the last live frame found the page quiet (`quiet`), so the loop asked for no next frame. Anything that can change the picture wakes it
@@ -579,6 +573,13 @@ export function createStage(opts: StageOptions = {}): Stage {
     const w = wallNow();
     if (w <= idleFrom) return;
     // A clock that follows a film's resting video stands where the video stands; the wall time still counts as slept, so the frame back is no gap.
+    if (holdLive) {
+      // Step by step, so the sum is the one a seek's steps make; what is left over waits.
+      let left = (w - idleFrom) / 1000;
+      for (; left >= STEP - GRID_EPS; left -= STEP) if (!clock.following) clock.set(clock.t + STEP);
+      idleFrom = w - Math.max(0, left) * 1000;
+      return;
+    }
     if (!clock.following) clock.set(clock.t + (w - idleFrom) / 1000);
     idleFrom = w;
   }
@@ -588,7 +589,7 @@ export function createStage(opts: StageOptions = {}): Stage {
     catchUp();
     asleep = false;
     // The next frame's length counts from where the clock caught up to; a hidden tab's frame back counts none.
-    last = idleFrom ?? undefined;
+    mem.last = idleFrom ?? undefined;
     idleFrom = null;
     raf = kitFrame(loop); // motion-kit:clock
   }
@@ -596,10 +597,12 @@ export function createStage(opts: StageOptions = {}): Stage {
   let halted = false;
   /** The pending barrier (Stage.pending). A hidden tab draws no frames, so a replay held there waits until the tab is shown. */
   const pendingWork = createPending({ frame: (cb) => void kitFrame(cb) });
-  /** Under the `hold` test hook (the gate's log feed): the live loop holds the page clock while work is pending. Live play never sets it. */
+  /**
+   * Under the `hold` test hook (the gate's log feed): the live loop holds the page clock while work is pending, and runs in whole 1/60 s steps
+   * (`heldSteps`), as a seek does. So every input it logs falls on a step's start, and a seek replays the run it recorded step for step, on a screen of
+   * any refresh rate and on frames of uneven length. Live play never sets it.
+   */
   let holdLive = false;
-  /** The cut-off wall time (ms) the next frame's players hear (`PlayerHooks.step`'s `gapMs`): a live frame's own, or the logged gaps a seek fed. */
-  let frameGap = 0;
   /** True after the tab was hidden or the context lost: the next live frame's length is that pause, not a stall, so it gives no gap. */
   let noGap = false;
   /** Each seek's number: a seek held at the barrier ends when a later one has started. */
@@ -627,12 +630,11 @@ export function createStage(opts: StageOptions = {}): Stage {
    * it, goes through `setFlag` and is logged as a flag, and a seeked page's own sets are ignored (`ownAfterSeek`).
    */
   const inputFlags = new Set<string>();
-  const flagSubs = new Map<string, Set<(v: boolean, at?: number) => void>>();
+  const flagSubs = new Map<string, Set<(v: boolean) => void>>();
   /**
-   * Sets flag `name` on the scheduler and, when it changed, calls its listeners (their navigation and flags are not logged) with `at`, the page
-   * time the set is logged at (none for a seek's put-back or a derived set: neither is logged).
+   * Sets flag `name` on the scheduler and, when it changed, calls its listeners (their navigation and flags are not logged).
    */
-  function applyFlag(name: string, v: boolean, at?: number): void {
+  function applyFlag(name: string, v: boolean): void {
     const was = flagNow.has(name) ? (flagNow.get(name) as boolean) : (scheduler.inspect().flags[name] ?? false);
     if (!flagStart.has(name)) flagStart.set(name, was);
     flagNow.set(name, v);
@@ -640,7 +642,7 @@ export function createStage(opts: StageOptions = {}): Stage {
     if (was === v) return;
     derived++;
     try {
-      for (const fn of [...(flagSubs.get(name) ?? [])]) fn(v, at);
+      for (const fn of [...(flagSubs.get(name) ?? [])]) fn(v);
     } finally {
       derived--;
     }
@@ -661,8 +663,7 @@ export function createStage(opts: StageOptions = {}): Stage {
     rouse();
     if (flags.stageTest && !replaying && derived === 0) inputFlags.add(name);
     note({ t: clock.t, kind: "flag", name, v });
-    // a derived set (inside a frame or a listener) is not logged, and a replay sets it at the fed step's start, not at live play's time: no time
-    applyFlag(name, v, derived === 0 ? clock.t : undefined);
+    applyFlag(name, v);
   }
 
   /** Named string values: as for flags, the value now, the value before the first set (a seek puts it back), the ones that are inputs, the listeners. */
@@ -693,61 +694,45 @@ export function createStage(opts: StageOptions = {}): Stage {
   // ---- size ----
 
   /**
-   * Matches the canvas to the window and the frame target to the canvas times the governor's scale. The canvas keeps its full size at
+   * Matches the canvas to the window and the frame target to the canvas times the governor's scale (`gridFor`). The canvas keeps its full size at
    * every scale; the finishing pass reads the (smaller) frame by uv, and the bloom pyramid, built from the frame, shrinks with it.
    */
-  /** The scale this frame draws at: the governor's, or lower while a view moves (`moveScale`). */
-  function drawScale(): number {
-    return moveGov && inMove ? Math.min(governor.scale, moveGov.scale) : governor.scale;
-  }
-
   function fit(): void {
     const w = Math.max(1, document.documentElement.clientWidth || innerWidth);
     const h = windowHeight();
     // The canvas is the window plus the margin above and below it. The ratio is the device's own at every window size (`pixelRatioFor`).
-    const ch = h + 2 * margin;
     // The GPU's largest side holds the canvas too: a drawing buffer past it would be shrunk by the browser.
     const dpr = window.devicePixelRatio || 1;
     deviceRatio = dpr;
-    const pr = pixelRatioFor(w, h, dpr, { side: caps.maxSize, canvasHeight: ch });
+    const pr = pixelRatioFor(w, h, dpr, { side: caps.maxSize, canvasHeight: h + 2 * margin });
     const resized = !(frameTarget && w === win.w && h === win.h && pr === ratio);
-    const scale = drawScale();
+    const scale = governor.scale;
     const rescaled = scale !== frameScale;
     if (!resized && !rescaled) return;
     if (resized) {
       win = { w, h };
       ratio = pr;
       bans.own.setPixelRatio(pr);
-      bans.own.setSize(w, ch, false);
       // The window shrank under the margin's bound after the stage was made: the same stage error, once; the drawn band is held to the bound.
       if (hasHeight(h) && margin > PARK_SCREENS * h && !overBound) {
         overBound = true;
         console.error(`stage-kit: margin ${margin} px is more than ${PARK_SCREENS} window heights (${PARK_SCREENS * h} px) at this window size; views are drawn only within ${PARK_SCREENS} heights`);
       }
-      canvas.style.width = `${w}px`;
-      canvas.style.height = `${ch}px`;
-      baseline = snapshotRenderer(renderer);
     }
     frameScale = scale;
-    const bw = canvas.width * frameScale;
-    const bh = canvas.height * frameScale;
-    if (!frameTarget) frameTarget = makeTarget(bw, bh, caps, { depth: false, samples: 0 });
-    else frameTarget.setSize(clampSide(bw, caps), clampSide(bh, caps));
+    grid = gridFor(w, h, margin, pr, scale, caps);
+    if (resized) {
+      bans.own.setSize(grid.css.w, grid.css.h, false);
+      canvas.style.width = `${grid.css.w}px`;
+      canvas.style.height = `${grid.css.h}px`;
+      baseline = snapshotRenderer(renderer);
+    }
+    if (!frameTarget) frameTarget = makeTarget(grid.frame.w, grid.frame.h, caps, { depth: false, samples: 0 });
+    else frameTarget.setSize(grid.frame.w, grid.frame.h);
   }
 
   // ---- the riding canvas ----
 
-  /** The scroll position step 3 read the boxes at, x and y. The canvas is placed for exactly this position. */
-  let readAt = { x: 0, y: 0 };
-  /** The page time of the last frame whose step 3 read a scroll position other than the frame before's; -Infinity before any scroll. */
-  let scrolledAt = -Infinity;
-  /**
-   * Seconds of frames run while a film's video held the page clock still (`PageClock.follow` on a paused video): added to the page time a scroll settles
-   * by, so a scroll over a parked film settles and the stage can sleep. 0 on a page with no film, where the scroll settles by the page clock alone.
-   */
-  let heldStill = 0;
-  /** The page clock at the last frame (for `heldStill`). */
-  let lastClockT = 0;
   /** How far the shell may reach, document CSS px: the root's box and every view's seen box, at least the window. Read in step 3. */
   let reach = { w: 1, h: 1 };
   /** The last values written, so a still page writes no style. */
@@ -755,13 +740,13 @@ export function createStage(opts: StageOptions = {}): Stage {
   let placedAt = "";
 
   /**
-   * A window box in the canvas's coordinates: the canvas starts `margin` above the window. The one place the offset is added; the composite
+   * A window box in the canvas's coordinates: the canvas starts `grid.lead` (the margin, on a whole pixel) above the window. The one place the offset is added; the composite
    * and the finishing pass both take boxes through it, and every box the stage reports stays in window coordinates.
    */
   /** The margin of the drawn band: the margin, held to PARK_SCREENS window heights (see `fit`). */
   const bandMargin = (): number => Math.min(margin, PARK_SCREENS * win.h);
 
-  const toCanvas = (b: Box): Box => ({ x: b.x, y: b.y + margin, w: b.w, h: b.h });
+  const toCanvas = (b: Box): Box => ({ x: b.x, y: b.y + grid.lead, w: b.w, h: b.h });
   const cutToCanvas = (c: Cutout): Cutout => ({ ...c, box: toCanvas(c.box), clip: c.clip ? toCanvas(c.clip) : null });
 
   /**
@@ -776,7 +761,7 @@ export function createStage(opts: StageOptions = {}): Stage {
       shell.style.width = `${Math.floor(reach.w)}px`;
       shell.style.height = `${Math.floor(reach.h)}px`;
     }
-    const at = `translate(${readAt.x}px, ${readAt.y - margin}px)`;
+    const at = `translate(${mem.readAt.x}px, ${mem.readAt.y - grid.lead}px)`;
     if (at !== placedAt) {
       placedAt = at;
       canvas.style.transform = at;
@@ -943,10 +928,11 @@ export function createStage(opts: StageOptions = {}): Stage {
   function adopt(v: View, inst: SceneInstance): void {
     v.instance = inst;
     v.status = "ready";
-    v.needsRender = true;
+    v.mem.needsRender = true;
     v.blank = true;
     v.sized = null;
     v.warm = "none";
+    v.moments = "owed";
     v.rendered = false;
     wake(v.id);
   }
@@ -1043,29 +1029,38 @@ export function createStage(opts: StageOptions = {}): Stage {
     return { texture: tex, near: cam.near, far: cam.far, grain: g };
   }
 
+  /** The size in whole pixels a view's box lands on in the frame target, and a new target of that size in the view's format. */
+  function viewTarget(v: View, box: Box): { w: number; h: number; make: () => THREE.WebGLRenderTarget } {
+    // in canvas coordinates, where the compositor's `texelBox` snaps the same box: the canvas starts above the window
+    const cb = toCanvas(box);
+    const w = snappedSide(cb.x, cb.w, grid.sx, caps);
+    const h = snappedSide(cb.y, cb.h, grid.sy, caps);
+    const make = (): THREE.WebGLRenderTarget => {
+      const f = viewFormat(caps, v.def.resample);
+      return makeTarget(w, h, f.caps, { owner: v.id, samples: v.def.samples, depth: f.depth, depthTexture: v.def.grainDepth !== undefined });
+    };
+    return { w, h, make };
+  }
+
   /** Allocates or resizes a view's target to its box. Frees it for a box with no area. */
   function ensureTarget(v: View, box: Box): void {
     if (!(box.w > 0 && box.h > 0)) {
       freeMainTarget(v);
       return;
     }
-    // in canvas coordinates, where the compositor's `texelBox` snaps the same box: the canvas starts `margin` above the window
-    const cb = toCanvas(box);
-    const w = snappedSide(cb.x, cb.w, ratio * frameScale, caps);
-    const h = snappedSide(cb.y, cb.h, ratio * frameScale, caps);
+    const { w, h, make } = viewTarget(v, box);
     if (!v.target) {
-      const f = viewFormat(caps, v.def.resample);
-      v.target = makeTarget(w, h, f.caps, { owner: v.id, samples: v.def.samples, depth: f.depth, depthTexture: v.def.grainDepth !== undefined });
-      v.needsRender = true;
+      v.target = make();
+      v.mem.needsRender = true;
       v.blank = true;
     } else if (v.target.width !== w || v.target.height !== h) {
       v.target.setSize(w, h);
-      v.needsRender = true;
+      v.mem.needsRender = true;
       v.blank = true;
     }
     if (v.parked) {
       v.parked = false;
-      v.needsRender = true;
+      v.mem.needsRender = true;
       v.blank = true;
     }
   }
@@ -1077,20 +1072,51 @@ export function createStage(opts: StageOptions = {}): Stage {
     if (lt && (lt.width !== PARKED_SIDE || lt.height !== PARKED_SIDE)) lt.setSize(PARKED_SIDE, PARKED_SIDE);
   }
 
+  /** One guarded draw per moment `scene` lists, into `target()`. */
+  function momentDraws(v: View, scene: SceneInstance, target: () => THREE.WebGLRenderTarget): (() => void)[] {
+    return (scene.warm ?? []).map((m) => () => guarded(v, "render", target(), () => m.draw(target())));
+  }
+
+  /**
+   * Draws every moment still owed by the scenes behind view `v`, all at once, just before its first live picture. A stall here is a longer wait for the
+   * first picture; the same programs built later would freeze a picture that already moves. A film's video covers the wait and its warm list the
+   * programs, so with a film nothing is drawn here, unless it goes off before live has shown.
+   */
+  function momentsFirst(v: View): void {
+    if (v.moments !== "owed" || !sched || replaying) return;
+    if (filmRun !== null && v.el === filmRun.el && filmRun.state() !== "off") {
+      // A frame of the film's own warm list is drawn behind the video; any other frame here is live's.
+      if (filmRun.warmAt() === null) v.moments = "settled";
+      return;
+    }
+    v.moments = "settled";
+    if (software) return;
+    const scenes = new Set<SceneInstance>([...(v.instance ? [v.instance] : []), ...handoffs.scenes(v.id)]);
+    if (![...scenes].some((sc) => sc.warm && sc.warm.length > 0)) return;
+    const small = makeTarget(MOMENT_SIZE.w, MOMENT_SIZE.h, caps, { owner: v.id });
+    try {
+      for (const sc of scenes) {
+        const draws = momentDraws(v, sc, () => small);
+        for (const draw of draws) draw();
+        if (draws.length > 0) guarded(v, "update", null, () => sc.reset?.());
+      }
+    } finally {
+      small.dispose();
+    }
+  }
+
   /** Starts warm-up for a view that came within one screen, once, when the scheduler admits a build for it. Each draw waits while the build is denied. */
   function maybeWarm(v: View): void {
-    if (v.warm !== "none" || v.status !== "ready" || v.rendered || v.drawn || !v.instance || (handoffs.owns(v.id) && !v.arriving) || !v.cut) return;
+    if (v.warm !== "none" || v.status !== "ready" || v.rendered || v.mem.drawn || !v.instance || (handoffs.owns(v.id) && !v.arriving) || !v.cut) return;
     if (!scheduler.admits("build", v.id)) return;
     v.warm = "running";
+    v.moments = "settled";
     const gen = v.gen;
     const inst = v.instance;
     // Scratch targets are the size the view's own would be, so a draw costs what a live one does.
     const box = v.cut.box;
-    const cb = toCanvas(box);
-    const w = snappedSide(cb.x, cb.w, ratio * frameScale, caps);
-    const h = snappedSide(cb.y, cb.h, ratio * frameScale, caps);
-    const f = viewFormat(caps, v.def.resample);
-    const scratch = makeTarget(w, h, f.caps, { owner: v.id, samples: v.def.samples, depth: f.depth, depthTexture: v.def.grainDepth !== undefined });
+    const { w, h, make } = viewTarget(v, box);
+    const scratch = make();
     const sides: THREE.WebGLRenderTarget[] = [];
     let cancelled = false;
     let drew = 0;
@@ -1101,7 +1127,7 @@ export function createStage(opts: StageOptions = {}): Stage {
      * run already owns it: such a run waits at p 0 until the view comes in (it steps only a view that is ready and updating), so it has drawn nothing yet.
      */
     const live = (): boolean =>
-      !cancelled && !halted && !disposed && !v.disposed && v.gen === gen && v.instance === inst && v.status === "ready" && !v.drawn && !v.rendered && (!handoffs.owns(v.id) || arriving !== null);
+      !cancelled && !halted && !disposed && !v.disposed && v.gen === gen && v.instance === inst && v.status === "ready" && !v.mem.drawn && !v.rendered && (!handoffs.owns(v.id) || arriving !== null);
     /** Puts the scene back as `create` left it, and has it size itself again on its first real frame. */
     const finish = (): void => {
       if (finished) return;
@@ -1153,6 +1179,7 @@ export function createStage(opts: StageOptions = {}): Stage {
         drew++;
         draw(inst, scratch, frameState(v, WARM_DT, none, c), shadow);
       },
+      momentDraws: () => momentDraws(v, inst, () => scratch).map((one) => () => (drew++, one())),
       arrivingDraws: (probes) => {
         if (!arriving) return [];
         const a = makeTarget(w, h, caps, { owner: v.id });
@@ -1221,6 +1248,16 @@ export function createStage(opts: StageOptions = {}): Stage {
     };
   }
 
+  /**
+   * Keeps the word of a view's picture on itself: its scene's last `update` answer, or its hand-off's. `same` or `rest` extend the rest that began at
+   * `restSince`; any other answer (or none) ends it. The one place it is written: sleep, the grain, the governor and the gate read it from `mem`.
+   */
+  function answered(v: View, r: { same?: boolean; rest?: boolean } | null | void): void {
+    v.mem.same = !!r && r.same === true;
+    v.mem.rest = !!r && r.rest === true;
+    v.mem.restSince = v.mem.same || v.mem.rest ? (v.mem.restSince ?? clock.t) : null;
+  }
+
   // ---- hand-offs (the logic is in handoff.ts) ----
 
   /** The view whose hand-off run the hand-offs are stepping now (they ask `view` first), so `now` can tell the film view's run from another's. */
@@ -1264,9 +1301,13 @@ export function createStage(opts: StageOptions = {}): Stage {
       if (v) v.grade = grade;
     },
     advance: (id) => views.get(id)?.clock.advance(),
+    answered(id, r) {
+      const v = views.get(id);
+      if (v) answered(v, r);
+    },
     redraw(id) {
       const v = views.get(id);
-      if (v) v.needsRender = true;
+      if (v) v.mem.needsRender = true;
     },
     // A film's warm-up draws the film view's run at the warm moment; another view's run reads the page clock.
     now: () => (filmRun !== null && handoffViewId !== null && views.get(handoffViewId)?.el === filmRun.el ? (filmRun.warmAt() ?? clock.t) : clock.t),
@@ -1275,8 +1316,10 @@ export function createStage(opts: StageOptions = {}): Stage {
   // ---- the frame ----
 
   function tick(now: number): void {
-    const real = last === undefined ? 0 : (now - last) / 1000; // motion-kit:clock
-    last = now; // motion-kit:clock
+    const real = mem.last === undefined ? 0 : (now - mem.last) / 1000; // motion-kit:clock
+    mem.last = now; // motion-kit:clock
+    const late = lateBuilds.at(-1);
+    if (late && late.ms === null) late.ms = real * 1000;
     // A stall the cap cuts (PlayerHooks.step's gapMs): logged at the page time the frame starts at, so a seek feeds it before that frame's step.
     const gap = noGap || tabHidden() || real <= MAX_DT ? 0 : (real - MAX_DT) * 1000;
     // This frame spans a hidden tab or a lost context: a pause, not a slow frame.
@@ -1284,25 +1327,50 @@ export function createStage(opts: StageOptions = {}): Stage {
     // A frame a hidden tab still runs keeps the mark: the frame after it shows is the one that spans the pause.
     if (!tabHidden()) noGap = false;
     if (gap > 0) note({ t: clock.t, kind: "gap", ms: gap });
-    frameGap = gap;
+    mem.frameGap = gap;
     liveFrames++;
     if (filmRun !== null && filmRun.drives()) {
       // A film's frames: the video shows, or live is on and the watch reads its length (film-run.ts).
       filmRun.tick(now, real, spanned);
       // While the video plays the loop stays awake; once it rests (ended, or parked and paused) the frame's own `quiet` decides, as on a page with no film.
       if (filmRun.state() !== "live" && !filmRun.resting()) quietLive = false;
-    } else commit(() => frame(real, true));
+    } else if (holdLive) heldSteps(Math.min(real, MAX_DT));
+    else commit(() => frame(real, true));
     // The frame's own DOM writes (bindings, the canvas's place, React's commit) are not a change from outside: they wake nothing.
     wakeWatch.drop();
+  }
+
+  /**
+   * The live frame under the `hold` test hook: the whole 1/60 s steps that `real` seconds and what was left over make, each a frame of its own.
+   * The first one after the hook came on may be shorter: it brings the clock onto the grid a seek's steps stand on. A screen faster than 60 Hz has
+   * frames with no step in them, which run nothing.
+   */
+  function heldSteps(real: number): void {
+    mem.owed += real;
+    // No step, no frame: a frame that ran none has not found the page quiet.
+    quietLive = false;
+    const short = fedAt(clock.t) - clock.t;
+    if (short > GRID_EPS) {
+      if (mem.owed < short - GRID_EPS) return;
+      mem.owed -= short;
+      commit(() => frame(short, true));
+    }
+    for (; mem.owed >= STEP - GRID_EPS; mem.owed -= STEP) commit(() => frame(STEP, true));
   }
 
   /** One frame. A seek runs this with a fixed `real` and `draw` false until its last step: the steps update and draw nothing. What the page logs inside it is derived, not an input. */
   function frame(real: number, draw: boolean): void {
     derived++;
+    const shown = [...views.values()].some((v) => v.rendered);
+    const before = programCount();
     try {
       frameBody(real, draw);
     } finally {
       derived--;
+      const n = programCount() - before;
+      if (n > 0 && draw && shown && sched && !replaying && filmRun?.warmAt() == null && lateBuilds.length < LATE_KEPT) {
+        lateBuilds.push({ t: clock.t, programs: n, views: [...views.values()].filter((v) => ran.has(v.id) || handoffs.owns(v.id)).map((v) => v.id), ms: null });
+      }
     }
   }
 
@@ -1310,41 +1378,26 @@ export function createStage(opts: StageOptions = {}): Stage {
     orderViews();
     // 1. Advance the page clock.
     const dt = clock.advance(real);
-    if (clock.following && clock.t === lastClockT) heldStill += dt;
-    lastClockT = clock.t;
+    if (clock.following && clock.t === mem.lastClockT) mem.heldStill += dt;
+    mem.lastClockT = clock.t;
     // Under reduced motion the grain and dither seed holds, so a still picture stays still once a beat lands (the grain
     // would otherwise re-randomise every frame under reduced motion). A live frame that finds the page quiet puts it back before the
     // finishing pass (step 8), so a still page keeps one grain, and a frame a wake runs with nothing changed draws the same picture again.
     // A live frame where nothing but ambient motion runs (every view answered `same` or `rest`, `quiet(scrolling, true)`) puts it back too:
     // a slow loop on a still picture keeps one grain, so the still parts do not shimmer. A seek's replay never holds: its seed is the clock's.
-    const seedBefore = frameIndex;
-    if (!reduced) frameIndex++;
+    const seedBefore = mem.frameIndex;
+    if (!reduced) mem.frameIndex++;
     checkOutside();
-    // The governor reads the length of live frames only: not a seek's fixed steps, and never a hidden tab (its first frame back is over 200 ms
-    // and the governor drops it). A hand-off in flight is not sampled either. The scale it returns applies from this frame's `fit`.
-    // Under reduced motion it holds its level: nothing moves, so a lower scale protects no motion and only re-renders a still picture blurrier
-    // (a reduced-motion view once resampled twice on slow frames).
+    // The governor reads live frames in which a view moves: never a still picture, a seek's fixed steps, a hidden tab, or a page under reduced
+    // motion (nothing moves there, so a lower scale protects no motion). Its scale applies from this frame's `fit`, and is 1 while nothing moves.
     const liveFrame = sched && draw && !replaying && !tabHidden() && !reduced && filmRun?.warmAt() == null;
-    if (liveFrame) governor.sample(real * 1000, handoffs.state().some((h) => h.active));
-    // The move governor reads the same live frames. A move's first frame was drawn at the still scale and its length includes any sleep
-    // before it, so only the frames after it are sampled.
-    if (moveGov) {
-      const now = liveFrame && moved;
-      if (now && !inMove) {
-        inMove = true;
-        moveGov.begin();
-      } else if (now) moveGov.sample(real * 1000);
-      else if (inMove) {
-        inMove = false;
-        moveGov.end();
-      }
-    }
+    governor.frame(real * 1000, liveFrame && mem.moved, handoffs.state().some((h) => h.active));
     fit();
     // 2. Page bindings. A beat clock steps here (a view that updated last frame, and every player), so a binding writes the value
     // the scene reads in step 5. Reduced motion puts every beat clock at its end first.
     // A player whose id a hold names waits (a section's hand while the film runs); one no hold names steps as before.
-    const gapMs = frameGap;
-    frameGap = 0;
+    const gapMs = mem.frameGap;
+    mem.frameGap = 0;
     for (const [id, pc] of players) {
       if (!tabHidden() && !scheduler.isHeld(id)) {
         pc.step(dt);
@@ -1356,20 +1409,20 @@ export function createStage(opts: StageOptions = {}): Stage {
     // flags (hidden tab, holds, user flags, reduced, the far set) and LAST frame's boxes (`drawn`). Step 4 stays authoritative. A
     // change that only a box makes (a view scrolling on or off screen) costs one frame: the view then steps in step 5 (late) or not at all.
     const lastVisible = new Set<string>();
-    for (const v of views.values()) if (v.drawn) lastVisible.add(v.id);
+    for (const v of views.values()) if (v.mem.drawn) lastVisible.add(v.id);
     const provisional = new Map<string, string>();
     // The far set is a guess too: last frame's boxes moved by the scroll since, so a view flung far by a fast scroll parks before it steps.
     const guessFar = new Set<string>();
-    const scrolled = typeof window !== "undefined" ? window.scrollY - scrollAt : 0;
+    const scrolled = typeof window !== "undefined" ? window.scrollY - mem.scrollAt : 0;
     if (sched) {
       for (const v of views.values()) {
-        if (v.box && isFar({ ...v.box, y: v.box.y - scrolled }, win.h, bandMargin())) guessFar.add(v.id);
+        if (v.mem.box && isFar({ ...v.mem.box, y: v.mem.box.y - scrolled }, win.h, bandMargin())) guessFar.add(v.id);
       }
     }
     for (const d of scheduler.frame({ visible: lastVisible, far: guessFar, hidden: tabHidden(), reduced, order: [...views.keys()] })) provisional.set(d.id, d.mode);
     for (const v of views.values()) {
-      v.stepped = v.status === "ready" && v.target !== null && provisional.get(v.id) === "update";
-      if (v.stepped) v.clock.step(dt);
+      v.mem.stepped = v.status === "ready" && v.target !== null && provisional.get(v.id) === "update";
+      if (v.mem.stepped) v.clock.step(dt);
       if (reduced) v.clock.settle();
     }
     bindings.run((owner) => views.get(owner)?.clock ?? players.get(owner));
@@ -1379,18 +1432,18 @@ export function createStage(opts: StageOptions = {}): Stage {
     // 3. Read every view's box and styles, after the page's writes.
     const visible = new Set<string>();
     const far = new Set<string>();
-    scrollAt = typeof window !== "undefined" ? window.scrollY : 0;
+    mem.scrollAt = typeof window !== "undefined" ? window.scrollY : 0;
     const readX = typeof window !== "undefined" ? window.scrollX : 0;
     // The page is scrolling while a frame reads a new scroll position, and for SCROLL_SETTLE after the last one that did (step 5's margin draws).
-    const settleT = clock.t + heldStill;
-    if (readX !== readAt.x || scrollAt !== readAt.y) scrolledAt = settleT;
-    const scrolling = settleT - scrolledAt <= SCROLL_SETTLE;
-    readAt = { x: readX, y: scrollAt };
+    const settleT = clock.t + mem.heldStill;
+    if (readX !== mem.readAt.x || mem.scrollAt !== mem.readAt.y) mem.scrolledAt = settleT;
+    const scrolling = settleT - mem.scrolledAt <= SCROLL_SETTLE;
+    mem.readAt = { x: readX, y: mem.scrollAt };
     // The shell's reach, read in the same layout as the boxes: the root's box, at least the root's client area. Each view's seen box adds to it
     // below. The client area, not `win`: `win.h` may be `innerHeight`, which a scrollbar makes taller than the page can scroll.
     const de = document.documentElement;
     const root = de.getBoundingClientRect();
-    reach = { w: Math.max(de.clientWidth, root.right + readAt.x), h: Math.max(de.clientHeight, root.bottom + readAt.y) };
+    reach = { w: Math.max(de.clientWidth, root.right + mem.readAt.x), h: Math.max(de.clientHeight, root.bottom + mem.readAt.y) };
     /** The window and the margin above and below it, in window coordinates: what the canvas draws. */
     const reachM = bandMargin();
     const band = { x: 0, y: -reachM, w: win.w, h: win.h + 2 * reachM };
@@ -1402,27 +1455,27 @@ export function createStage(opts: StageOptions = {}): Stage {
         continue;
       }
       v.cut = cut;
-      v.box = cut.box;
+      v.mem.box = cut.box;
       const seen = cut.clip ? intersect(cut.box, cut.clip) : cut.box;
       // A view's seen box lies inside the page's scroll size (the placeholder and its clips take part in it), so the shell may reach it.
       // A view under a `position: fixed` ancestor moves with the window and takes no part in the page's scroll size: it is left out.
       if (!cut.hidden && !cut.fixed && seen.w > 0 && seen.h > 0) {
-        reach.w = Math.max(reach.w, seen.x + seen.w + readAt.x);
-        reach.h = Math.max(reach.h, seen.y + seen.h + readAt.y);
+        reach.w = Math.max(reach.w, seen.x + seen.w + mem.readAt.x);
+        reach.h = Math.max(reach.h, seen.y + seen.h + mem.readAt.y);
       }
-      v.drawn = !cut.hidden && area(intersect(seen, band)) > 0;
-      v.inWindow = !cut.hidden && area(intersect(seen, { x: 0, y: 0, w: win.w, h: win.h })) > 0;
-      scheduler.setOn(v.id, v.drawn);
-      if (v.drawn) visible.add(v.id);
+      v.mem.drawn = !cut.hidden && area(intersect(seen, band)) > 0;
+      v.mem.inWindow = !cut.hidden && area(intersect(seen, { x: 0, y: 0, w: win.w, h: win.h })) > 0;
+      scheduler.setOn(v.id, v.mem.drawn);
+      if (v.mem.drawn) visible.add(v.id);
       if (!(cut.box.w > 0 && cut.box.h > 0)) freeMainTarget(v);
       if (sched) {
         // More than two screens away: parked. Within one screen: warmed, when the scheduler admits a build for it.
-        if ((v.drawn || (handoffs.owns(v.id) && !v.arriving)) && v.stopWarm) v.stopWarm();
+        if ((v.mem.drawn || (handoffs.owns(v.id) && !v.arriving)) && v.stopWarm) v.stopWarm();
         // Far and near are measured from the drawn band, the same band `drawn` uses, so a drawn view is never far.
         if (isFar(cut.box, win.h, reachM)) far.add(v.id);
         else if (isNear(cut.box, win.h, reachM)) {
           maybeWarm(v);
-          if (v.warm === "none" && v.status === "ready" && !v.rendered && !v.drawn && v.instance) warmOwed = true;
+          if (v.warm === "none" && v.status === "ready" && !v.rendered && !v.mem.drawn && v.instance) warmOwed = true;
         }
       }
     }
@@ -1448,10 +1501,11 @@ export function createStage(opts: StageOptions = {}): Stage {
       try {
         ensureTarget(v, v.cut.box);
         if (!v.target) continue;
-        if (!v.stepped) v.clock.step(dt);
+        if (!v.mem.stepped) v.clock.step(dt);
         if (reduced) v.clock.settle();
         // A film's video shows: the scene is held, neither updated nor drawn (its target is made, for the swap).
         if (filmRun !== null && v.el === filmRun.el && filmRun.holds()) continue;
+        if (draw) momentsFirst(v);
         // A hand-off run owns this view's picture and steps the scenes itself: the host scene neither updates nor draws.
         if (handoffs.owns(v.id)) {
           v.rendered = true;
@@ -1472,16 +1526,13 @@ export function createStage(opts: StageOptions = {}): Stage {
           }
           ran.add(v.id);
           const r = inst.update(s);
-          // The scene's word on itself: `same` or `rest` extend the run, any other answer (or none) ends it.
-          v.restSince = r && (r.same === true || r.rest === true) ? (v.restSince ?? clock.t) : null;
-          v.same = !!r && r.same === true;
-          v.rest = !!r && r.rest === true;
+          answered(v, r);
           // A hidden step of a seek: the scene has its update, and the last step draws.
           if (!draw) {
-            v.needsRender = true;
+            v.mem.needsRender = true;
             return;
           }
-          if (r !== undefined && r !== null && r.same === true && !v.needsRender) return;
+          if (r !== undefined && r !== null && r.same === true && !v.mem.needsRender) return;
           // A view in the margin band only is seen only in the frames a scroll brings it in before the stage draws again. It updates
           // as before (its clocks and the page they drive run on). While the page scrolls it draws every frame, so the margin a scroll brings in
           // is live; while the page is still it keeps the last picture its target holds, and draws again in the frame that reads it in the window
@@ -1490,8 +1541,8 @@ export function createStage(opts: StageOptions = {}): Stage {
           // shows an empty box. A seek's draw (`seekTo`, `seekScene`, `handoffStill`: `replaying`) always draws, so the margin after a seek shows
           // the seeked moment, a function of the seek's arguments, never a picture from before it. Drawing it every frame was a cause of slowdown: a view in the margin band drew and
           // uploaded its textures every frame, off screen.
-          if (!v.inWindow && !v.blank && !scrolling && !replaying) {
-            v.needsRender = true;
+          if (!v.mem.inWindow && !v.blank && !scrolling && !replaying) {
+            v.mem.needsRender = true;
             return;
           }
           // 6. Render into the view's own target, stencil cleared first.
@@ -1501,7 +1552,7 @@ export function createStage(opts: StageOptions = {}): Stage {
           renderer.clear(true, true, true);
           inst.render(target, s);
           if (v.guests.length > 0) drawGuests(v, target);
-          v.needsRender = false;
+          v.mem.needsRender = false;
           v.blank = false;
           v.rendered = true;
           if (filmRun !== null && v.el === filmRun.el) filmDrew = true;
@@ -1519,10 +1570,10 @@ export function createStage(opts: StageOptions = {}): Stage {
     filmRunAsked = null;
     trackBeats();
     // A view moved this frame: its scene ran in the window and answered neither `same` nor `rest`, or a hand-off runs. The next frame's `fit`
-    // reads it (`drawScale`).
-    if (moveGov && draw) {
-      moved = handoffs.state().some((h) => h.active);
-      for (const v of views.values()) if (!moved && ran.has(v.id) && v.inWindow && v.target && v.restSince === null) moved = true;
+    // governor reads it.
+    if (draw) {
+      mem.moved = handoffs.state().some((h) => h.active);
+      for (const v of views.values()) if (!mem.moved && (ran.has(v.id) || (v.mode === "update" && handoffs.owns(v.id))) && v.mem.inWindow && v.target && v.mem.restSince === null) mem.moved = true;
     }
     // A film whose video rests draws nothing of its own (`draw` false with no other view), and its page is as still as a quiet one.
     quietLive = (draw || filmRests()) && !replaying && quiet(scrolling);
@@ -1542,7 +1593,7 @@ export function createStage(opts: StageOptions = {}): Stage {
     const items: CompositeItem[] = [];
     const finished: FinishView[] = [];
     for (const v of views.values()) {
-      if (!v.drawn || !v.target || !v.cut || v.status !== "ready") continue;
+      if (!v.mem.drawn || !v.target || !v.cut || v.status !== "ready") continue;
       const cut = cutToCanvas(v.cut);
       items.push({
         texture: v.target.texture,
@@ -1554,13 +1605,13 @@ export function createStage(opts: StageOptions = {}): Stage {
       });
       finished.push({ cutout: cut, grade: v.grade, finish: v.finish, depth: grainDepthOf(v) });
     }
-    compositor.draw(renderer, ft, items, { w: win.w, h: win.h + 2 * margin }, ratio * frameScale);
+    compositor.draw(renderer, ft, items, grid.css);
 
     // 8. The finishing pass: bloom, the grade, grain and dither, the sRGB encode. With 8-bit targets the targets
     // are SRGB8_ALPHA8 (see makeTarget): scenes still write linear, the hardware encodes on store and
     // decodes on sample, so compositing stays linear, the pass encodes once, and no bloom runs.
-    if (holdSeed) frameIndex = seedBefore;
-    finish.run(ft, finished, !caps.float, frameIndex);
+    if (holdSeed) mem.frameIndex = seedBefore;
+    finish.run(ft, finished, !caps.float, mem.frameIndex);
   }
 
   /**
@@ -1577,8 +1628,8 @@ export function createStage(opts: StageOptions = {}): Stage {
     let filmId: string | undefined;
     if (filmEl !== null) for (const v of views.values()) if (v.el === filmEl) filmId = v.id;
     if (lost || halted || scrolling || warmOwed || pendingWork.count() > 0 || pageAnims.count() > 0 || !handoffs.quiet(filmId)) return false;
-    // A move just ended and the frame was drawn at the move scale: one more frame draws the still picture at the still scale.
-    if (moveGov && (inMove || frameScale !== governor.scale)) return false;
+    // The frame was drawn at a move's scale: one more draws the still picture at full size.
+    if (frameScale !== 1) return false;
     for (const [id, pc] of players) {
       if (scheduler.isHeld(id)) continue;
       if (!pc.still) return false;
@@ -1595,18 +1646,25 @@ export function createStage(opts: StageOptions = {}): Stage {
       // A held or parked view's clock does not step: a flag or a scroll that lets it go wakes the stage.
       if (mode === "park" || mode === "hold") continue;
       if (!v.clock.still) return false;
-      if (handoffs.owns(v.id)) continue;
+      if (handoffs.owns(v.id)) {
+        // The run has ended (`handoffs.quiet` above) and draws one side alone: that side's answer is the view's.
+        if (!holds(v, ambient)) return false;
+        continue;
+      }
       if (!v.target) {
-        if (v.box && v.box.w > 0 && v.box.h > 0) return false;
+        if (v.mem.box && v.mem.box.w > 0 && v.mem.box.h > 0) return false;
         continue;
       }
       if (!ran.has(v.id)) return false;
-      if (!v.same && !(ambient && v.rest && v.def.restGrain !== "live")) return false;
+      if (!holds(v, ambient)) return false;
       // A view in the margin band keeps `needsRender` until a scroll brings it in, and a scroll wakes the stage.
-      if (v.needsRender && v.inWindow) return false;
+      if (v.mem.needsRender && v.mem.inWindow) return false;
     }
     return !movingOver(els);
   }
+
+  /** The view's picture holds still by its own word, or (`ambient`) only a slow motion on its clock is left that does not ask for live grain. */
+  const holds = (v: View, ambient: boolean): boolean => v.mem.same || (ambient && v.mem.rest && v.def.restGrain !== "live");
 
   function loop(now: number): void {
     raf = 0;
@@ -1618,7 +1676,7 @@ export function createStage(opts: StageOptions = {}): Stage {
         // The gate feeds a log: the clock holds while work is pending, and the frame after starts again with no time in it.
         if (pendingWork.count() > 0) {
           pendingWork.held();
-          last = undefined;
+          mem.last = undefined;
           return;
         }
       }
@@ -1629,7 +1687,7 @@ export function createStage(opts: StageOptions = {}): Stage {
       if (!halted && !disposed) {
         if (sleep) {
           asleep = true;
-          idleFrom = tabHidden() ? null : (last ?? now);
+          idleFrom = tabHidden() ? null : (mem.last ?? now);
         } else raf = kitFrame(loop); // motion-kit:clock
       }
     }
@@ -1776,16 +1834,9 @@ export function createStage(opts: StageOptions = {}): Stage {
     // Then the page's CSS under the bound elements: the transitions that reset made, and those an earlier run started, go; the replay makes them again.
     pageAnims.reset(bindings.clocked());
     clock.set(0);
-    frameIndex = 0;
-    last = undefined;
-    frameGap = 0;
-    // The scroll the margin draws follow goes back to the page's start too: no scroll seen yet, read at the top the reset scrolls to. Left at live
-    // play's values, `clock.t - scrolledAt` is negative after a seek back past the last scroll, and the replay's first step reads the move to the top
-    // as a scroll.
-    scrolledAt = -Infinity;
-    heldStill = 0;
-    lastClockT = 0;
-    readAt = { x: 0, y: 0 };
+    // What a frame remembers of the one before goes back as a whole: a seek's first step then reads nothing live play left, whatever a frame
+    // comes to remember. The replay starts at the top of the page (below), where the fresh memory reads its scroll.
+    mem = freshFrameMemory(0);
     for (const v of views.values()) {
       v.clock.reset();
       // The scene puts its own state back (a pointer dot, an integrator); the stage puts back what it holds for the scene.
@@ -1798,9 +1849,7 @@ export function createStage(opts: StageOptions = {}): Stage {
         }
       }
       releasePointers(v.el);
-      v.stepped = false;
-      v.needsRender = true;
-      v.restSince = null;
+      v.mem = freshViewMemory();
       v.grade = mergeGrade(DEFAULT_GRADE, {});
       v.rng = createRandom(seedOf(v.id));
     }
@@ -1824,12 +1873,12 @@ export function createStage(opts: StageOptions = {}): Stage {
       scrollSeen = e.y;
       window.scrollTo({ top: e.y, behavior: "instant" });
     } else if (e.kind === "flag") {
-      applyFlag(e.name, e.v, e.t); // the time it was logged at, as the live set passed it: the replay is fed it at a step's start
+      applyFlag(e.name, e.v);
     } else if (e.kind === "value") {
       applyValue(e.name, e.value);
     } else if (e.kind === "gap") {
       // Heard by the players in the next step, the frame the live loop cut.
-      frameGap += e.ms;
+      mem.frameGap += e.ms;
     } else {
       const c = views.get(e.owner)?.clock ?? players.get(e.owner);
       if (c && e.kind === "go") c.go(e.beat);
@@ -1918,11 +1967,11 @@ export function createStage(opts: StageOptions = {}): Stage {
     halt();
     placeBeat(v.clock, beat, t);
     v.rng = createRandom(seedOf(v.id));
-    v.needsRender = true;
+    v.mem.needsRender = true;
     trackBeats();
     // The grain and the dither are seeded by the frame index. Setting it from `t` (the frame a 60 Hz run would draw) makes the picture a
     // function of the arguments, so a recorded clip is the same on every run.
-    frameIndex = Math.round(t / STEP) - 1;
+    mem.frameIndex = Math.round(t / STEP) - 1;
     replaying = true;
     try {
       frame(0, true);
@@ -1942,7 +1991,7 @@ export function createStage(opts: StageOptions = {}): Stage {
     halt();
     handoffs.pin(id, p, reverse);
     handoffs.solo(id, solo);
-    frameIndex = Math.round((p * run.dur) / STEP) - 1;
+    mem.frameIndex = Math.round((p * run.dur) / STEP) - 1;
     replaying = true;
     try {
       frame(0, true);
@@ -1970,8 +2019,8 @@ export function createStage(opts: StageOptions = {}): Stage {
       const v = views.get(id);
       // A view is an object: its box in the frame just drawn. A view not on screen reports a box of 1 by 1.
       if (v) {
-        const b = v.box;
-        out.objects[id] = { box: b && v.drawn ? [b.x, b.y, Math.max(1, b.w), Math.max(1, b.h)] : [b?.x ?? 0, b?.y ?? 0, 1, 1], moves };
+        const b = v.mem.box;
+        out.objects[id] = { box: b && v.mem.drawn ? [b.x, b.y, Math.max(1, b.w), Math.max(1, b.h)] : [b?.x ?? 0, b?.y ?? 0, 1, 1], moves };
       }
     }
     return out;
@@ -2013,6 +2062,7 @@ export function createStage(opts: StageOptions = {}): Stage {
       hold: (on: boolean) => {
         rouse();
         holdLive = on;
+        mem.owed = 0;
       },
       log: () => inputLog.events(),
       frames: () => liveFrames,
@@ -2041,9 +2091,14 @@ export function createStage(opts: StageOptions = {}): Stage {
         caps: { float: caps.float, samples: caps.samples },
         bloomRuns: finish.bloomRuns,
         /** The grain and dither seed the last finishing pass used (the frame index): it holds while the picture holds still or only ambient motion runs. */
-        grainSeed: frameIndex,
+        grainSeed: mem.frameIndex,
         /** The renderer's own program count, for tests of warm-up. */
         programs: renderer.info.programs?.length ?? 0,
+        /**
+         * Programs built in a live frame after a picture had shown: when (page time, s), how many, in which views, and how long that frame took (ms;
+         * null until the next frame). Each is a stall a warm moment would have saved. Always empty under `?headless` and `?seek`, where nothing warms.
+         */
+        lateBuilds: lateBuilds.map((b) => ({ ...b })),
         sched: { on: sched, q: frameScale },
         /** The scheduler's rules and live inputs, and each participant's decision in the last frame: the gate's `scheduler` check reads them. */
         scheduler: { ...scheduler.inspect(), decisions: [...decisions.values()].map((d) => ({ id: d.id, mode: d.mode })), ran: [...ran] },
@@ -2054,7 +2109,7 @@ export function createStage(opts: StageOptions = {}): Stage {
         /** The margin in force, CSS px: the canvas draws this far above and below the window. */
         margin,
         /** The page time of the last frame that read a new scroll position (the margin draws follow it), or null before any. */
-        scrolledAt: Number.isFinite(scrolledAt) ? scrolledAt : null,
+        scrolledAt: Number.isFinite(mem.scrolledAt) ? mem.scrolledAt : null,
         views: orderedViews().map((v) => ({
           id: v.id,
           scene: v.def.id,
@@ -2064,15 +2119,15 @@ export function createStage(opts: StageOptions = {}): Stage {
           cost: v.def.cost,
           /** The points the scene declares a light at (fractions of the box), for the gate's `hdr-headroom`. */
           lights: v.def.lights ?? [],
-          drawn: v.drawn,
+          drawn: v.mem.drawn,
           p: [...v.clock.p],
           /** The page time the scene's unbroken run of `same` or `rest` answers began, or null (a scene that answered otherwise in its last update). */
-          restSince: v.restSince,
+          restSince: v.mem.restSince,
           /** The scene's last update answered `same`. */
-          same: v.same,
+          same: v.mem.same,
           /** The view's beat clock is still: a step of any length changes nothing (`BeatClock.still`). */
           still: v.clock.still,
-          box: v.box,
+          box: v.mem.box,
           /** The opacity, radius and clip composited this frame, for the gate's `swim`. */
           cut: v.cut ? { opacity: v.cut.opacity, radius: v.cut.radius, clip: v.cut.clip } : null,
           mode: v.mode,
@@ -2080,6 +2135,7 @@ export function createStage(opts: StageOptions = {}): Stage {
           q: frameScale,
           parked: v.parked,
           warm: v.warm,
+          moments: v.moments,
           target: v.target ? { w: v.target.width, h: v.target.height } : null,
           /** The view target's format: half-float or 8-bit, its multisampling and whether it has a depth buffer (`SceneDef.resample`). */
           format: v.target ? { float: v.target.texture.type === THREE.HalfFloatType, samples: v.target.samples, depth: v.target.depthBuffer } : null,
@@ -2123,23 +2179,17 @@ export function createStage(opts: StageOptions = {}): Stage {
         target: null,
         side: new Set(),
         cut: null,
-        box: null,
-        drawn: false,
-        inWindow: false,
+        mem: freshViewMemory(),
         blank: true,
         mode: "hold",
-        needsRender: true,
-        restSince: null,
-        same: false,
-        rest: false,
         offResize: () => undefined,
         parked: false,
         sized: null,
         main: null,
         grade: mergeGrade(DEFAULT_GRADE, {}),
         finish: def.finish ?? "film",
-        stepped: false,
         warm: "none",
+        moments: "owed",
         stopWarm: null,
         arriving: vopts?.arriving ?? null,
         rendered: false,
@@ -2218,7 +2268,7 @@ export function createStage(opts: StageOptions = {}): Stage {
       );
       const g: Guest = { make, host, painter: null };
       v.guests.push(g);
-      v.needsRender = true;
+      v.mem.needsRender = true;
       rouse();
       return {
         dispose() {
@@ -2235,7 +2285,7 @@ export function createStage(opts: StageOptions = {}): Stage {
               }
             });
           }
-          v.needsRender = true;
+          v.mem.needsRender = true;
           rouse();
         },
       };
@@ -2340,7 +2390,7 @@ export function createStage(opts: StageOptions = {}): Stage {
           const v = filmView();
           if (warmAt !== undefined && v) {
             // The warm-up draw must not be skipped as unchanged or as a margin view's.
-            v.needsRender = true;
+            v.mem.needsRender = true;
             v.blank = true;
           }
           commit(() => frame(real, draw));
@@ -2363,7 +2413,7 @@ export function createStage(opts: StageOptions = {}): Stage {
         redraw() {
           const v = filmView();
           if (v) {
-            v.needsRender = true;
+            v.mem.needsRender = true;
             v.blank = true;
           }
           rouse();

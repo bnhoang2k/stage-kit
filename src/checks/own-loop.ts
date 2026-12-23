@@ -69,6 +69,7 @@ const matches = (file: string, ex: Exemption): boolean => file.endsWith("/" + ex
  */
 export const check: Check = {
   name: "own-loop",
+  subject: "page",
   async run(ctx) {
     let loops: Loop[] = [];
     await ctx.walk(async (h) => {
@@ -77,7 +78,11 @@ export const check: Check = {
     const counts = new Map<string, number>();
     for (const l of loops) {
       const file = pathOf(l.file);
-      if (ctx.exemptions.some((e) => matches(file, e))) continue;
+      const ex = ctx.exemptions.find((e) => matches(file, e));
+      if (ex) {
+        ctx.usedExemptions.add(ex);
+        continue;
+      }
       const key = `${l.kind} ${file}`;
       counts.set(key, (counts.get(key) ?? 0) + 1);
     }
@@ -105,6 +110,8 @@ const PATTERNS: { name: string; re: RegExp }[] = [
 const MARKERS = ["// motion-kit:clock", "// motion-kit:not-motion"];
 
 const EXTENSIONS = new Set([".ts", ".tsx", ".js"]);
+/** Tests, stories and browser-test helpers: a page never loads them, so their timers are no scene's. */
+const NOT_PAGE = /\.(?:test|spec|stories|browser)\.[^.]+$/;
 const SKIP_DIRS = new Set(["node_modules", ".git", "dist", ".next", "out"]);
 
 function* walkFiles(dir: string): Generator<string> {
@@ -113,21 +120,22 @@ function* walkFiles(dir: string): Generator<string> {
     const full = path.join(dir, name);
     const info = statSync(full);
     if (info.isDirectory()) yield* walkFiles(full);
-    else if (EXTENSIONS.has(path.extname(name))) yield full;
+    else if (EXTENSIONS.has(path.extname(name)) && !NOT_PAGE.test(name)) yield full;
   }
 }
 
 /**
  * Static check: scans every `.ts`, `.tsx` and `.js` file under `dir` for the calls in `PATTERNS`. A use passes only when its line carries
- * a marker or its file is on `exemptions` (paths relative to `dir`). Comment-only lines and the comment tail of a code line are not code.
+ * a marker or its file is on `exemptions` (paths relative to `dir`); an exemption that let a use through goes into `used`. Tests, stories and
+ * browser-test helpers are left out. Comment-only lines and the comment tail of a code line are not code. `label`, when given, goes before each
+ * file's path in a failure (the folder as named, when the gate scans more than one).
  */
-/** `label`, when given, goes before each file's path in a failure (the folder as named, when the gate scans more than one). */
-export function scanSource(dir: string, exemptions: readonly Exemption[], label = ""): Finding {
+export function scanSource(dir: string, exemptions: readonly Exemption[], label = "", used: Set<Exemption> = new Set()): Finding {
   const failures: string[] = [];
   let inBlock = false;
   for (const file of walkFiles(dir)) {
     const rel = path.relative(dir, file).split(path.sep).join("/");
-    if (exemptions.some((e) => matches("/" + rel, e))) continue;
+    const ex = exemptions.find((e) => matches("/" + rel, e));
     inBlock = false;
     readFileSync(file, "utf8")
       .split("\n")
@@ -152,7 +160,9 @@ export function scanSource(dir: string, exemptions: readonly Exemption[], label 
         }
         code = code.replace(/\/\/.*$/, "");
         for (const p of PATTERNS) {
-          if (p.re.test(code)) failures.push(`own-loop: ${label}${rel}:${i + 1} uses ${p.name} with no motion-kit:clock or motion-kit:not-motion marker`);
+          if (!p.re.test(code)) continue;
+          if (ex) used.add(ex);
+          else failures.push(`own-loop: ${label}${rel}:${i + 1} uses ${p.name} with no motion-kit:clock or motion-kit:not-motion marker`);
         }
       });
   }

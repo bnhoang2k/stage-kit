@@ -22,8 +22,8 @@ import { check as swim } from "./swim.js";
 import { closeBrowser, openPage } from "./harness.js";
 import type { PageHandle } from "./harness.js";
 import { serve, type HeadersFor } from "./serve.js";
-import { NoFrameError, playLog, readState, scrollAt, waitFrames } from "./check.js";
-import type { Check, Exemption, Finding, GateCtx, Opened } from "./check.js";
+import { NoFrameError, loaded, playLog, readState, scrollAt, waitFrames } from "./check.js";
+import type { Check, Exemption, Finding, GateCtx, GateState, Opened, SubjectFinding } from "./check.js";
 
 /** The checks the gate runs on a page, in the order they run. */
 export const CHECKS: readonly Check[] = [
@@ -111,6 +111,8 @@ export type GateReport = {
   warnings: string[];
   /** `n/a: <check>: <why>` lines: a check with nothing to test on this page, or one that runs elsewhere. Not a skip. */
   na: string[];
+  /** `untested: <check>: <what>` lines: a view or hand-off the page showed that the check compared nothing of, or a part of its work it left out. */
+  untested: string[];
   exempt: string[];
   kit: string | null;
 };
@@ -172,9 +174,11 @@ export async function runGate(opts: GateOptions): Promise<GateReport> {
   if (pageDir) exemptions.push(...readExemptions(pageDir));
   const sourceExempt = sources.map((dir) => readExemptions(path.resolve(dir)));
   exemptions.push(...sourceExempt.flat());
+  const usedExemptions = new Set<Exemption>();
 
   const failures: string[] = [];
   const warnings: string[] = [];
+  const untested: string[] = [];
   const ran: string[] = [];
   let kit: string | null = null;
   const limitMs = opts.checkLimitMs ?? CHECK_LIMIT_MS;
@@ -237,6 +241,15 @@ export async function runGate(opts: GateOptions): Promise<GateReport> {
       };
       const wants = (id: string): boolean => !opts.views || opts.views.includes(id);
       const log = opts.log ?? null;
+      /** Every view and hand-off a page of this run showed: at load, at a scroll stop, or while the log played. */
+      const views = new Set<string>();
+      const handoffs = new Set<string>();
+      let players = 0;
+      const met = (s: GateState): void => {
+        for (const v of s.views) if (wants(v.id)) views.add(v.id);
+        for (const x of s.handoffs) if (wants(x.at)) handoffs.add(x.id);
+        players = Math.max(players, s.players.length);
+      };
       let openedOnce: Promise<Opened[]> | null = null;
       const opened: GateCtx["opened"] = async () => {
         if (!log) return null;
@@ -247,8 +260,11 @@ export async function runGate(opts: GateOptions): Promise<GateReport> {
           try {
             await waitForStage(h);
             await waitFrames(h, 3);
-            const views = opts.views;
-            return [...(await playLog(h, log, views ? { stop: (seen) => views.every((id) => (seen.get(id)?.active ?? null) !== null) } : {})).values()];
+            const named = opts.views;
+            const all = [...(await playLog(h, log, named ? { stop: (seen) => named.every((id) => (seen.get(id)?.active ?? null) !== null) } : {})).values()];
+            for (const o of all) if (wants(o.view.id)) views.add(o.view.id);
+            met(await readState(h));
+            return all;
           } finally {
             await h.close();
           }
@@ -265,6 +281,7 @@ export async function runGate(opts: GateOptions): Promise<GateReport> {
         const h = await open(extra);
         try {
           await waitForStage(h);
+          if (stop === null) await loaded(h);
           await waitFrames(h, 3);
           if (stop !== null && log) await playLog(h, log, { upto: stop });
           return h;
@@ -284,6 +301,7 @@ export async function runGate(opts: GateOptions): Promise<GateReport> {
           for (let y = 0; ; y = Math.min(max, y + step)) {
             await scrollAt(h, y);
             await waitFrames(h, 3);
+            met(await readState(h));
             await visit(h, y);
             if (y >= max) break;
           }
@@ -306,6 +324,7 @@ export async function runGate(opts: GateOptions): Promise<GateReport> {
         stops,
         openAt,
         exemptions,
+        usedExemptions,
         seekMs: opts.seekMs ?? null,
         views: opts.views ?? null,
         wants,
@@ -317,8 +336,11 @@ export async function runGate(opts: GateOptions): Promise<GateReport> {
         const h = await open();
         try {
           await waitForStage(h);
+          // No longer than one check may take: this read is outside `bounded`, and work that never settles is for a check to name.
+          await loaded(h, undefined, Math.min(limitMs, 60_000));
           await waitFrames(h, 3);
           kit = await describeKit(h);
+          met(await readState(h));
         } finally {
           await h.close();
         }
@@ -326,8 +348,9 @@ export async function runGate(opts: GateOptions): Promise<GateReport> {
         failures.push(`page: ${opts.page} has no stage after 15 s (${String((e as Error).message).split("\n")[0]}); call createStage and load the page with ?stage-test`);
       }
       if (kit !== null) {
-        /** The views each check that tests views one by one tested, by check. */
+        /** What each check that tests views one by one found, by check. */
         const tested = new Map<string, string[]>();
+        const found: { c: Check; f: SubjectFinding }[] = [];
         for (const c of wired) {
           if (stopped) {
             failures.push(`${c.name}: not run: the gate stopped when a check passed its bound`);
@@ -344,10 +367,24 @@ export async function runGate(opts: GateOptions): Promise<GateReport> {
           failures.push(...f.failures);
           warnings.push(...(f.warnings ?? []));
           if (f.na !== undefined) na.push(`n/a: ${c.name}: ${f.na}`);
-          // A per-view check that answered without `tested` (an n/a, a failure before it read a view) tested none, as one that says `tested: []`.
-          if (c.perView) tested.set(c.name, f.tested ?? []);
-          else if (f.tested) tested.set(c.name, f.tested);
+          for (const u of f.untested ?? []) untested.push(`untested: ${c.name}: ${u}`);
+          if (c.subject === "page") continue;
+          // A check that could not run tested nothing.
+          const sf: SubjectFinding = { ...f, tested: "tested" in f ? (f.tested as string[]) : [] };
+          found.push({ c, f: sf });
+          if (c.subject === "view") tested.set(c.name, sf.tested);
         }
+        // What the page showed and a check compared nothing of. Read once every check has run, so a view only the last walk met counts too. A check
+        // that failed may have stopped at its first fault, and its failure already says so.
+        for (const { c, f } of found) {
+          if (f.failures.length > 0 || (f.na !== undefined && !f.none)) continue;
+          for (const id of c.subject === "view" ? views : handoffs) {
+            if (!f.tested.includes(id) && !(f.none && id in f.none)) untested.push(`untested: ${c.name}: ${c.subject === "view" ? "view" : "hand-off"} "${id}"`);
+          }
+        }
+        // A page that shows no view and plays no sheet gives every check nothing to look at. Under --views the lines below say it by name.
+        if (!opts.views && !stopped && !log && views.size === 0 && players === 0) await bounded("page", () => walk(async () => undefined)).catch(() => undefined);
+        if (!opts.views && !stopped && views.size === 0 && players === 0) failures.push(`page: no view and no page player appeared ${log ? "at load or while the --log played" : "at load or on a walk; a page that opens its views on an input needs --log"}, so the checks tested nothing`);
         // A view named by --views that never shows up would leave every per-view check with nothing to test, and the run would pass. One
         // walk from top to bottom collects the views the page makes; a named view never seen is a failure.
         if (opts.views && !stopped) {
@@ -380,18 +417,23 @@ export async function runGate(opts: GateOptions): Promise<GateReport> {
     if (sources.length > 0 && (asked ? asked.includes("own-loop") : true)) {
       if (!ran.includes("own-loop")) ran.push("own-loop");
       // one folder: paths relative to it, as before; several: each path starts with its folder as named, so two folders' scene.js stay apart
-      sources.forEach((dir, k) => failures.push(...scanSource(path.resolve(dir), sourceExempt[k]!, sources.length > 1 ? dir.replace(/\/+$/, "") + "/" : "").failures));
+      sources.forEach((dir, k) => failures.push(...scanSource(path.resolve(dir), sourceExempt[k]!, sources.length > 1 ? dir.replace(/\/+$/, "") + "/" : "", usedExemptions).failures));
+    }
+    // An exemption nothing needed is a hole left open. Known only once both halves that could need it have run to their end.
+    if (ran.includes("own-loop") && !stopped && !failures.some((l) => l.startsWith("own-loop: could not run"))) {
+      for (const e of exemptions) if (!usedExemptions.has(e)) warnings.push(`own-loop: the exemption for ${e.file} let nothing through; take it off ${EXEMPT_FILE}`);
     }
   } finally {
     await closeBrowser();
     await server?.close();
   }
   const exempt = exemptions.map((e) => `exempt: ${e.file}: ${e.reason}`);
-  return { ok: failures.length === 0, seconds: (Date.now() - started) / 1000, ran, failures, warnings: warnings.map((w) => `warning: ${w}`), na, exempt, kit };
+  return { ok: failures.length === 0, seconds: (Date.now() - started) / 1000, ran, failures, warnings: warnings.map((w) => `warning: ${w}`), na, untested, exempt, kit };
 }
 
-/** The lines the command prints: the verdict, each failure (first word is the check), then warnings, n/a checks, exemptions and the kit line. */
+/** The lines the command prints: the verdict, each failure (first word is the check), then warnings, untested subjects, n/a checks, exemptions and the kit line. */
 export function formatReport(r: GateReport): string[] {
-  const head = r.ok ? `passed (${r.seconds.toFixed(1)} s, ${r.ran.length} checks)` : `failed: ${r.failures.length}`;
-  return [head, ...r.failures, ...r.warnings, ...r.na, ...r.exempt, ...(r.kit ? [r.kit] : [])];
+  const nas = r.na.filter((l) => r.ran.some((n) => l.startsWith(`n/a: ${n}:`))).length;
+  const head = r.ok ? `passed (${r.seconds.toFixed(1)} s, ${r.ran.length} checks${nas > 0 ? `, ${nas} n/a` : ""}${r.untested.length > 0 ? `, ${r.untested.length} untested` : ""})` : `failed: ${r.failures.length}`;
+  return [head, ...r.failures, ...r.warnings, ...r.untested, ...r.na, ...r.exempt, ...(r.kit ? [r.kit] : [])];
 }

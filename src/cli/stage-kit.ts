@@ -214,9 +214,11 @@ async function filmCommand(args: string[]): Promise<number> {
   let page: string | undefined;
   const o: { look?: string; fps?: number; take?: number; framesDir?: string; budgetS?: number; warm?: boolean; encode?: Codec; keepFrames?: boolean } = {};
   let bad = false;
+  let restamp = false;
   for (let i = 0; i < args.length; i++) {
     const a = args[i]!;
     if (a === "--look") o.look = args[++i] ?? "";
+    else if (a === "--restamp") restamp = true;
     else if (a === "--fps") o.fps = Number(args[++i]);
     else if (a === "--take") o.take = Number(args[++i]);
     else if (a === "--frames-dir") o.framesDir = args[++i] ?? "";
@@ -231,9 +233,21 @@ async function filmCommand(args: string[]): Promise<number> {
     else page = a;
   }
   const pos = (n: number | undefined): boolean => n === undefined || (Number.isFinite(n) && n > 0);
-  if (!page || bad || o.look === "" || o.framesDir === "" || !pos(o.fps) || !pos(o.take) || !pos(o.budgetS)) {
-    console.error("usage: stage-kit film <page> [--look <name>] [--fps 30] [--take 46] [--frames-dir <dir>] [--budget-s N] [--warm] [--encode av1|h264] [--keep-frames]");
+  if (!page || bad || (restamp && args.length > (o.look === undefined ? 2 : 4)) || o.look === "" || o.framesDir === "" || !pos(o.fps) || !pos(o.take) || !pos(o.budgetS)) {
+    console.error("usage: stage-kit film <page> [--look <name>] [--fps 30] [--take 46] [--frames-dir <dir>] [--budget-s N] [--warm] [--encode av1|h264] [--keep-frames]\n       stage-kit film <page> [--look <name>] --restamp");
     return 2;
+  }
+  if (restamp) {
+    const { filmRestamp } = await import("./film-restamp.js");
+    const r = await filmRestamp({ root: process.cwd(), page, ...(o.look !== undefined && { look: o.look }) });
+    const name = o.look ?? "take";
+    if (r.fresh) console.log(`${name}: already fresh, nothing to do`);
+    else if (r.ok) console.log(`${name}: the page still draws the recorded film (${r.moments} moments, worst tenth ${r.worst.toFixed(2)} of 255); its checksum is written`);
+    else {
+      console.log(`${name}: the picture has changed; nothing written, re-record it with stage-kit film`);
+      for (const f of r.failures) console.log(f);
+    }
+    return r.ok ? 0 : 1;
   }
   const r = await filmRecord({
     root: process.cwd(),

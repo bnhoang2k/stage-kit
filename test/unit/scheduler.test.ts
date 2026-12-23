@@ -145,6 +145,19 @@ describe("scheduler", () => {
     expect(s.frame(input(["track"]))).toEqual([{ id: "track", mode: "update" }]);
   });
 
+  it("tells its listeners when a participant goes, and not for an id it never had", () => {
+    const s = createScheduler({ maxHeavy: 1 });
+    s.register(view("a", "heavy", 9));
+    s.register(view("b", "heavy", 1));
+    let calls = 0;
+    s.onChange?.(() => calls++);
+    s.unregister("a"); // b may update now, so a sleeping stage must hear of it
+    expect(calls).toBe(1);
+    s.unregister("a");
+    s.unregister("ghost");
+    expect(calls).toBe(1);
+  });
+
   it("reads a never-registered participant as off even after setOn true", () => {
     const s = createScheduler({ holds: [{ when: [{ participant: "ghost", state: "on" }], hold: ["track"] }] });
     s.register(view("track", "light"));

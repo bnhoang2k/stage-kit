@@ -22,19 +22,3 @@ export function filmSources(look: FilmLook): Omit<FilmOpts, "code"> {
     sidecar: `film/${look}.json`,
   };
 }
-
-/**
- * What the take's own warm-up does (`makeFlightSide`'s `filmOn`):
- * - `false`: today's (compile every place and draw it once, blocking, before the first frame).
- * - `true`: the film plays, so the stage warms the scene behind the video and the page does not block on it. The scene keeps its own non-blocking
- *   build for the case that the film goes off later.
- * - `"measure"`: only the recorder's warm pass (`?film-warm`, src/cli/film-record.ts): nothing is compiled ahead, not even by that build, so every
- *   program shows as a rise from the cold count and lands on the sidecar's warm list. It works under `?seek&stage-test&headless`, where the stage
- *   makes no video; a bar that does not know `?film-warm` ignores it.
- * The film's own modes (`?headless`, `?seek`, `?stage-test`, reduced motion) never play it, so there the answer is `false` (or `"measure"`).
- */
-export function filmOn(look: string | null | undefined, query: URLSearchParams, reduced = false): boolean | "measure" {
-  if (filmLook(look) === null) return false;
-  if (query.has("film-warm")) return "measure";
-  return !(query.has("headless") || query.has("seek") || query.has("stage-test") || reduced);
-}

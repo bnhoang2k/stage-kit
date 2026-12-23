@@ -44,6 +44,8 @@ export type WarmView = {
   draw(clock: BeatClock, shadow: THREE.ShadowMapType | null): void;
   /** One draw per probe point of the entry transition the view declared. [] when it declared none. */
   arrivingDraws(probes: readonly number[]): (() => void)[];
+  /** One draw per moment the scene listed (`SceneInstance.warm`). [] when it listed none. */
+  momentDraws(): (() => void)[];
   /** Resolves when the next frame comes. Warm-up yields here between draws, so no frame carries more than one. */
   nextFrame(): Promise<void>;
   /** False once the view is gone, rebuilt, failed, drawn for real or owned by a hand-off: the warm-up then stops. */
@@ -69,8 +71,8 @@ export function clockAt(sheet: CueSheet, beat: number, at: number): BeatClock {
 }
 
 /**
- * Draws the view once at each beat's start and middle, with each shadow-map type seen, then its arriving hand-offs at the probe
- * points. Between draws it waits one frame, and longer while `admitted()` is false. It stops quietly when `live()` turns false.
+ * Draws the view once at each beat's start and middle, with each shadow-map type seen, then the moments it
+ * listed, then its arriving hand-offs at the probe points. Between draws it waits one frame, and longer while `admitted()` is false. It stops quietly when `live()` turns false.
  */
 export async function warm(view: WarmView): Promise<void> {
   const draws: (() => void)[] = [];
@@ -82,7 +84,7 @@ export async function warm(view: WarmView): Promise<void> {
       for (const type of types) draws.push(() => view.draw(clock, type));
     }
   });
-  draws.push(...view.arrivingDraws(WARM_PROBES));
+  draws.push(...view.momentDraws(), ...view.arrivingDraws(WARM_PROBES));
   let drew = false;
   // The first draw comes on the frame after the ask, so warm-up never runs inside the stage's own frame step.
   await view.nextFrame();
@@ -102,4 +104,11 @@ export async function warm(view: WarmView): Promise<void> {
     // A stop part-way gives the scene its state back too, as a full run does.
     if (drew) view.done();
   }
+}
+
+/** True when the browser draws in software (SwiftShader, llvmpipe), as the headless checks do. */
+export function isSoftware(r: { getContext(): unknown }): boolean {
+  const gl = r.getContext() as WebGL2RenderingContext;
+  const info = gl.getExtension("WEBGL_debug_renderer_info");
+  return /swiftshader|llvmpipe|software/i.test(String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER)));
 }

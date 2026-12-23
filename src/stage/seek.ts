@@ -120,8 +120,8 @@ export function seekPlan(ms: number, log: readonly InputEvent[]): SeekPlan {
 
 /**
  * The page-clock time (seconds) of the step a seek feeds an event logged at `t` before: the first step start at or after `t`, by `seekPlan`'s
- * rule and its sum of steps. Live play's frames fall anywhere; page code that starts its own time from a logged input (a film clock)
- * counts that time from here in live play too, so both runs start it at the same page time.
+ * rule and its sum of steps. The stage's `hold` hook brings live play onto this grid, so
+ * page code never has to know it.
  */
 export function fedAt(t: number): number {
   let now = 0;

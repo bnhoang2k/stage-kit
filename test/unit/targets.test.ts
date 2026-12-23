@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { describe, expect, it } from "vitest";
-import { checkGrainDepth, grainDepthFactor, makeTarget, pixelRatioFor, sceneRatioFor, viewFormat } from "../../src/stage/targets.ts";
+import { checkGrainDepth, grainDepthFactor, gridFor, makeTarget, pixelRatioFor, sceneRatioFor, viewFormat } from "../../src/stage/targets.ts";
 
 describe("pixelRatioFor", () => {
   // the device's own ratio, no cap at 2
@@ -134,5 +134,25 @@ describe("grain by depth", () => {
     expect(() => checkGrainDepth({ from: -1, to: 25, amount: 0.25 }, "room")).toThrow(/grainDepth/);
     expect(() => checkGrainDepth({ from: 25, to: 30, amount: 1.5 }, "room")).toThrow(/grainDepth/);
     expect(() => checkGrainDepth({ from: 25, to: Number.NaN, amount: 0.25 }, "room")).toThrow(/grainDepth/);
+  });
+});
+
+describe("gridFor", () => {
+  const caps = { maxSize: 16384 } as Parameters<typeof gridFor>[5];
+  it("every size is whole pixels that agree: css x ratio is the canvas, frame is the canvas at the scale, the margin starts on a pixel", () => {
+    for (const pr of [1, 1.1, 1.25, 1.435, 1.5, 2, 2.625, 3])
+      for (const scale of [1, 0.84, 0.7, 0.58])
+        for (let w = 320; w < 2000; w += 37)
+          for (const h of [541, 731, 900]) {
+            const g = gridFor(w, h, 240, pr, scale, caps);
+            // three.js sizes the drawing buffer as floor(css x ratio)
+            expect(Math.floor(g.css.w * pr)).toBe(g.canvas.w);
+            expect(Math.floor(g.css.h * pr)).toBe(g.canvas.h);
+            expect(w - g.css.w).toBeLessThan(1 / pr + 1e-6);
+            expect(g.css.w).toBeLessThanOrEqual(w + 1e-6);
+            expect(Math.abs(g.lead * pr - Math.round(g.lead * pr))).toBeLessThan(1e-6);
+            expect(g.sx * g.css.w).toBeCloseTo(g.frame.w, 6);
+            if (scale === 1) expect(g.frame).toEqual(g.canvas);
+          }
   });
 });

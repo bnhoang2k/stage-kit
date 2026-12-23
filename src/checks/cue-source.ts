@@ -1,5 +1,5 @@
 import type { Check, GateState } from "./check.js";
-import { readState } from "./check.js";
+import { readLoaded } from "./check.js";
 
 type Sheet = GateState["players"][number];
 
@@ -13,10 +13,11 @@ export function cuesWithoutSource(sheet: Sheet): string[] {
 /** Passes when every cue of every cue sheet (each view's and each page player's) has a `src`. */
 export const check: Check = {
   name: "cue-source",
+  subject: "page",
   async run(ctx) {
     const h = await ctx.open();
     try {
-      const s = await readState(h);
+      const s = await readLoaded(h);
       const sheets = [...s.views.map((v) => v.sheet), ...s.players];
       return { failures: sheets.flatMap(cuesWithoutSource).map((id) => `cue-source: cue ${id} has no src; say where its numbers come from`) };
     } finally {

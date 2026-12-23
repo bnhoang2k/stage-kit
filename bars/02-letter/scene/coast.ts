@@ -116,9 +116,9 @@ export const BROOK_HELD = 31.8;
 export type CoastParts = { ground: T.Mesh; bankFace: T.Mesh; bankTop: T.Mesh; trees: T.InstancedMesh; house: T.Object3D[]; glass: T.MeshStandardMaterial; sea: T.Mesh; dome: T.Mesh; sunDisc: T.Mesh; brook: T.Mesh; held: T.Mesh };
 export type Coast = { s: Set3; gap: T.Mesh; parts: CoastParts; at(t: number, time: number): void; envs(r: T.WebGLRenderer): void };
 
-/** day: the day's table (coastDay); left out, the take's own. */
-export function makeCoast(THREE: typeof T, pics: Pictures, day: readonly CoastLight[] = DAY): Coast {
-  const s = new Set3(THREE, 0xb8d2e6, [0xbfdcff, 0x3e5a2c, 1.1], undefined, pics.paper);
+/** day: the day's table (coastDay); left out, the take's own. real: `?look=real` (its water and sky are realcoast.ts's). */
+export function makeCoast(THREE: typeof T, pics: Pictures, day: readonly CoastLight[] = DAY, real = false): Coast {
+  const s = new Set3(THREE, 0xb8d2e6, [0xbfdcff, 0x3e5a2c, 1.1], undefined, pics.paper, real);
   s.camera.far = 140;
   const fog = new THREE.Fog(0xb8d2e6, 25, 220);
   s.scene.fog = fog;
@@ -258,6 +258,13 @@ export function makeCoast(THREE: typeof T, pics: Pictures, day: readonly CoastLi
   const porch = new THREE.PointLight(0xffb070, 0, 14, 2);
   porch.position.set(DOOR.x + DOOR.w / 2 + 0.6, SILL + 4.0, DOOR.z - 0.6);
   s.scene.add(porch);
+  // `?look=real`: the lamp in the room beyond, raking out through the gap low over the step. It casts no shadow: the door stands over it.
+  const wedge = real ? new THREE.SpotLight(0xffa050, 0, 0, 0.62, 0.8, 2) : null;
+  if (wedge) {
+    wedge.position.set(DOOR.x + 0.25, SILL + 0.34, DOOR.z + 1.5);
+    wedge.target.position.set(DOOR.x, SILL - 0.12, DOOR.z - 1.2);
+    s.scene.add(wedge, wedge.target);
+  }
 
   // The gap under the door. It writes nothing but alpha 0, so the room behind it shows through.
   const hide = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0, blending: THREE.NoBlending, fog: false, depthWrite: true });
@@ -318,7 +325,8 @@ export function makeCoast(THREE: typeof T, pics: Pictures, day: readonly CoastLi
       sun.intensity = L.n("sunI");
       const lamps = L.n("lamps");
       glass.emissiveIntensity = lamps;
-      porch.intensity = 6 * lamps;
+      porch.intensity = (real ? 0.5 : 6) * lamps;
+      if (wedge) wedge.intensity = 5 * lamps;
       sunDisc.position.copy(L.sun).multiplyScalar(105).add(s.camera.position);
       sunMat.color.copy(L.at("sunCol", tmp)).multiplyScalar(6 * Math.min(L.n("sunI"), 2.5));
       sunDisc.visible = L.sun.y > -0.06;
@@ -340,8 +348,8 @@ export function makeCoast(THREE: typeof T, pics: Pictures, day: readonly CoastLi
       sun.target.position.copy(ahead);
       sun.position.copy(ahead).addScaledVector(toSun, 60);
       for (const u of [bu, su, hu]) u.uTime.value = time;
-      water.visible = t < BROOK_HELD;
-      heldWater.visible = !water.visible;
+      water.visible = !real && t < BROOK_HELD;
+      heldWater.visible = !real && !water.visible;
       waterLight(THREE, d, s.scene.environmentIntensity, wl, day);
       setWaterLight(brook, wl);
       const lb = lateLetter(t).p;

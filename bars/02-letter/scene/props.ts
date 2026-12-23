@@ -6,6 +6,7 @@
 // Every piece is placed from the town's layout (houses.ts laneFaces: each lane house's face, doors and downpipes) and a hash of the house
 // index, never a random draw; each rests on the street or a wall, and stays out of the gutter's water and off the letter's way.
 // Units are the town's (1 unit about 5 m). Every number is by eye.
+import { placeOf } from "./oldtown.js";
 import type * as T from "three";
 import { LANDING_CHIMNEY, POT, STACKS, STACK_CAP, TOWN_GRID, houseMatrix, laneFaces, potOffsets, type HouseAt, type LaneFace } from "./houses.js";
 import { COPE_Y, END_Z, LANE_PLAN, MOUTH, STREET_Y } from "./route.js";
@@ -565,6 +566,16 @@ export function stacksOf(THREE: typeof T, houses: readonly HouseAt[]): StackAt[]
   const out: StackAt[] = [];
   for (const h of houses) {
     if (!h.stand) continue;
+    // `?look=real`: a cell's houses carry their own stacks (oldtown.ts).
+    if (h.units) {
+      h.units.flatMap((u) => u.stacks).forEach((q, k) => {
+        const u = h.units!.find((w) => w.stacks.includes(q))!;
+        const at = (o: number): [number, number] => placeOf(u, q.x + (q.alongZ ? 0 : o), q.z + (q.alongZ ? o : 0));
+        const pots = q.pots.filter((p) => p[1] > 0).map(([o, ph, r]) => ({ at: [at(o)[0], q.y1 + 0.02 + ph, at(o)[1]] as V, r, h: ph }));
+        out.push({ i: h.i, k, mid: [at(0)[0], q.y1, at(0)[1]], half: [q.hx, q.hz], capTop: q.y1 + 0.024, pots });
+      });
+      continue;
+    }
     const m = houseMatrix(THREE, h);
     const swap = Math.abs(Math.sin(h.turn)) > 0.5;
     STACKS[h.type]!.forEach((s, k) => {
@@ -643,13 +654,21 @@ export function roofPlan(THREE: typeof T, houses: readonly HouseAt[]): RoofPlan 
   for (const h of houses) {
     if (!h.stand || h.i === 89 || h.i === 90 || !inRows(h.i) || Math.abs(h.x - 0.4) > 9) continue;
     if (propHash(h.i, AERIAL_SALT) >= AERIAL_SHARE) continue;
-    const n = STACKS[h.type]!.length;
-    aerial("A" + h.i, byHouse(h.i, Math.floor(propHash(h.i, 42) * n)), 43);
+    const n = h.units ? stacks.filter((s) => s.i === h.i).length : STACKS[h.type]!.length;
+    if (n > 0) aerial("A" + h.i, byHouse(h.i, Math.floor(propHash(h.i, 42) * n)), 43);
   }
   // Dishes: on the upper walls that face the satellite, between two windows of a storey; S1 on 99's lane face. About eight.
   const dishes: DishAt[] = [];
   const dishOn = (k: string, h: HouseAt, face: 1 | -1, storey: number, at?: number): void => {
     const g = TOWN_GRID;
+    // `?look=real`: under the eaves at the end of the cell's first house.
+    if (h.units) {
+      const u = h.units[0];
+      if (!u || u.turn !== undefined) return;
+      const out = Math.cos(h.turn) * face > 0 ? 1 : -1;
+      dishes.push({ k, i: h.i, at: [out > 0 ? u.x1 : u.x0, u.eaves - 0.2, u.z1 - 0.07], out: [out, 0, 0] });
+      return;
+    }
     const y = g.top - g.storeys[h.type] * (storey + 0.5);
     const along = at ?? (h.type === 4 ? 0.15 * (propHash(h.i, 52) < 0.5 ? -1 : 1) : 0);
     const w = wallPoint(THREE, h, face, y, along);
@@ -707,6 +726,8 @@ export function roofPlan(THREE: typeof T, houses: readonly HouseAt[]): RoofPlan 
     if (!t || houses[s.i]!.row > 13 || propHash(s.i, 71) >= 0.3) continue;
     const d = Math.hypot(t.mid[0] - s.mid[0], t.mid[2] - s.mid[2]);
     if (d > 3.2 || d < 1) continue;
+    // Between two stacks of about one height only: the old town's roofs step, and a wire would run through the higher one.
+    if (houses[s.i]!.units && Math.abs(s.mid[1] - t.mid[1]) > 0.3) continue;
     stackWire("X" + s.i, s, t, s.mid[1] - 0.06 - 0.06 * propHash(s.i, 72), t.mid[1] - 0.06 - 0.06 * propHash(s.i, 73), 0.03 * d);
   }
   const faces = laneFaces(THREE, houses);

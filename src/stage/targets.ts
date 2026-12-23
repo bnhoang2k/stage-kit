@@ -154,6 +154,36 @@ export function grainDepthFactor(samples: readonly number[], near: number, far: 
   return 1 + (g.amount - 1) * farShare;
 }
 
+/** Where the canvas, the frame target and every CSS box land, in whole pixels. One `gridFor` makes all of it, so no two places round a size apart. */
+export type Grid = {
+  /** The canvas in buffer px. */
+  canvas: { w: number; h: number };
+  /** The canvas in CSS px: exactly its buffer px over the ratio, so one buffer pixel covers one device pixel. At a fractional ratio this is up to a pixel under the window's size. */
+  css: { w: number; h: number };
+  /** The margin above the window, CSS px, on a whole buffer pixel: the canvas starts this far above the window. */
+  lead: number;
+  /** The frame target in px: the canvas at the render scale. */
+  frame: { w: number; h: number };
+  /** Frame px per CSS px, across and down. They differ a little once the render scale rounds the frame's sides. */
+  sx: number;
+  sy: number;
+};
+
+/** The grid of a window of `width` x `height` CSS px with `margin` above and below, at `pr` buffer px per CSS px and render scale `scale`. */
+export function gridFor(width: number, height: number, margin: number, pr: number, scale: number, caps: TargetCaps): Grid {
+  // three.js floors `size * ratio` for the drawing buffer. A size of `px / pr` can land a hair under `px` in floating point and lose a pixel, so it goes up by the least step that does not.
+  const exact = (px: number): number => {
+    let css = px / pr;
+    while (Math.floor(css * pr) < px) css += css * Number.EPSILON;
+    return css;
+  };
+  const lead = Math.round(margin * pr) / pr;
+  const canvas = { w: Math.max(1, Math.floor(width * pr + 1e-6)), h: Math.max(1, Math.floor((height + 2 * lead) * pr + 1e-6)) };
+  const css = { w: exact(canvas.w), h: exact(canvas.h) };
+  const frame = { w: clampSide(canvas.w * scale, caps), h: clampSide(canvas.h * scale, caps) };
+  return { canvas, css, lead, frame, sx: frame.w / css.w, sy: frame.h / css.h };
+}
+
 /**
  * The pixels a box's side covers once it is snapped to whole pixels, as the browser snaps a box: from `round(start)` to `round(start + size)`,
  * in buffer px (`pr`: buffer px per CSS px, the render scale included). A target this size lands texel for pixel (composite.ts `texelBox`);

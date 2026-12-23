@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import type { StageContext } from "../../src/index.ts";
 import { filmCodeOf } from "../../src/film/code.ts";
-import { FILM_LOOKS, filmLook, filmOn, filmSources } from "../../bars/02-letter/scene/film.ts";
+import { FILM_LOOKS, filmLook, filmSources } from "../../bars/02-letter/scene/film.ts";
 import { makeFlightSide } from "../../bars/02-letter/scene/take.ts";
 import { SCANS, SURFACES, TOWN_UNITS_PER_METRE, type Pictures } from "../../bars/02-letter/scene/surfaces.ts";
 import { codeMaterial, propMaterial, type ScanInput } from "../../bars/02-letter/scene/coded.ts";
@@ -31,23 +31,6 @@ describe("bar 02's film: the files of each look", () => {
 
   it("every other look gets no film, and a look named take is not the take", () => {
     for (const look of ["kit", "kit-dusk", "kit-soft", "L1", "L2", "L3", "sun", "dusk", "soft", "nonsense", "", "take"]) expect(filmLook(look)).toBeNull();
-  });
-
-  it("the page's warm-up is left to the stage only with a film, outside the test modes and reduced motion", () => {
-    const q = (s: string): URLSearchParams => new URLSearchParams(s);
-    expect(filmOn(null, q(""))).toBe(true);
-    expect(filmOn("kit-sun", q("look=kit-sun"))).toBe(true);
-    expect(filmOn("kit", q("look=kit"))).toBe(false);
-    expect(filmOn("kit-dusk", q(""))).toBe(false);
-    for (const flag of ["headless", "seek", "stage-test"]) expect(filmOn(null, q(flag))).toBe(false);
-    expect(filmOn(null, q(""), true)).toBe(false);
-  });
-
-  it("the recorder's ?film-warm asks for a cold measure, in the test modes too, and only on a look with a film", () => {
-    const q = (s: string): URLSearchParams => new URLSearchParams(s);
-    expect(filmOn(null, q("seek&stage-test&headless&film-warm"))).toBe("measure");
-    expect(filmOn("kit-sun", q("seek&stage-test&headless&look=kit-sun&film-warm"))).toBe("measure");
-    expect(filmOn("kit", q("seek&stage-test&headless&look=kit&film-warm"))).toBe(false);
   });
 });
 
@@ -118,51 +101,39 @@ function blankPictures(): Pictures {
 const pics = blankPictures();
 const assets = { props: { bag: new THREE.BoxGeometry(1, 1, 1), bagMaps: { map: null, normalMap: null } }, kit: { Rounded: RoundedBoxGeometry as never } };
 
-describe("bar 02's take: the load path while the film plays", () => {
-  it("without a film the take compiles every place and draws it once before its first frame (the warm-up the film replaces)", () => {
-    const { ctx, calls } = fake();
-    makeFlightSide(ctx, pics, assets.kit, assets.props, null, undefined, undefined, false);
-    expect(calls.compile).toBeGreaterThan(0);
-    expect(calls.initTexture).toBe(pics.scans.length);
-    expect(calls.envs).toBeGreaterThan(0);
-  });
+describe("bar 02's take: it never warms itself", () => {
+  const make = () => {
+    const f = fake();
+    return { ...f, side: makeFlightSide(f.ctx, pics, assets.kit, assets.props) };
+  };
 
-  it("with the film on, create makes no compile call and no warm draw of its places, and the stage warms it instead", () => {
-    const { ctx, calls, renderer } = fake();
-    makeFlightSide(ctx, pics, assets.kit, assets.props, null, undefined, undefined, true);
+  it("create compiles nothing and draws no place: it lists its moments, and the stage says when", () => {
+    const { calls, renderer, side } = make();
     expect(renderer.compile).not.toHaveBeenCalled();
-    expect(calls.compile).toBe(0);
-    expect(calls.initTexture).toBe(0);
-    // The sky's light for shiny things is still made at load: it is a look, not a program.
-    expect(calls.envs).toBeGreaterThan(0);
+    expect(calls.compile + calls.compileAsync + calls.initTexture).toBe(0);
+    expect(side.warm?.map((m) => m.id)).toEqual(["night town", "dawn town", "coast", "held brook", "second room"]);
   });
 
-  it("with the film on, a film that goes off still gets the non-blocking build at the first update past 1 s, and its sky light is not made twice", () => {
-    const { ctx, calls } = fake();
-    const side = makeFlightSide(ctx, pics, assets.kit, assets.props, null, undefined, undefined, true);
-    const envs = calls.envs;
-    expect(calls.compileAsync).toBe(0);
-    side.enter?.(0.5, {} as never);
-    side.update({} as never);
-    expect(calls.compileAsync).toBeGreaterThan(0);
-    expect(calls.compile).toBe(0);
-    expect(calls.envs).toBe(envs);
-  });
-
-  it("the recorder's cold measure compiles nothing ahead, by compile or by the later build", () => {
-    const { ctx, calls, renderer } = fake();
-    const side = makeFlightSide(ctx, pics, assets.kit, assets.props, null, undefined, undefined, "measure");
-    side.enter?.(0.5, {} as never);
-    side.update({} as never);
-    expect(renderer.compile).not.toHaveBeenCalled();
-    expect(calls.compileAsync).toBe(0);
-    expect(calls.initTexture).toBe(0);
+  it("the sky's light is made once: at the first update past 1 s, or at a coast moment before it", () => {
+    for (const moments of [false, true]) {
+      const { ctx, calls, side } = make();
+      const load = calls.envs;
+      if (moments) for (const m of side.warm ?? []) m.draw(ctx.target(64, 40));
+      side.enter?.(0.5, {} as never);
+      side.update({} as never);
+      const made = calls.envs;
+      expect(made).toBeGreaterThan(load);
+      side.update({} as never);
+      expect(calls.envs).toBe(made);
+      expect(calls.compile > 0).toBe(moments);
+    }
   });
 });
 
-// A stale film brings the load stall back, silently (the stage turns it off and the take then plays live with nothing warmed ahead).
+// A stale film brings the load stall back, silently (the stage turns it off and the take then waits for its warm moments).
 // So the sidecars are checked here, not only by the browser. Any edit under bars/02-letter (scene, models, props, surfaces, take.cues.json, page.ts),
-// src/finish or src/stage/handoff.ts makes this fail until `pnpm build` (which rewrites film/code.json) and a re-record of both looks.
+// src/finish or src/stage/handoff.ts makes this fail until `pnpm build` (which rewrites film/code.json) and a re-record of both looks, or `stage-kit film … --restamp`
+// where the picture did not change.
 describe("bar 02's recorded films are fresh", () => {
   const ROOT = path.resolve(import.meta.dirname, "../..");
   const film = (f: string): { code: string } => JSON.parse(readFileSync(path.join(ROOT, "bars/02-letter/film", f), "utf8")) as { code: string };

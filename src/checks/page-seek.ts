@@ -2,7 +2,8 @@ import type { Check } from "./check.js";
 import type { InputEvent } from "../stage/input-log.js";
 import type { PageHandle } from "./harness.js";
 import { FRAME_WAIT_MS, NoFrameError, exercised, loadLog, reach, readState } from "./check.js";
-import { seekMoments } from "./seek-twice.js";
+import type { GateWindow } from "./page-driver.js";
+import { noMoments, seekMoments, thinned } from "./seek-twice.js";
 
 /**
  * What the page shows, as one string per element: its tag, id and class, its `style` attribute, its `data-*` values and its own text. The computed
@@ -27,6 +28,22 @@ const SNAPSHOT_SRC = `() => {
 }`;
 
 type Live = { t: number; snap: string[] };
+
+/**
+ * True when a seek to page time `t` (seconds) would drop an input of `log` that live play has already heard at `t`: it is later than the start of the
+ * seek's last step (`seekPlan`, src/stage/seek.ts). Live play can hear one there: the clock can stand between two whole steps when the gate's hold
+ * starts, and a page's own input made then (work that lands while the clock is held) is logged between them. The two runs then saw different inputs, so
+ * live play's content at `t` is no answer to compare with; the next frame's is. Text of a function, since it runs in the page.
+ */
+export const UNFED_SRC = `(t, log) => {
+  const STEP = 1 / 60, EPS = 1e-9;
+  const whole = Math.floor(t / STEP + EPS);
+  const start = Math.max(0, t - whole * STEP > EPS ? whole * STEP : (whole - 1) * STEP);
+  return log.some((e) => e.t > start + EPS);
+}`;
+
+/** How many frames in a row a snapshot waits for such an input to pass. A page that makes one on every frame is compared all the same. */
+const UNFED_FRAMES = 30;
 
 /**
  * Runs one phase of the check on page `h`. A stall there (`NoFrameError`) is thrown again naming the page and the phase, with the page clock and
@@ -68,7 +85,7 @@ export function sameContent(a: string, b: string): boolean {
 /**
  * Passes when the page's content after `seek(ms)` equals its content after live play to the same page time, at the midpoint and the end of every
  * beat the cue sheets play on their own. One live page is played once, and a snapshot is taken at the first frame at or after each moment, plus
- * one at the first frame. A fresh page then seeks to each snapshot's own page time. The content is read by `SNAPSHOT_SRC`. Content that is the
+ * one at the first frame; a frame whose last inputs a seek would drop is passed over for the next (`UNFED_SRC`). A fresh page then seeks to each snapshot's own page time. The content is read by `SNAPSHOT_SRC`. Content that is the
  * same in every live snapshot means nothing on the page follows the clock, so the check is `n/a`.
  *
  * With `--log`, the live page first reaches what the log needs (`reach`), then plays the log through the `feed` hook, each event at its own time
@@ -80,7 +97,7 @@ export function sameContent(a: string, b: string): boolean {
  */
 export const check: Check = {
   name: "page-seek",
-  perView: true,
+  subject: "view",
   async run(ctx) {
     let moments: number[];
     try {
@@ -90,7 +107,7 @@ export const check: Check = {
       if (e instanceof NoFrameError) throw new NoFrameError("the first page, finding the moments: it loads the log and seeks to its end");
       throw e;
     }
-    if (moments.length === 0) return { failures: [], tested: [], na: "no beat of the page's cue sheets plays on its own, so there is no moment to seek to (pass --seek-ms to name one)" };
+    if (moments.length === 0) return noMoments(ctx);
     const live = await ctx.open();
     let lives: Live[];
     let liveLog: InputEvent[] | null = null;
@@ -101,13 +118,15 @@ export const check: Check = {
       const log = ctx.log;
       if (log) await phase(live, "the live page, reaching what the log needs", () => reach(live, log));
       const r = await live.page.evaluate(
-        ({ src, moments, limit, feed }) =>
+        ({ src, unfedSrc, moments, limit, feed, unfedFrames }) =>
           new Promise<{ out: Live[]; timedOut: boolean }>((resolve) => {
             type Original = { requestAnimationFrame(cb: FrameRequestCallback): number };
             type Ev = { t: number };
-            const w = window as unknown as { __stage: { state(): { t: number; pending?: { count: number } }; feed(e: Ev[]): void }; __stageOriginals?: Original };
+            const w = window as unknown as { __stage: { state(): { t: number; pending?: { count: number } }; feed(e: Ev[]): void; log(): Ev[] }; __stageOriginals?: Original };
             const raf = w.__stageOriginals?.requestAnimationFrame ?? requestAnimationFrame.bind(window);
             const snap = new Function("return " + src)() as () => string[];
+            const unfed = new Function("return " + unfedSrc)() as (t: number, log: Ev[]) => boolean;
+            let waited = 0;
             const out: Live[] = [];
             let last = w.__stage.state().t;
             let lastAt = performance.now();
@@ -126,7 +145,12 @@ export const check: Check = {
                 const base = t0;
                 const targets = [base * 1000, ...moments.map((m) => base * 1000 + m)];
                 // The stage's frame has run before this callback, so the content and `t` are of one frame.
-                while (out.length < targets.length && s.t * 1000 >= (targets[out.length] as number)) out.push({ t: s.t, snap: snap() });
+                const due = (): boolean => out.length < targets.length && s.t * 1000 >= (targets[out.length] as number);
+                if (due() && waited < unfedFrames && unfed(s.t, w.__stage.log())) waited++;
+                else {
+                  waited = 0;
+                  while (due()) out.push({ t: s.t, snap: snap() });
+                }
                 if (out.length >= targets.length) return resolve({ out, timedOut: false });
                 if (feed) while (next < feed.length && base + (feed[next] as Ev).t <= s.t) w.__stage.feed([feed[next++] as Ev]);
               }
@@ -135,7 +159,7 @@ export const check: Check = {
             };
             raf(tick);
           }),
-        { src: SNAPSHOT_SRC, moments, limit: FRAME_WAIT_MS, feed: ctx.log ? [...ctx.log].sort((a, b) => a.t - b.t) : null },
+        { src: SNAPSHOT_SRC, unfedSrc: UNFED_SRC, unfedFrames: UNFED_FRAMES, moments, limit: FRAME_WAIT_MS, feed: ctx.log ? [...ctx.log].sort((a, b) => a.t - b.t) : null },
       );
       if (r.timedOut) {
         await phase(live, `the live page, playing to moment ${r.out.length + 1} of ${moments.length + 1}`, () => Promise.reject(new NoFrameError()));
@@ -158,7 +182,7 @@ export const check: Check = {
       for (const l of lives) {
         const got = await seeked.page.evaluate(async ({ src, ms }) => {
           // A seek held at the pending barrier draws later: read the content only once it has.
-          await (window as unknown as { __stage: { seek(m: number): Promise<void> } }).__stage.seek(ms);
+          await (window as unknown as GateWindow).__stage.seek(ms);
           return (new Function("return " + src)() as () => string[])();
         }, { src: SNAPSHOT_SRC, ms: l.t * 1000 });
         // A view counts as tested only when a seeked page exercised it (it left its start state or ran), not when it is only listed.
@@ -172,7 +196,7 @@ export const check: Check = {
             const name = a.split("␟")[0];
             const cut = (s: string): string => s.replaceAll("␟", " | ").slice(0, 160);
             failures.push(`page-seek: element ${name} differs after seek(${(l.t * 1000).toFixed(0)}) from live play to the same time: live "${cut(a)}", seeked "${cut(b)}"`);
-            if (!ctx.all) return { failures };
+            if (!ctx.all) return { failures, tested: [...tested] };
           }
         }
       }
@@ -180,6 +204,6 @@ export const check: Check = {
       await seeked.close();
     }
     // With --all the run reached every moment, so the views it exercised were tested, failures or not (the gate's `views:` line reads them).
-    return { failures, tested: [...tested] };
+    return { failures, tested: [...tested], untested: thinned(ctx) };
   },
 };

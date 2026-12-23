@@ -1,5 +1,5 @@
 import type { Check, GateCtx } from "./check.js";
-import { FRAME_WAIT_MS, NoFrameError, waitFrames } from "./check.js";
+import { FRAME_WAIT_MS, NoFrameError, loaded, waitFrames } from "./check.js";
 
 /** The first frame must be under 3 times the median frame. */
 const TIMES = 3;
@@ -39,9 +39,10 @@ export function steadyAfter(iv: readonly number[], drew: readonly boolean[], at:
  * Frame times are the gaps between the browser's own frame callbacks; each gap also notes whether the stage ran a frame in it (`__stage.frames()`).
  * Returns, per view, the longest gap around its first drawn frame and the steady gap after it (`steadyAfter`). A view that never draws is an error.
  */
-export async function walk(ctx: GateCtx): Promise<{ entries: Entry[]; seen: number; warnings: string[] }> {
+export async function walk(ctx: GateCtx): Promise<{ entries: Entry[]; inFirst: string[]; warnings: string[] }> {
   const h = await ctx.open("live-sched");
   try {
+    await loaded(h);
     await h.page.evaluate(() => {
       type Original = { requestAnimationFrame(cb: FrameRequestCallback): number };
       const w = window as unknown as {
@@ -73,11 +74,13 @@ export async function walk(ctx: GateCtx): Promise<{ entries: Entry[]; seen: numb
     }, ctx.views);
     const entries: Entry[] = [];
     const warnings: string[] = [];
-    let seen = 0;
+    const inFirst: string[] = [];
     for (const v of views.sort((a, b) => a.top - b.top)) {
       // A view in the first window, or in the margin below it, is drawn from the start and never "entered".
-      if (v.top < v.h + v.margin) continue;
-      seen++;
+      if (v.top < v.h + v.margin) {
+        inFirst.push(v.id);
+        continue;
+      }
       // The quiet spot sits half a window below the drawn band (the window plus the stage's margin), so the view is not drawn there at any margin.
       await h.page.evaluate((y) => scrollTo({ top: y, behavior: "instant" }), Math.max(0, v.top - 1.5 * v.h - v.margin));
       await waitFrames(h, 3);
@@ -132,7 +135,7 @@ export async function walk(ctx: GateCtx): Promise<{ entries: Entry[]; seen: numb
       if (steady === null) warnings.push(`first-frame-spike: the stage drew ${drawn} frame${drawn === 1 ? "" : "s"} after view "${v.id}" entered, too few for a steady frame, so its first frame's time was not judged`);
       entries.push({ id: v.id, first, steady, drawn, built, gaps });
     }
-    return { entries, seen, warnings };
+    return { entries, inFirst, warnings };
   } finally {
     await h.close();
   }
@@ -142,18 +145,21 @@ export async function walk(ctx: GateCtx): Promise<{ entries: Entry[]; seen: numb
  * Passes when the first frame after a view enters the window is under 3 times the steady frame (the median of the frames the stage drew after the
  * entry, `steadyAfter`) and no new program was built as it came in (two separate failure lines). The page runs with the live scheduler on, so the
  * stage warms a view before it comes in (the fault this check catches is a scene that builds a material only when it first draws live). A view in the first
- * window at load never enters, so with no view outside it the check is `n/a`.
+ * window at load never enters, so with no view outside it the check is `n/a`. It walks the views listed at load: one that is made
+ * later is printed as untested.
  */
 export const check: Check = {
   name: "first-frame-spike",
+  subject: "view",
   async run(ctx) {
     const first = await walk(ctx);
-    if (first.seen === 0) return { failures: [], na: "every view is in the first window when the page loads, so none enters later" };
+    const none = Object.fromEntries(first.inFirst.map((id) => [id, "in the first window when the page loads, so it never enters"]));
+    if (first.entries.length === 0) return { failures: [], tested: [], none, na: "every view listed at load is in the first window, so none of them enters later" };
     const slow = (e: Entry): boolean => e.steady !== null && !(e.first < TIMES * e.steady);
     // A program built as a view comes in is its own failure, as `warm.test.ts` asserts it apart from the time.
     const failures = first.entries.filter((e) => e.built > 0).map((e) => `first-frame-spike: ${e.built} new program${e.built === 1 ? " was" : "s were"} built as view "${e.id}" came in; build them in warm-up`);
     const lines = (list: Entry[]): string[] => list.filter(slow).map((e) => `first-frame-spike: the first frame after view "${e.id}" entered took ${e.first.toFixed(1)} ms, not under ${TIMES} times the steady frame the stage drew after it (${(e.steady ?? 0).toFixed(1)} ms)`);
     failures.push(...lines(first.entries));
-    return { failures, warnings: first.warnings };
+    return { failures, warnings: first.warnings, tested: first.entries.map((e) => e.id), none };
   },
 };

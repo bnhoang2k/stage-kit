@@ -8,12 +8,14 @@
 // Every patched surface reads one shared set of uniforms. uLkOn is 1 only while the dawn town draws (its scene's onBeforeRender), so a
 // surface the town shares with another place (the letter's paper) draws there exactly as before.
 import type * as T from "three";
-import { COPE_Y, END_Z, LANE_X, OUTLET } from "./route.js";
+import { COPE_Y, END_Z, LANE_X, OUTLET, PIPE } from "./route.js";
+import type { SkyLook } from "./sky.js";
+import { LAMP_GLSL } from "./night.js";
 
 type V = [number, number, number];
 /** The three lights, each on the code's lane and on the kit's (kit-...): the same light, two lanes. */
 export type LightName = "sun" | "dusk" | "soft";
-export type LookName = "L1" | "L2" | "L3" | "kit" | LightName | `kit-${LightName}`;
+export type LookName = "L1" | "L2" | "L3" | "kit" | LightName | `kit-${LightName}` | "real";
 export const isLook = (s: string | null | undefined): s is LookName => !!s && Object.prototype.hasOwnProperty.call(LOOKS, s);
 
 export type LookParams = {
@@ -58,6 +60,31 @@ export type LookParams = {
   kitCoast?: true;
   /** The kit coast's own grade (kitcoast.ts gradeCoast), so its morning sits beside the graded lane; faded out by the sunset. */
   coastGrade?: { gain: V; pivot: number; contrast: number; sat: number; cool: V; fade: [number, number] };
+  /** `real`, the page with no ?look= (REAL below): its own sky, soft contact-hardened shadows, bounced light, muted surfaces and the light in the air. */
+  real?: RealLight;
+};
+
+/** What `real` adds to a town's light (sky.ts, night.ts, lens.ts read the rest of it). */
+export type RealLight = {
+  sky: SkyLook;
+  /** How much of each surface's own colour is kept (1: all), and how light the surfaces are. */
+  mute: [number, number];
+  /** Light thrown back by the lit walls across the street and by the lit ground: its colour (linear, before the surface's own). */
+  bounce: V;
+  /** The light's angular size (radians, half its width; wider than life, so the edges read soft) for the shadows' penumbra. */
+  size: number;
+  /** How much a wet, level surface shines back the light and the sky. */
+  wet: number;
+  /** The street lamps' light on surfaces and in the air (night only). */
+  street: { on: V; air: V } | null;
+  /** How much of the sky's light the letter takes against the rest (thin, pale paper, kept readable against a dark town), and how much of
+   * the sun's or the moon's (held under white, so its writing and its folds stay). */
+  paper: [number, number];
+  /** The most a wet slate or a pane gives back of the sun or the moon itself (linear), and how fast that falls with distance (per unit): a far roof
+   * is many small facets, so its glint is broken and dim, never a white patch. */
+  glint: [number, number];
+  /** The light scattered in the air toward the lens, how high the thick air reaches (units), and how forward it scatters. */
+  air: { col: V; fall: number; far: number; g: number };
 };
 
 const LAMP_COL: V = [1.0, 0.56, 0.24];
@@ -193,7 +220,7 @@ const onCode = (l: Light): LookParams => {
 };
 const onKit = (l: Light): LookParams => ({ ...KIT, ...l });
 
-export const LOOKS: Record<LookName, LookParams> = {
+const NAMED: Record<Exclude<LookName, "real">, LookParams> = {
   ...TESTED,
   kit: KIT,
   sun: onCode(LIGHTS.sun),
@@ -216,6 +243,123 @@ export const LOOKS: Record<LookName, LookParams> = {
   "kit-dusk": onKit(LIGHTS.dusk),
   "kit-soft": onKit(LIGHTS.soft),
 };
+// kit-sun without its grade for the coast: `real`'s coast has colours of its own (realcoast.ts, coastlook.ts).
+const { coastGrade: _sunOnly, ...SUN_BREAK } = NAMED["kit-sun"];
+// `real` starts from kit-sun: the kit lane and the kit coast under the sun break. Its town's light is its own.
+// Dawn: the sun is low (about 25 degrees up), to the camera's left and a hair behind it, under broken cloud. The walls and roof slopes that face
+// it are lit; it rakes the gables toward us, so their stones stand out; the left-hand fronts are in the sky's cool shade.
+// While the letter falls into the lane a cloud crosses the sun; when it clears (REAL_SUN) the light comes down the lane from behind us, as
+// under kit-sun: from the left it would never reach the lane's floor.
+const REAL_DAWN: LookParams = {
+  ...SUN_BREAK,
+  key: { to: [-0.88, 0.42, 0.2], color: 0xffb678, i: 11, radius: 3 },
+  hemi: [0x7ea2e4, 0x2a2826, 0.34],
+  env: 0.16,
+  haze: { even: 0.008, ground: 0.03, fall: 1.7, col: [0.15, 0.19, 0.27], sun: [0.75, 0.5, 0.3], low: 0.3 },
+  grade: { gain: [1.4, 1.36, 1.32], pivot: 0.17, contrast: 1.3, sat: 1.0, warmCut: 0.0, cool: [0.84, 0.95, 1.18] },
+  skyK: 0.24,
+  rain: { ...KIT.rain, n: 500, alpha: 0.1, soft: 2.6 },
+  real: {
+    sky: {
+      zen: [0.07, 0.15, 0.34],
+      hor: [0.3, 0.38, 0.49],
+      warm: [0.95, 0.62, 0.36],
+      to: [-0.86, 0.24, -0.4],
+      glow: [0.6, 0.34, 0.14],
+      clear: 0.5,
+      scale: 1.5,
+      lit: [1.2, 0.92, 0.7],
+      shade: [0.12, 0.155, 0.235],
+      rim: [1.8, 1.1, 0.55],
+      moon: [0, 0, 0],
+      moonR: 0,
+      stars: 0,
+    },
+    mute: [0.6, 0.8],
+    bounce: [0.2, 0.115, 0.055],
+    size: 0.016,
+    wet: 1,
+    street: null,
+    paper: [1.5, 0.5],
+    glint: [1.2, 0.05],
+    air: { col: [0.15, 0.092, 0.048], fall: 2.6, far: 14, g: 0.2 },
+  },
+};
+/** The dawn town as it is seen from the air and the roof (to 15.8 s; REAL_DAWN is the lane's own light and takes over in the fall): a clear warm
+ * side, a cool shade lit by the sky, mist lying in the streets, and air that cools and pales with distance. */
+export const REAL_TOWN = {
+  mute: [0.9, 0.86] as [number, number],
+  bounce: [0.07, 0.052, 0.036] as V,
+  hemi: 0.4,
+  key: 14,
+  sun: 0xffc78e,
+  haze: { even: 0.009, ground: 0.06, fall: 0.6, col: [0.23, 0.31, 0.42] as V, sun: [0.5, 0.43, 0.36] as V },
+  grade: { pivot: 0.24, contrast: 1.6, sat: 1.12 },
+  air: [0.022, 0.017, 0.011] as V,
+  /** Back to the lane's light between these times. */
+  until: [15.7, 17.4],
+} as const;
+/** The two desks by lamplight: the colour the stage's own finishing pass gives them (`s.grade`), so it can be switched off there. By eye. It is all
+ * there while the letter lies on a desk and gone by the times the letter has left the first room and before it is up in the second. */
+export const REAL_DESK = {
+  grade: { contrast: 1.1, saturation: 1.16, lift: 0.04, gain: 1.05 },
+  out: [3.2, 5] as [number, number],
+  back: [40.2, 42.6] as [number, number],
+} as const;
+/** The fall into the lane (15.8 to 17.7 s), while the sun is off the lane's floor. The sun is still on the walls' tops: its colour, and the height
+ * (world y) its edge has reached at the two ends of the fall. The shops' lamps, [x, y, z], and their strength; the letter's share of the sky. */
+export const REAL_FALL = {
+  tops: [2.6, 1.5, 0.75] as V,
+  edge: [-7.2, -5.6] as [number, number],
+  lamps: [[-4.16, -8.42, -29.45], [-4.2, -8.1, -31.9], [-1.96, -8.05, -29.58]] as V[],
+  lampK: 1.05,
+  /** The shade's tint there (the grade's own is set for the sunlit lane, and turned the whole street blue). */
+  cool: [0.97, 0.99, 1.04] as V,
+  paper: 2.1,
+} as const;
+// Night: the moon ahead and to the right, over broken cloud. The walls that face it are lit cool and throw real shadows; the rest is near
+// black but for the windows and the lamps down in the streets, whose light rises into the mist.
+// The drawn moon stands a little nearer the frame's middle than its light comes from, so it is in the picture and still lights a side we see.
+export const REAL_NIGHT: LookParams = {
+  ...NAMED["kit-sun"],
+  key: { to: [0.8, 0.5, -0.24], color: 0xa9bfe6, i: 3.6, radius: 3 },
+  hemi: [0x6076a4, 0x262830, 0.36],
+  env: 0.1,
+  haze: { even: 0.01, ground: 0.04, fall: 1.9, col: [0.0105, 0.0145, 0.024], sun: [0.03, 0.036, 0.048], low: 0.6 },
+  grade: { gain: [1.35, 1.35, 1.35], pivot: 0.05, contrast: 1.16, sat: 1.0, warmCut: 0.0, cool: [0.92, 0.98, 1.1] },
+  lamps: { i: 0, glass: 0, mirror: 0, air: 0 },
+  lit: 0.2,
+  paperGlow: 0,
+  culvert: [0, 0, 0],
+  real: {
+    sky: {
+      zen: [0.0028, 0.0045, 0.0095],
+      hor: [0.0115, 0.0155, 0.025],
+      warm: [0.02, 0.0245, 0.034],
+      to: [0.21, 0.215, -0.95],
+      glow: [0.03, 0.036, 0.048],
+      clear: 0.48,
+      scale: 1.6,
+      lit: [0.034, 0.041, 0.055],
+      shade: [0.0045, 0.006, 0.0105],
+      rim: [0.42, 0.46, 0.52],
+      moon: [7, 7, 6.6],
+      moonR: 0.0105,
+      stars: 0.5,
+    },
+    mute: [0.42, 0.72],
+    bounce: [0.03, 0.036, 0.048],
+    size: 0.012,
+    wet: 0.4,
+    paper: [3.2, 2.4],
+    street: { on: [0.62, 0.3, 0.105], air: [0.075, 0.036, 0.0125] },
+    glint: [0.13, 0.05],
+    air: { col: [0.011, 0.0135, 0.019], fall: 2.4, far: 18, g: 0.4 },
+  },
+};
+/** The dawn sun of `real` over the take: its strength (a cloud crosses it as the letter falls into the lane) and which way it comes from. */
+export const REAL_SUN = { out: [15.8, 16.4], back: [16.65, 17.7], lane: [0.1, 0.62, 0.78] as V } as const;
+export const LOOKS: Record<LookName, LookParams> = { ...NAMED, real: REAL_DAWN };
 
 /** The uniforms every patched surface shares. */
 export type LookUniforms = ReturnType<typeof lookUniforms>;
@@ -251,6 +395,21 @@ export function lookUniforms(THREE: typeof T, p: LookParams, ground: number, lam
     uLkRefl: { value: null as T.Texture | null },
     uLkReflM: { value: new THREE.Matrix4() },
     uLkReflK: { value: new THREE.Vector4(0.015, p.smear ?? 0.014, 0, 0) },
+    /** `real`: [colour kept, lightness, wet sheen, the light's strength now]; the bounced light; the light's own colour. */
+    uLkReal: { value: new THREE.Vector4(p.real?.mute[0] ?? 1, p.real?.mute[1] ?? 1, p.real?.wet ?? 0, 1) },
+    uLkPaperK: { value: new THREE.Vector2(...(p.real?.paper ?? [1, 1])) },
+    uLkBounce: { value: v3(p.real?.bounce ?? [0, 0, 0]) },
+    /** Its shadows: the penumbra's growth per unit of the map's depth, and the largest and least width (all in the map's uv), and the map's depth per unit of uv on a
+     * slope of one half turn (a wide sample asks for that much more depth, so a tilted face does not shade itself). */
+    uLkShade: { value: new THREE.Vector4(0, 0.01, 0.0005, 0) },
+    /** Its glint's ceiling and fall with distance; the lit side of the lane on its dark side; the letter's share of the sky, times this. */
+    uLkCap: { value: new THREE.Vector4(p.real?.glint[0] ?? 1, p.real?.glint[1] ?? 0, 0, 1) },
+    /** The sun still on the walls' tops while the lane is in shade: its colour, and its edge's height (w). */
+    uLkTops: { value: new THREE.Vector4(0, 0, 0, 0) },
+    /** Its street lamps (night.ts lampMap): the map, where it lies, and their colour and height. */
+    uLkLm: { value: null as T.Texture | null },
+    uLkLmR: { value: new THREE.Vector4(0, 0, 0, 0) },
+    uLkLmC: { value: new THREE.Vector4(0, 0, 0, 0) },
   };
 }
 
@@ -362,10 +521,10 @@ if(uLkOn>.5){vec2 pu=vec2(0.);
 }
 
 /** Patches one material of the dawn town to read the look. `kind`: what it is, for the few that get more (the lanterns' glass). */
-function patch(m: T.Material, u: LookUniforms, extra: { lantern: boolean; paper: boolean; soft: boolean; baked?: boolean; kit?: boolean }): void {
+function patch(m: T.Material, u: LookUniforms, extra: { lantern: boolean; paper: boolean; soft: boolean; baked?: boolean; kit?: boolean; real?: boolean }): void {
   const base = m.onBeforeCompile;
   const key =
-    m.customProgramCacheKey() + "|look" + (extra.lantern ? "-lantern" : "") + (extra.paper ? "-paper" : "") + (extra.soft ? "" : "-hard") + (extra.baked ? "-baked" : "") + (extra.kit ? "-kit" : "");
+    m.customProgramCacheKey() + "|look" + (extra.lantern ? "-lantern" : "") + (extra.paper ? "-paper" : "") + (extra.soft ? "" : "-hard") + (extra.baked ? "-baked" : "") + (extra.kit ? "-kit" : "") + (extra.real ? "-real" : "");
   const std = (m as T.MeshStandardMaterial).isMeshStandardMaterial === true;
   m.onBeforeCompile = (s, r) => {
     base.call(m, s, r);
@@ -386,7 +545,7 @@ function patch(m: T.Material, u: LookUniforms, extra: { lantern: boolean; paper:
         `#include <aomap_fragment>
 if(uLkOn>.5){vec3 lkN=normalize((vec4(normal,0.)*viewMatrix).xyz);float lkO=1.;${hasSAO ? "lkO*=pow(max(sAO,.001),uLkAO.x-1.);" : ""}
 lkO*=mix(mix(uLkAO.y,1.,smoothstep(0.,uLkAO.z,vLkW.y-uLkAO.w)),1.,abs(lkN.y));
-reflectedLight.indirectDiffuse*=lkO;reflectedLight.indirectSpecular*=mix(1.,lkO,.75);${extra.soft ? "" : "reflectedLight.directDiffuse*=.12;"}}`,
+reflectedLight.indirectDiffuse*=lkO;reflectedLight.indirectSpecular*=mix(1.,lkO,.75);${extra.soft || (extra.real && m.name === "Pipe") ? "" : "reflectedLight.directDiffuse*=.12;"}}`,
       );
     // The key is a soft light (an overcast sky's bright side, not a sun): its highlights are as broad as a light of some size makes
     // them, not pin points. Its direct light only: reflections keep their own roughness. The water keeps its own (broadened, the
@@ -394,6 +553,7 @@ reflectedLight.indirectDiffuse*=lkO;reflectedLight.indirectSpecular*=mix(1.,lkO,
     // (its own diffuse was set for the old, weak key): under the look's stronger key it keeps an eighth of it.
     if (std && extra.soft && f.includes("#include <lights_fragment_begin>"))
       f = f.replace("#include <lights_fragment_begin>", "float lkR0=material.roughness;if(uLkOn>.5)material.roughness=max(material.roughness,.3);\n#include <lights_fragment_begin>\nmaterial.roughness=lkR0;");
+    if (std && extra.real) f = realSurface(f, extra.paper, m.name === "Pipe");
     // The water already mirrors the sky the key stands for (its environment): the key's own highlight on it counted that sky twice.
     if (std && !extra.soft && f.includes("#include <lights_fragment_begin>"))
       f = f.replace("#include <lights_fragment_begin>", "#include <lights_fragment_begin>\nif(uLkOn>.5)reflectedLight.directSpecular*=.1;");
@@ -425,6 +585,16 @@ void main() {`,
     // The kit's paper block goes in first, so the glow's share lands before it: after it, the share (0 under the kit looks) wiped out
     // the light the block adds (the key through the sheet, the culvert's daylight), and the boat was black inside the culvert.
     if (extra.kit) f = kitTells(f, extra.paper);
+    // The lane's mirror picture (take.ts kitMirror) is true at the lane's water level, seen from above it. Down the culvert's bend the water drops
+    // away and the lens skims that level, and for a frame at 22.35 s the picture filled the whole crest, a white flash: there the water's own
+    // reflection takes over.
+    if (extra.real)
+      f = f.replace("env=lkMirror(p,n,env);", "env=mix(env,lkMirror(p,n,env),smoothstep(-.12,-.03,p.y-aqLevel(LK_END+1.))*smoothstep(-.9,-.1,cameraPosition.z-LK_END));");
+    // In the culvert the water mirrors the brick as it is lit now, and carries one broken reflection of the day, not glints strewn round the bow.
+    if (extra.real)
+      f = f
+        .replace("+.015,0.,1.)+.1)*mix(.45,1.,smoothstep(.02,.1,hab));", "+.015,0.,1.)+.1)*mix(.45,1.,smoothstep(.02,.1,hab))*(uLkOn>.5?vec3(2.6,2.1,1.7):vec3(1.));")
+        .replace("*exp(-length(p-uB)*.5))*1.2*inP;", "*exp(-length(p-uB)*.5))*(uLkOn>.5?.22:1.2)*inP;");
     if (extra.paper) f = f.replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\nif(uLkOn>.5)totalEmissiveRadiance*=uLkEmK;");
     // The pipe's inside takes the far opening's daylight too.
     if (extra.kit && m.name === "Pipe" && f.includes("#include <emissivemap_fragment>"))
@@ -442,6 +612,99 @@ void main() {`,
   m.needsUpdate = true;
 }
 
+/** `real`: the culvert's inside is a brick barrel. Courses run along it, half a brick out from each other; the joints are cut back. The day at
+ * its far opening (the outlet) grazes the wall, so each brick's edge and wet face that leans to it catches a glint, fewer and duller the
+ * farther the wall is from the opening. */
+const BRICK_LIGHT = `vec3 lkO=vec3(${OUTLET.map((v) => v.toFixed(3)).join(",")})-vLkW;float lkD=length(lkO);lkO/=lkD;vec3 lkV=normalize(cameraPosition-vLkW);
+  float lkBd=1.-.8*smoothstep(-36.9,-35.4,vLkW.z);float lkE=lkBd/(1.+lkD*lkD/.5);float lkM=1./(1.+pow(max(LK_END-vLkW.z,0.)/.75,2.));
+  float lkS=pow(max(dot(rN,normalize(lkO+lkV)),0.),mix(40.,14.,lkB.z))*(.04+.96*pow(1.-max(dot(rN,lkV),0.),4.));
+  reflectedLight.directDiffuse=material.diffuseColor*(vec3(1.,.98,.92)*2.6*lkE*(.3+1.4*max(dot(rN,lkO),0.))+vec3(.95,.86,.74)*1.5*lkM*(.45+.8*max(rN.z,0.))+vec3(.05,.054,.06));
+  reflectedLight.directSpecular=vec3(1.05,1.,.9)*.9*lkS*lkE*lkB.y*smoothstep(.45,.95,lkB.w);
+  reflectedLight.indirectDiffuse=vec3(0.);reflectedLight.indirectSpecular*=.08*lkM;`;
+const BRICK_PIPE = /* glsl */ `
+vec3 lkBn;vec3 lkCol;
+float lkH(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
+float lkN(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(lkH(i),lkH(i+vec2(1.,0.)),f.x),mix(lkH(i+vec2(0.,1.)),lkH(i+vec2(1.,1.)),f.x),f.y);}
+float lkMidY(float z){${PIPE.slice(1)
+  .map((b, i) => `if(z>=${b[2].toFixed(3)})return mix(${b[1].toFixed(3)},${PIPE[i]![1].toFixed(3)},clamp((z-(${b[2].toFixed(3)}))/${(PIPE[i]![2] - b[2]).toFixed(3)},0.,1.));`)
+  .join("")}return ${PIPE[PIPE.length - 1]![1].toFixed(3)};}
+// lkCol: its colour. x: 1, y: 1 on its face and 0 in the joint, z: how dry it is, w: how much water it holds. lkBn: the wall's normal there.
+vec4 lkBrick(vec3 p,vec3 vn){vec2 o=vec2(p.x-(${LANE_X.toFixed(3)}),p.y-lkMidY(p.z));float a=atan(o.x,o.y);vec3 n=normalize(vec3(-o,0.));
+  vec2 b=vec2(-p.z/.05,a*.55/.0172);float row=floor(b.y);b.x+=.5*mod(row,2.)+.12*lkH(vec2(row,3.));vec2 c=vec2(floor(b.x),row),f=b-c;
+  float px=max(fwidth(b.y),fwidth(p.z)/.05);float see=1.-smoothstep(.35,1.1,px);
+  vec2 e=min(f,1.-f)*vec2(.05,.0172);float j=smoothstep(.0008,.0022,min(e.x,e.y));
+  float t=lkH(c),t2=lkH(c+17.3);vec3 tx=normalize(cross(n,vec3(0.,0.,1.)));
+  float wear=lkH(floor(b*vec2(5.,2.))+3.);
+  vec2 edge=vec2(f.x<.5?-1.:1.,f.y<.5?-1.:1.)*(1.-smoothstep(.0008,.0032,e));
+  lkBn=normalize(n+see*(vec3(0.,0.,-1.)*(edge.x*.7+(t-.5)*.2+(wear-.5)*.14)+tx*(edge.y*.5+(t2-.5)*.16)));
+  // Brown, red and soot; a few pale new ones; lime run down from the joints; near the water green-black and wet. A header ring stands every metre or so.
+  float hab=p.y-lkMidY(p.z)+.5;float t3=lkH(c+31.7);
+  lkCol=mix(vec3(.085,.05,.033),vec3(.17,.075,.045),smoothstep(.35,.9,t));lkCol=mix(lkCol,vec3(.03,.027,.025),step(.72,t3)*.55);lkCol=mix(lkCol,vec3(.24,.19,.14),step(.965,t2)*.7);
+  lkCol*=.75+.5*wear;float ringK=smoothstep(.0,.012,.1-abs(fract(-p.z/.62)-.5)*.62);lkCol=mix(lkCol,vec3(.19,.15,.115)*(.7+.6*t),ringK*.75);
+  float run=lkN(vec2(a*1.6,p.z*8.))*lkN(vec2(a*7.+4.,p.z*34.));lkCol=mix(lkCol,vec3(.3,.28,.24),smoothstep(.34,.62,run)*.4);
+  lkCol=mix(lkCol,vec3(.022,.026,.018),(1.-smoothstep(.02,.24,hab-.12*run))*.75);
+  lkCol=mix(mix(lkCol,vec3(.105,.068,.048),1.-see)*mix(1.,.8,1.-see),vec3(.16,.145,.125),(1.-j)*.55*see);
+  return vec4(1.,j,t2,(.5*lkH(c+5.1)+.5*wear)*see);}
+`;
+/** `real`: what a surface does with the light. Muted colour, soft contact-hardened shadows, light bounced off the lit side of the street,
+ * and the street lamps' light from the lamp map. No light is added to three.js. */
+function realSurface(f: string, paper: boolean, pipe: boolean): string {
+  f = f.replace("#include <common>", "#include <common>\nuniform vec4 uLkReal;uniform vec4 uLkCap;uniform vec4 uLkTops;uniform vec2 uLkPaperK;uniform vec3 uLkBounce;uniform vec4 uLkShade;uniform sampler2D uLkLm;uniform vec4 uLkLmR;uniform vec4 uLkLmC;\n" + LAMP_GLSL);
+  // (The letter's sheet is thin and its two faces share a place in the map, so what is within its own width does not shade it.)
+  // The shadow: how far off the thing that shades this point is sets how wide the edge is (the light's own size), from a few samples of
+  // the map; then the edge is read over that width. The samples turn with the pixel, a still pattern under the film's grain.
+  f = f.replace(
+    "#include <shadowmap_pars_fragment>",
+    `#include <shadowmap_pars_fragment>
+#ifdef USE_SHADOWMAP
+float lkSoftShadow(sampler2D sm,vec2 sz,float it,float bias,float rad,vec4 co){
+  if(uLkOn<.5)return getShadow(sm,sz,it,bias,rad,co);
+  vec3 c=co.xyz/co.w;c.z+=bias${paper ? "-.0008" : ""};if(c.x<0.||c.x>1.||c.y<0.||c.y>1.||c.z>1.)return 1.;
+  float a0=6.2832*fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));float dc=unpackRGBAToDepth(texture2D(sm,c.xy));float zb=0.,nb=0.;if(dc<c.z){zb=dc;nb=1.;}
+  for(int i=0;i<7;i++){float r=sqrt((float(i)+.5)/7.),a=a0+float(i)*2.39996;float d=unpackRGBAToDepth(texture2D(sm,c.xy+r*uLkShade.y*vec2(cos(a),sin(a))));if(d<c.z-r*uLkShade.y*uLkShade.w){zb+=d;nb+=1.;}}
+  if(nb<.5)return 1.;
+  float w=clamp((c.z-zb/nb)*uLkShade.x,uLkShade.z,uLkShade.y);float s=0.;
+  for(int i=0;i<20;i++){float r=sqrt((float(i)+.5)/20.),a=a0+float(i)*2.39996;s+=step(c.z-r*w*uLkShade.w,unpackRGBAToDepth(texture2D(sm,c.xy+r*w*vec2(cos(a),sin(a)))));}
+  return s/20.;}
+#define getShadow lkSoftShadow
+#endif`,
+  );
+  if (pipe) f = f.replace("#include <common>", "#include <common>\n" + BRICK_PIPE).replace("#include <lights_fragment_begin>", "vec4 lkB=vec4(1.);if(uLkOn>.5){lkB=lkBrick(vLkW,normal);material.diffuseColor=lkCol;normal=normalize((viewMatrix*vec4(lkBn,0.)).xyz);material.roughness=mix(.3,.75,lkB.z);}\n#include <lights_fragment_begin>");
+  // The paper's fibres are finer than a pixel at this distance: lit from the side, their full relief drew dark lines over the sheet.
+  f = f.replace(
+    "#include <lights_fragment_begin>",
+    `${paper ? "if(uLkOn>.5)normal=normalize(mix(nonPerturbedNormal,normal,.25));" : "if(uLkOn>.5){float lkL=dot(material.diffuseColor,vec3(.2126,.7152,.0722));material.diffuseColor=mix(vec3(lkL),material.diffuseColor,uLkReal.x)*uLkReal.y;}"}
+#include <lights_fragment_begin>`,
+  );
+  f = f.replace(
+    "#include <lights_fragment_end>",
+    `#include <lights_fragment_end>
+if(uLkOn>.5){vec3 rN=normalize((vec4(normal,0.)*viewMatrix).xyz);
+  // The bounce: a wall turned from the light faces walls that are lit; what faces down sees lit ground. High up there is more of it to see.
+  vec2 sh2=normalize(uLkSun.xz+1e-5);float back=max(-dot(rN.xz,sh2),0.);float up=smoothstep(-9.,-3.,vLkW.y);
+  ${paper ? "reflectedLight.indirectDiffuse*=uLkPaperK.x*uLkCap.w;reflectedLight.directDiffuse*=uLkPaperK.y;reflectedLight.directSpecular*=.3;" : ""}
+  ${pipe ? BRICK_LIGHT : ""}
+  ${pipe ? "" : "reflectedLight.indirectDiffuse+=material.diffuseColor*uLkBounce*uLkReal.w*(back*(.25+.75*up)+.6*max(-rN.y,0.)+.12);"}
+  ${paper || pipe ? "" : `{float sd=length(vLkW-cameraPosition),sc=uLkCap.x*exp(-sd*uLkCap.y);reflectedLight.directSpecular*=sc/(sc+max(reflectedLight.directSpecular.r,reflectedLight.directSpecular.b));}
+  // The lane's dark side faces its lit one: that wall's warm light, and more of the sky the lane opens to.
+  if(uLkCap.z>0.&&vLkW.y<-5.)reflectedLight.indirectDiffuse+=material.diffuseColor*uLkCap.z*(vec3(.34,.22,.125)*max(-rN.x,0.)+vec3(.1,.13,.18)*(.6+.4*rN.y));`}
+  if(uLkTops.r>0.)reflectedLight.directDiffuse+=${paper ? "diffuseColor.rgb*.15" : "material.diffuseColor*max(dot(rN,normalize(vec3(-.88,.42,.2))),0.)*.6"}*uLkTops.rgb*smoothstep(-.35,.55,vLkW.y-uLkTops.w);
+  // Wet, level surfaces (slates, setts, copings) shine back the low sky at a glance, more the flatter they are seen.
+  float gl=1.-max(dot(rN,normalize(cameraPosition-vLkW)),0.);
+  ${paper || pipe ? "" : "reflectedLight.indirectSpecular+=(uLkHazeC*1.6+uLkHazeS*.25*uLkReal.w)*uLkReal.z*gl*gl*gl*.5*smoothstep(.35,.85,rN.y)*mix(.3,1.,smoothstep(-8.5,-5.,vLkW.y));"}
+  // In the culvert: daylight from the lane behind us, and from the outlet; the sheet lets some of what is behind it through.
+  ${pipe ? "" : paper
+    ? `if(vLkW.z<LK_END+1.2&&vLkW.y<LK_COPE){float oD=length(vLkW-vec3(${OUTLET.map((v) => v.toFixed(3)).join(",")}));float cv=smoothstep(.25,-.45,vLkW.z-LK_END);reflectedLight.indirectDiffuse*=1.-.93*cv;reflectedLight.directDiffuse*=1.-cv;reflectedLight.directSpecular*=1.-cv;totalEmissiveRadiance*=1.-.9*cv;reflectedLight.indirectDiffuse+=cv*diffuseColor.rgb*(vec3(1.,.96,.88)*(.04+.12/(1.+oD*oD/1.2)+1.9*exp(-3.5*oD*oD))+vec3(.95,.86,.74)*.16/(1.+pow(max(LK_END-vLkW.z,0.)/.8,2.)))+(vLkW.z<LK_END?vec3(0.):diffuseColor.rgb*uLkPipe*.9*smoothstep(1.2,0.,vLkW.z-LK_END));}`
+    : "if(vLkW.z<LK_END&&vLkW.y<LK_COPE)reflectedLight.indirectDiffuse+=material.diffuseColor*uLkPipe*.35*smoothstep(0.,.5,LK_END-vLkW.z);"}
+  if(uLkLmC.x>0.){vec2 lu=(vLkW.xz+rN.xz*.07-uLkLmR.xy)*uLkLmR.zw;vec4 lm=texture2D(uLkLm,lu);float lmH=uLkLmC.w+lmY(vLkW.xz+lm.xy);
+    vec3 to=vec3(lm.x,lmH-vLkW.y,lm.y);float d2=dot(to,to);float nl=max(dot(rN,to/sqrt(d2+1e-5))*.85+.15,0.);
+    // Its own light, then the glow of the street round it, which reaches farther up the walls.
+    reflectedLight.directDiffuse+=material.diffuseColor*uLkLmC.rgb*(lm.z*nl/(d2+.05)+.55*lm.w*exp(-max(vLkW.y-lmH,0.)/1.3)*(1.-.5*abs(rN.y)));}
+}`,
+  );
+  return f;
+}
+
 /** The visible sky's dome, graded as the town is. */
 function patchSky(m: T.ShaderMaterial, u: LookUniforms): void {
   Object.assign(m.uniforms, u);
@@ -454,14 +717,18 @@ function patchSky(m: T.ShaderMaterial, u: LookUniforms): void {
 export const CULVERT_FALL = { floor: 0.18, reach: 1.1 } as const;
 const PIPE_FALL = `(${CULVERT_FALL.floor.toFixed(3)}+${(1 - CULVERT_FALL.floor).toFixed(3)}*exp(-length(vLkW-vec3(${OUTLET.map((v) => v.toFixed(3)).join(",")}))/${CULVERT_FALL.reach.toFixed(3)}))`;
 
-/** Puts the look on the dawn town's scene: every surface patched, the uniforms switched on only while it draws. */
-export function applyLook(THREE: typeof T, scene: T.Scene, sky: T.Mesh, u: LookUniforms, skip: readonly T.Object3D[], kit = false, letter?: T.Object3D): void {
+/** Puts the look on the dawn town's scene: every surface patched, the uniforms switched on only while it draws.
+ * `into` (`real`): the uniforms the surfaces read, shared by the night and the dawn; each town's own (`u`) are written into them as it draws,
+ * so a material both towns use is patched once and lit as each. */
+export function applyLook(THREE: typeof T, scene: T.Scene, sky: T.Mesh, u: LookUniforms, skip: readonly T.Object3D[], kit = false, letter?: T.Object3D, into?: LookUniforms): void {
   const seen = new Set<T.Material>();
   // The kit look knows the letter by its group (its pictured paper has no glow to know it by).
   const letterM = new Set<T.Material>();
   letter?.traverse((n) => ((n as T.Mesh).isMesh ? [(n as T.Mesh).material].flat().forEach((m) => letterM.add(m as T.Material)) : undefined));
   const skipM = new Set<T.Material>();
   for (const o of skip) o.traverse((n) => (Array.isArray((n as T.Mesh).material) ? (n as T.Mesh).material as T.Material[] : [(n as T.Mesh).material as T.Material]).forEach((m) => m && skipM.add(m)));
+  const own = u;
+  u = into ?? u;
   seen.add(sky.material as T.Material);
   patchSky(sky.material as T.ShaderMaterial, u);
   scene.traverse((n) => {
@@ -470,6 +737,10 @@ export function applyLook(THREE: typeof T, scene: T.Scene, sky: T.Mesh, u: LookU
     for (const m of Array.isArray(mats) ? mats : [mats]) {
       if (seen.has(m) || skipM.has(m)) continue;
       seen.add(m);
+      if (into) {
+        if (m.userData["lkReal"]) continue;
+        m.userData["lkReal"] = true;
+      }
       // The pipe's far end writes only alpha 0 (an opening): left alone.
       if (m.blending === THREE.NoBlending) continue;
       if ((m as T.ShaderMaterial).isShaderMaterial) continue;
@@ -478,11 +749,13 @@ export function applyLook(THREE: typeof T, scene: T.Scene, sky: T.Mesh, u: LookU
       const kitPart = m.userData["kitBaked"] !== undefined;
       const paper = (!kitPart && !!e && (m as T.MeshStandardMaterial).emissiveIntensity > 0 && e.getHex() !== 0) || (kit && letterM.has(m));
       const soft = !["GutterWater", "Pipe"].includes(m.name);
-      if (kit) patch(m, u, { lantern: n.name === "Lantern", paper, soft, baked: m.userData["kitBaked"] === true, kit: true });
+      if (kit) patch(m, u, { lantern: n.name === "Lantern", paper, soft, baked: m.userData["kitBaked"] === true, kit: true, ...(into ? { real: true } : {}) });
       else patch(m, u, { lantern: n.name === "Lantern", paper, soft });
     }
   });
+  const [from, to] = [own as Record<string, { value: unknown }>, u as Record<string, { value: unknown }>];
   scene.onBeforeRender = () => {
+    if (into) for (const k of Object.keys(from)) to[k]!.value = from[k]!.value;
     u.uLkOn.value = 1;
   };
   scene.onAfterRender = () => {

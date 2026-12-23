@@ -17,6 +17,7 @@ function applies(s: Sched, hold: Sched["holds"][number]): boolean {
  */
 export const check: Check = {
   name: "scheduler",
+  subject: "page",
   async run(ctx) {
     const failures = new Set<string>();
     await ctx.walk(async (h) => {

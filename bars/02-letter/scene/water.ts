@@ -4,6 +4,7 @@
 // middle line, and the boat's place on the water. Every number is by eye. No three.js here: the tables are plain numbers, so the
 // shaders and the meshes read the same ones.
 import { ease } from "./paper.js";
+import { REAL_DRAUGHT } from "./realpaper.js";
 import { AT_SEA, END_Z, LANE_X, OUTLET, PIPE, PIPE_R, SEA_Y, WATER_Y, lateLetter, type V } from "./route.js";
 
 /** How far the boat's keel sits under the water (it rides low, wet through). The water's level in the pipe is the keel's path plus this. */
@@ -192,6 +193,30 @@ export function brookStrip(): { pos: Float32Array; across: number; rows: number 
     }
   });
   return { pos, across, rows: zs.length };
+}
+
+/** The letter's half width and half length on the water in the take: [flat x, flat z, boat x, boat z] (coded.ts aqFrame). */
+export const BOAT_FOOT: readonly [number, number, number, number] = [0.26, 0.33, 0.075, 0.34];
+/** The same for the real letter at full size (`?look=real`): its boat is narrow and short at the waterline (realpaper.ts REAL_BOAT). */
+export const REAL_FOOT: readonly [number, number, number, number] = [0.25, 0.32, 0.062, 0.2];
+/**
+ * `?look=real`: the letter on the water. The take lifts the water to the letter (aqHump); a letter a third of the size cannot carry that,
+ * so here the letter comes down to the water: its keel `draught` under the water's own level when it is a boat, a hair over it when it lies flat. Gives the keel's height, the water's rest
+ * level there (no swell: the coast adds it to both) and how far it is afloat (0 in the air or on the doorstep). `k`: the letter's
+ * size (take.ts realScale); (x, y, z): where the take has it at road time t.
+ */
+export function realAfloat(t: number, x: number, y: number, z: number, k: number): { y: number; level: number; on: number; draught: number } {
+  const on = ease(t, 17.55, 17.9) * (1 - ease(t, 35.0, 35.75));
+  const level = z >= OUTLET[2] ? waterLevel(z) : SEA_Y + brookLift(x, z);
+  const l = lateLetter(t).fold;
+  const draught = REAL_DRAUGHT * 0.5 * k * (l.form === "boat" ? ease(l.k, 0.2, 1) : 0);
+  const bob = 0.012 * k * Math.sin(t * 3.1);
+  return { y: y + (level - draught + 0.003 * k + bob * 0.3 - y) * on, level, on, draught };
+}
+/** The real letter's footprint into a water surface's uniforms (coded.ts uBoatF, uBoatS), at size k. */
+export function aimReal(u: { uBoatF: { value: Vec4Like }; uBoatS: { value: { set(x: number, y: number, z: number): unknown } } }, k: number): void {
+  u.uBoatF.value.set(REAL_FOOT[0] * k, REAL_FOOT[1] * k, REAL_FOOT[2] * k, REAL_FOOT[3] * k);
+  u.uBoatS.value.set(k, 0, 0.03);
 }
 
 type Vec4Like = { set(x: number, y: number, z: number, w: number): unknown };

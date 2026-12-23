@@ -122,7 +122,8 @@ export type FilmResult = { frames: number; total: number; encoded: Codec[]; side
 
 const frameName = (k: number): string => String(k).padStart(5, "0") + ".png";
 
-function barOf(root: string, page: string): { bar: string; dir: string; rel: string } {
+/** The bar a page belongs to, its folder, and the page's path inside `root`. */
+export function barOf(root: string, page: string): { bar: string; dir: string; rel: string } {
   const rel = path.relative(path.resolve(root), path.resolve(root, page.split("?")[0] as string)).split(path.sep).join("/");
   const m = /^bars\/([^/]+)\/[^/]+\.html$/.exec(rel);
   if (!m) throw new Error(`film: ${page} is not a page of a bar (bars/<bar>/<page>.html)`);
@@ -169,7 +170,7 @@ function log(msg: string): void {
  * because a full take is ~1,380 frames of 1920 x 1200:
  * 1. Frames. Each is `stepTo(k * 100 / 3)` (forward from the last frame, so the cost is one frame, not a replay) and a PNG of the view's box, in `framesDir`.
  *    `budgetS` stops after that long; a rerun starts at the first missing frame (a fresh seek to the frame before it, then `stepTo` on).
- * 2. The warm pass (`warm: true`). One fresh page (with `?film-warm`, see `WARM_FLAG`) plays the whole take from 0 with no pictures and samples the program count after every frame. It is
+ * 2. The warm pass (`warm: true`). One fresh page plays the whole take from 0 with no pictures and samples the program count after every frame. It is
  *    separate from the frames, so the warm list is one continuous series and never depends on how the recording was staged.
  * 3. One encode (`encode: "av1" | "h264"`), from the whole directory of frames. Each ends by writing the sidecar (it needs the warm pass).
  * With none of `budgetS`, `warm` and `encode`, it does all of them and then deletes the frames.
@@ -236,19 +237,11 @@ export async function filmRecord(opts: FilmOpts): Promise<FilmResult> {
 
 type Job = { root: string; rel: string; look: string; total: number; fps: number; framesDir: string; el: string };
 
-/**
- * The recorder's own query flag for the warm pass (and only that): `?film-warm`. A bar's page that has a film treats it as "do not compile ahead of the first
- * draw" (bar 02: `makeFlightSide`'s `filmOn: "measure"`), so each program first built while the take plays shows as a rise from the cold count. Without it the
- * page's own load-time warm-up has compiled them all before the baseline is read and the list would name only what that warm-up missed. The stage still makes no
- * video under `?seek`. A page that does not know the flag ignores it.
- */
-export const WARM_FLAG = "film-warm";
-
 /** Opens the bar's page for the recorder on the machine's graphics card, waits for its view, and runs `body`. Closes only what it opened. */
-async function withFilmPage<T>(j: Job, body: (h: PageHandle, began: number) => Promise<T>, flags: string[] = []): Promise<T> {
+async function withFilmPage<T>(j: Job, body: (h: PageHandle, began: number) => Promise<T>): Promise<T> {
   const server = await serve(path.resolve(j.root));
   const began = Date.now();
-  const q = ["seek", "stage-test", "headless", ...(j.look !== "take" ? [`look=${encodeURIComponent(j.look)}`] : []), ...flags].join("&");
+  const q = ["seek", "stage-test", "headless", ...(j.look !== "take" ? [`look=${encodeURIComponent(j.look)}`] : [])].join("&");
   try {
     const h = await openPage(`${server.url}/${j.rel}?${q}`, { viewport: WINDOW, deviceScaleFactor: DEVICE_SCALE, hardwareGl: true });
     try {
@@ -303,7 +296,7 @@ async function recordFrames(j: Job & { start: number; budgetS?: number }): Promi
 }
 
 /**
- * The warm pass: one fresh page, the program count read before the first seek, then `seek(0)` and `stepTo` through every frame time with no
+ * The warm pass: one fresh page (under `?seek` the stage warms nothing and a scene never warms itself, so every program shows), the program count read before the first seek, then `seek(0)` and `stepTo` through every frame time with no
  * screenshots, reading the count after each frame. `warmList` over that one series is exact: a program shows as a rise only when it is first compiled.
  */
 async function warmPass(j: Job): Promise<{ baseline: number; warm: number[] }> {
@@ -319,7 +312,13 @@ async function warmPass(j: Job): Promise<{ baseline: number; warm: number[] }> {
       if (k % 200 === 0) log(`warm pass: frame ${k} of ${j.total} at ${((Date.now() - began) / 1000).toFixed(1)} s`);
     }
     return { baseline, warm: warmList(series, baseline) };
-  }, [WARM_FLAG]);
+  });
+}
+
+/** The warm list alone, from one warm pass over the page as it is now (`stage-kit film --restamp`). */
+export async function warmTimes(o: { root: string; page: string; look: string; fps: number; take: number }): Promise<number[]> {
+  const { rel } = barOf(o.root, o.page);
+  return (await warmPass({ root: o.root, rel, look: o.look, total: Math.round(o.take * o.fps), fps: o.fps, framesDir: "", el: DEFAULT_EL })).warm;
 }
 
 /** One encode of the whole directory of frames into `out` (see `FILM_VF`). */

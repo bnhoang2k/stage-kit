@@ -105,11 +105,11 @@ export type CompositeItem = {
  * a whole frame pixel, the size the target's own when it was sized from this box (`snappedSide`, targets.ts). A box on a fractional pixel, drawn
  * as it is, samples every texel between two and blurs each edge in the picture. A target clamped smaller, or one not yet resized, keeps the box.
  */
-export function texelBox(box: Box, pr: number, tw: number, th: number): Box {
-  const x = Math.round(box.x * pr) / pr;
-  const y = Math.round(box.y * pr) / pr;
-  const w = Math.abs(tw - box.w * pr) < 1 ? tw / pr : box.w;
-  const h = Math.abs(th - box.h * pr) < 1 ? th / pr : box.h;
+export function texelBox(box: Box, sx: number, sy: number, tw: number, th: number): Box {
+  const x = Math.round(box.x * sx) / sx;
+  const y = Math.round(box.y * sy) / sy;
+  const w = Math.abs(tw - box.w * sx) < 1 ? tw / sx : box.w;
+  const h = Math.abs(th - box.h * sy) < 1 ? th / sy : box.h;
   return { x, y, w, h };
 }
 
@@ -122,8 +122,8 @@ export function edgePx(edges: FadeEdges, box: Box): { top: number; right: number
 }
 
 export type Compositor = {
-  /** Draws each item over what is already in `frame`, premultiplied. `win` is the window size in CSS px. */
-  draw(renderer: THREE.WebGLRenderer, frame: THREE.WebGLRenderTarget, items: CompositeItem[], win: { w: number; h: number }, pr: number): void;
+  /** Draws each item over what is already in `frame`, premultiplied. `win` is the CSS size the whole frame covers (`Grid.css`), so the frame's px per CSS px follow from the two. */
+  draw(renderer: THREE.WebGLRenderer, frame: THREE.WebGLRenderTarget, items: CompositeItem[], win: { w: number; h: number }): void;
   dispose(): void;
 };
 
@@ -157,13 +157,15 @@ export function createCompositor(): Compositor {
   });
 
   return {
-    draw(renderer, frame, items, win, pr) {
+    draw(renderer, frame, items, win) {
+      const sx = frame.width / win.w;
+      const sy = frame.height / win.h;
       const u = quad.uniforms as Record<string, { value: unknown }>;
       (u["uWin"]?.value as THREE.Vector2).set(win.w, win.h);
       for (const it of items) {
         (u["uTex"] as { value: unknown }).value = it.texture;
         const img = it.texture.image as { width: number; height: number };
-        const b = texelBox(it.box, pr, img.width, img.height);
+        const b = texelBox(it.box, sx, sy, img.width, img.height);
         (u["uBox"]?.value as THREE.Vector4).set(b.x, b.y, b.w, b.h);
         const c = it.clip;
         (u["uClip"]?.value as THREE.Vector4).set(c?.x ?? 0, c?.y ?? 0, c?.w ?? 0, c?.h ?? 0);
@@ -172,7 +174,7 @@ export function createCompositor(): Compositor {
         (u["uEdges"]?.value as THREE.Vector4).set(e.top, e.right, e.bottom, e.left);
         (u["uRadius"] as { value: unknown }).value = it.radius;
         (u["uOpacity"] as { value: unknown }).value = it.opacity;
-        (u["uPr"] as { value: unknown }).value = pr;
+        (u["uPr"] as { value: unknown }).value = sx;
         quadPass.draw(renderer, quad, frame);
       }
     },

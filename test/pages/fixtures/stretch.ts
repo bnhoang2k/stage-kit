@@ -19,7 +19,7 @@ renderer.clear(true, false, false);
 renderer.setClearColor(0x000000, 0);
 renderer.setRenderTarget(frame);
 renderer.clear(true, false, false);
-createCompositor().draw(renderer, frame, [{ texture: low.texture, box: BOX, opacity: 1, radius: 0, clip: null, edges: {} }], WIN, PR);
+createCompositor().draw(renderer, frame, [{ texture: low.texture, box: BOX, opacity: 1, radius: 0, clip: null, edges: {} }], WIN);
 
 /** The frame at a CSS point as [r, g, b, a], 0 to 255 (row 0 of the frame is its bottom). */
 function px(x: number, y: number): number[] {

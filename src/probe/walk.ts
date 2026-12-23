@@ -12,7 +12,7 @@ type Rect = { x: number; y: number; w: number; h: number };
 type ViewState = { id: string; beat: number; drives: string[]; p: number[]; box: Rect | null; sheet: { beats: { id: string; after?: string }[] } };
 type StageHook = {
   probe: Sampler;
-  state(): { views: ViewState[]; handoffs: { id: string }[]; caps: { float: boolean; samples: number }; margin?: number };
+  state(): { lateBuilds?: unknown[]; views: ViewState[]; handoffs: { id: string }[]; caps: { float: boolean; samples: number }; margin?: number };
   log(): InputEvent[];
   feed(events: InputEvent[]): void;
   handoff(id: string, p: number | null, reverse?: boolean): boolean;
@@ -154,7 +154,9 @@ async function run(): Promise<void> {
   const caps = stage ? { float: stage.state().caps.float, samples: stage.state().caps.samples } : undefined;
   // The stage's margin goes in a hand-mode result, so the file says what margin the flick was watched at.
   const margin = mode === "hand" ? stage?.state().margin : undefined;
-  const body = { ...result, page, mode, views: walked, longTaskSource: sampler.longTaskSource, ...(caps && { caps }), ...(margin !== undefined && { margin }) };
+  // Programs built while a picture showed: each is a stall this device had and a warm moment would save.
+  const lateBuilds = stage?.state().lateBuilds;
+  const body = { ...result, page, mode, views: walked, longTaskSource: sampler.longTaskSource, ...(caps && { caps }), ...(margin !== undefined && { margin }), ...(lateBuilds && { lateBuilds }) };
   const q = new URLSearchParams({ page });
   const device = new URLSearchParams(location.search).get("device");
   if (device) q.set("device", device);

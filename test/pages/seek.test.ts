@@ -215,6 +215,30 @@ describe("seek", () => {
     }
   });
 
+  // A seek starts from the memory of a page that ran no frame. The view is far below the window: a used page that had scrolled to it still
+  // remembered it as drawn, so its clock took the seek's first step while a fresh page's did not.
+  it("a page scrolled to a view and seeked reads the same as a fresh page seeked: no frame memory survives", async () => {
+    const fresh = await open("stage-test&headless&still&bypass");
+    const used = await open("stage-test&headless&still&bypass");
+    const down = "document.body.style.paddingTop = '3000px'";
+    try {
+      for (const h of [fresh, used]) await h.page.evaluate(down);
+      await used.page.evaluate("document.getElementById('live').scrollIntoView()");
+      await used.page.waitForTimeout(400);
+      expect((await used.stage<State>("state")).views[0]!.box, "the used page drew the view").not.toBeNull();
+      const p: number[][] = [];
+      for (const h of [fresh, used]) {
+        await h.stage("input", []);
+        await h.stage("seek", 100);
+        p.push((await h.stage<State>("state")).views[0]!.p);
+      }
+      expect(p[1]).toEqual(p[0]);
+    } finally {
+      await fresh.close();
+      await used.close();
+    }
+  });
+
   it("the loaded log stays apart from the replayed record: input(LOG); seek(2000); seek(4200) still replays the 3.0 s event", async () => {
     const h = await open("stage-test&headless");
     try {
@@ -372,57 +396,18 @@ describe("seek", () => {
     }
   });
 
-  it("a flag's listener hears the page time it was logged at, the same live and replayed; a seek's put-back passes none", async () => {
-    // FilmPlayer decides a hold's step by this time: a replay is fed a flag at a step's start, so `stage.now()` there cannot tell it from the live one
+  it("a flag's listener hears each change: the page's set, a seek's put-back, the replayed set", async () => {
     const h = await open("stage-test&headless");
     try {
-      type Heard = { v: boolean; at: number | null };
-      type Fx = { __fx: { stage: { setFlag(n: string, v: boolean): void; onFlag(n: string, fn: (v: boolean, at?: number) => void): () => void; now(): number } }; __heard: Heard[] };
-      await h.page.waitForTimeout(200); // live frames first, so the set's page time is off zero
-      const liveT = await h.page.evaluate(() => {
-        const w = window as unknown as Fx;
-        const st = w.__fx.stage;
-        w.__heard = [];
-        st.onFlag("timed-flag", (v, at) => void w.__heard.push({ v, at: at ?? null }));
-        st.setFlag("timed-flag", true);
-        return st.now();
-      });
-      expect(liveT).toBeGreaterThan(0);
-      await h.stage("seek", 4000);
-      const heard = await h.page.evaluate(() => (window as unknown as Fx).__heard);
-      expect(heard, "live: the page time; the seek's put-back: none; the replay: the logged time").toEqual([
-        { v: true, at: liveT },
-        { v: false, at: null },
-        { v: true, at: liveT },
-      ]);
-    } finally {
-      await h.close();
-    }
-  });
-
-  it("a flag set inside another flag's listener (derived, not logged) is heard with no logged at time, live and replayed", async () => {
-    // live, the derived set's page time can be off the grid; replayed, it is the fed step's start: the two would differ, so neither is passed
-    const h = await open("stage-test&headless");
-    try {
-      type Heard = { v: boolean; at: number | null };
-      type Fx = { __fx: { stage: { setFlag(n: string, v: boolean): void; onFlag(n: string, fn: (v: boolean, at?: number) => void): () => void } }; __heard: Heard[] };
-      await h.page.waitForTimeout(200);
+      type Fx = { __fx: { stage: { setFlag(n: string, v: boolean): void; onFlag(n: string, fn: (v: boolean) => void): () => void } }; __heard: boolean[] };
       await h.page.evaluate(() => {
         const w = window as unknown as Fx;
-        const st = w.__fx.stage;
         w.__heard = [];
-        st.onFlag("timed-cause", (v) => st.setFlag("timed-echo", v));
-        st.onFlag("timed-echo", (v, at) => void w.__heard.push({ v, at: at ?? null }));
-        st.setFlag("timed-cause", true);
+        w.__fx.stage.onFlag("heard-flag", (v) => void w.__heard.push(v));
+        w.__fx.stage.setFlag("heard-flag", true);
       });
       await h.stage("seek", 4000);
-      const heard = await h.page.evaluate(() => (window as unknown as Fx).__heard);
-      // live; the seek's put-back of the cause, whose listener sets the echo back; the replay's cause: each a derived set of the echo
-      expect(heard, "a derived set has no time, live and replayed").toEqual([
-        { v: true, at: null },
-        { v: false, at: null },
-        { v: true, at: null },
-      ]);
+      expect(await h.page.evaluate(() => (window as unknown as Fx).__heard)).toEqual([true, false, true]);
     } finally {
       await h.close();
     }
@@ -636,6 +621,48 @@ describe("page CSS on the page clock", () => {
       await live.close();
     }
   });
+
+  // The gate's live play runs under the `hold` hook in the same whole steps a seek runs, whatever the screen: 144 Hz frames, and frames of uneven
+  // length. Before, live play cut time by the frame and a seek by 1/60 s, so an input landed up to a step apart in the two.
+  for (const [name, gaps] of [["144 Hz", [1000 / 144]], ["uneven", [7, 23, 16, 31, 9, 44, 12]]] as const) {
+    it(`live play under hold on ${name} frames lands exactly where a seek of its own log lands`, async () => {
+      const live = await openPage(`${server.url}${PAGE}?stage-test&headless&still`, { viewport: VIEWPORT, initScripts: [PUMP] });
+      const fresh = await open("stage-test&headless&still");
+      try {
+        await live.page.waitForFunction("window.__fx !== undefined", undefined, { timeout: 15_000 });
+        const r = await live.page.evaluate((ms) => {
+          type W = { __pump(ms: number): void; __stage: { hold(on: boolean): void; feed(e: unknown[]): void; log(): unknown[]; state(): { t: number; views: { beat: number; p: number[] }[] } } };
+          const w = window as unknown as W;
+          w.__stage.hold(true);
+          let at = 0;
+          let pressed = Infinity;
+          // the reveal beat plays and holds, the press beat waits: press there, and stop a quarter second into it
+          for (let k = 0; w.__stage.state().t < Math.min(pressed + 0.25, 10); k++) {
+            w.__pump(at);
+            at += ms[k % ms.length] as number;
+            if (pressed === Infinity && w.__stage.state().views[0]!.beat === 2) {
+              w.__stage.feed([{ t: 0, kind: "input", owner: "live" }]);
+              pressed = w.__stage.state().t;
+            }
+          }
+          const s = w.__stage.state();
+          return { t: s.t, beat: s.views[0]!.beat, p: s.views[0]!.p, log: w.__stage.log() };
+        }, [...gaps]);
+        expect(r.log).toHaveLength(1);
+        expect(r.beat, JSON.stringify(r)).toBe(2);
+        expect(r.p[2], "mid-press, so equal is not 1 equals 1").toBeGreaterThan(0.05);
+        expect(r.p[2]).toBeLessThan(0.95);
+        await fresh.stage("input", r.log);
+        await fresh.stage("seek", r.t * 1000);
+        const s = (await fresh.stage<State>("state")).views[0]!;
+        expect(s.beat).toBe(r.beat);
+        s.p.forEach((p, i) => expect(p).toBeCloseTo(r.p[i] as number, 9));
+      } finally {
+        await live.close();
+        await fresh.close();
+      }
+    });
+  }
 
   it("a seek before the open shows the rest state", async () => {
     const h = await openFlag("stage-test&headless");

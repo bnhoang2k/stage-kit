@@ -47,6 +47,7 @@ export function notAtRest(s: Facts, documentAnimations: number): string | null {
  */
 export const check: Check = {
   name: "rest",
+  subject: "page",
   async run(ctx) {
     const h = await ctx.open();
     try {

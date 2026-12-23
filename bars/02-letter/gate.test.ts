@@ -7,6 +7,8 @@ import { CHECKS, runGate } from "../../src/checks/gate.ts";
 
 const ROOT = path.resolve(import.meta.dirname, "../..");
 const PAGE = "bars/02-letter/index.html";
+/** How long one group may take. The slowest took 202 s on a Mac in light use, drawn without a graphics card. */
+const GROUP_LIMIT_MS = 300_000;
 
 const GROUPS: Record<string, string[]> = {
   "group 1": ["no-screen-writes", "renderer-hygiene", "occluded"],
@@ -36,6 +38,6 @@ describe("bar 02, letter under a door", () => {
       expect(r.ok).toBe(true);
       // The bar has a hand-off and a declared light, so those checks really ran: none may print n/a.
       expect(r.na.filter((l) => /endpoint-identity|reverse-mirror|hdr-headroom/.test(l))).toEqual([]);
-    }, 140_000);
+    }, GROUP_LIMIT_MS);
   }
 });

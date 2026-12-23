@@ -14,8 +14,10 @@ export class Set3 {
   scene: T.Scene;
   camera: T.PerspectiveCamera;
   letter: Paper;
+  /** `?look=real`: the letter is paper-sized out of doors and the camera flies close to it (take.ts realScale). */
+  real: boolean;
   readonly THREE: typeof T;
-  constructor(THREE: typeof T, bg: number, hemi: [number, number, number], sun?: { at: V; color: number; i: number }, skin?: Skin) {
+  constructor(THREE: typeof T, bg: number, hemi: [number, number, number], sun?: { at: V; color: number; i: number }, skin?: Skin, real = false) {
     this.THREE = THREE;
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color(bg);
@@ -26,7 +28,8 @@ export class Set3 {
       l.position.set(...sun.at);
       this.scene.add(l);
     }
-    this.letter = makePaper(THREE, skin);
+    this.real = real;
+    this.letter = makePaper(THREE, skin, real);
     this.scene.add(this.letter.group);
   }
   mat(hex: number, glow = 0): T.MeshStandardMaterial {

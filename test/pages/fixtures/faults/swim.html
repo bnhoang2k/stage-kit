@@ -16,6 +16,12 @@
 <div id="a" class="ph"></div>
 <div id="b" class="ph"></div>
 <script type="module">
+  // ?deep: a long page that scrolls smoothly, with b far down it. A walk that does not wait for its own scroll never reaches b.
+  if (new URLSearchParams(location.search).has("deep")) {
+    document.documentElement.style.scrollBehavior = "smooth";
+    document.body.style.height = "9000px";
+    document.getElementById("b").style.top = "7000px";
+  }
   import { boot } from "/dist/test/pages/fixtures/faults/base.js";
   boot("swim");
 </script>

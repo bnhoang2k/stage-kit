@@ -1,7 +1,8 @@
 import type { Check } from "./check.js";
-import { inputMoments, loadLog, readState, tallWindow } from "./check.js";
+import { inputMoments, loadLog, loaded, readLoaded, tallWindow } from "./check.js";
 import type { GateState } from "./check.js";
 import { beatEnds } from "./moments.js";
+import type { GateWindow } from "./page-driver.js";
 
 /** The frame must hold values above 1.0. */
 const WHITE = 1.0;
@@ -17,7 +18,7 @@ const WHITE = 1.0;
  */
 export const check: Check = {
   name: "hdr-headroom",
-  perView: true,
+  subject: "view",
   async run(ctx) {
     // With --log, the views are the ones the log reaches or opens (`opened`), and each is read from the input moment that opened it: the seek
     // replays the log, and the view's beats count from its mount.
@@ -29,13 +30,14 @@ export const check: Check = {
     } else {
       const probe = await ctx.open();
       try {
-        views = (await readState(probe)).views.map((view) => ({ view, from: 0 }));
+        views = (await readLoaded(probe)).views.map((view) => ({ view, from: 0 }));
       } finally {
         await probe.close();
       }
     }
     const lit = views.filter(({ view: v }) => v.lights.length > 0 && ctx.wants(v.id)).map(({ view: v, from }) => ({ id: v.id, lights: v.lights, ends: beatEnds(v.sheet as never).map((e) => ({ id: e.id, ms: from + e.ms })) }));
-    if (lit.length === 0) return { failures: [], na: "no scene declares a light (SceneDef.lights)" };
+    const none = Object.fromEntries(views.filter(({ view: v }) => v.lights.length === 0).map(({ view: v }) => [v.id, "its scene declares no light"]));
+    if (lit.length === 0) return { failures: [], tested: [], none, na: "no scene declares a light (SceneDef.lights)" };
     const tested: string[] = [];
     const failures: string[] = [];
     const warnings: string[] = [];
@@ -49,6 +51,7 @@ export const check: Check = {
       }
       const h = await ctx.open();
       try {
+        await loaded(h, id);
         await tallWindow(h);
         await loadLog(h, ctx.log);
         for (const { id: beat, ms } of ends) {
@@ -56,7 +59,7 @@ export const check: Check = {
           if (here.length === 0) continue;
           const r = await h.page.evaluate(
             async ({ id, here, ms }) => {
-              const stage = (window as unknown as { __stage: { seek(m: number): Promise<void>; target(i: string): { w: number; h: number; float: boolean; data: Float32Array } | null } }).__stage;
+              const stage = (window as unknown as GateWindow).__stage;
               // A seek held at the pending barrier draws later: read only once it has.
               await stage.seek(ms);
               const t = stage.target(id);
@@ -75,7 +78,7 @@ export const check: Check = {
             { id, here, ms },
           );
           if (!r) throw new Error(`view "${id}" has no target to read`);
-          if (!r.float) return { failures: [], na: "this device draws 8-bit targets, which cannot hold a value above 1.0" };
+          if (!r.float) return { failures: [], tested: [], na: "this device draws 8-bit targets, which cannot hold a value above 1.0" };
           if (!tested.includes(id)) tested.push(id);
           r.values.forEach((v, i) => {
             const l = here[i] as { x: number; y: number };
@@ -86,6 +89,6 @@ export const check: Check = {
         await h.close();
       }
     }
-    return { failures, warnings, tested };
+    return { failures, warnings, tested, none };
   },
 };

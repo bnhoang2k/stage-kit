@@ -2,14 +2,17 @@
 // model-kit's two packs (models/lane: lane_ground and lane_fronts), its light model-kit's bake of them (one sky layer, one lantern
 // layer), its materials paint-kit's picture sets (surfaces.ts KIT_SURFACES). The page adds the wet: each set made wet from its dry
 // self, darker and less rough, and water standing where its height picture is low (the joints first, then the hollows), with the code
-// lane's own rain rings and splashes in it (coded.ts KIT_RAIN_GLSL). With no ?look=kit nothing here loads or runs.
+// lane's own rain rings and splashes in it (coded.ts KIT_RAIN_GLSL). Only a kit look and `real` (the page with no ?look=) load it.
 import type * as T from "three";
 import { KIT_RAIN_GLSL } from "./coded.js";
 import { KIT_SURFACES, kitPictureNames, kitSlot, type KitSurface } from "./surfaces.js";
 import { COPE_Y, END_Z, LANE_X, WATER_Y } from "./route.js";
 
-/** Where the bake lives, under bars/02-letter (git-ignored: 35 MB; `model-kit bake` writes it, models/lane/stage.json). */
-export const KIT_BAKE_DIR = "models/lane/out/lane_fronts/scene/bake/";
+/**
+ * Where the bake lives, under bars/02-letter: the four files the page loads, copied from what `model-kit bake` writes (models/lane/stage.json, its
+ * out/ folder, which git ignores). In the repo, since the page with no ?look= draws them.
+ */
+export const KIT_BAKE_DIR = "models/lane/bake/";
 /** The kit scene's scale: town units per metre (models/lane/SIZES.md, the door on house 125 set to 2.0 m). */
 export const KIT_UPM = 0.2364687;
 /** The pavement's level (houses.ts STREET_LEVEL), the kit scene's y 0. */
@@ -135,7 +138,7 @@ export function lightMapSum(THREE: typeof T, layers: readonly { pic: HdrPicture;
 /** Loads the bake (its scene and its sky picture) and every picture the kit slots read. */
 export async function loadKitLane(THREE: typeof T, gltf: { loadAsync(url: string): Promise<{ scene: T.Object3D }> }): Promise<KitAssets> {
   const fail = (what: string) => (): never => {
-    throw new Error("bar 02: the kit lane's " + what + " did not load (run model-kit bake: models/lane/stage.json)");
+    throw new Error("bar 02: the kit lane's " + what + " did not load (models/lane/bake, made by model-kit bake: models/lane/stage.json)");
   };
   const info = (await fetch(at(KIT_BAKE_DIR + "bake.json"))
     .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))

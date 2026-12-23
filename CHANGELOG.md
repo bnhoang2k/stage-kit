@@ -3,6 +3,31 @@
 Each version starts with a short list in plain words, then the details. At release, add a
 section for the new version at the top.
 
+## 0.6.0
+
+### In plain words
+
+- A still picture is always drawn at full sharpness. Only a moving one may drop, and only on a slow machine.
+- Straight edges and fine lines are sharp at every window size and browser zoom.
+- A scene can name the pictures that need preparing, and the stage prepares them before the scene shows, so nothing freezes in the middle.
+- The gate says what it could not test, and fails a page that shows nothing.
+- After an edit that does not change the picture, a recorded film can be checked and kept instead of recorded again.
+- Bar 02, the letter, has a new, more realistic look: an old town with varied houses, lived-in streets, moonlight and lamplight, and a camera lens with blur.
+
+### Details
+
+- **Changed**: one governor (`src/stage/governor.ts`) in place of two. It lowers the render scale on moving frames only, and a still picture draws at 1. Before, a slow page kept its lower scale at rest. `minScale` and `moveScale` keep their names and limits.
+- **Changed**: `onFlag(name, fn)` calls `fn(v)`; the second argument, the logged time, is gone, and so is the `fedAt` export. Under the `hold` hook live play runs the 1/60 s steps a seek runs, so page code acts on an input when it hears it.
+- **Added**: `SceneInstance.warm` (`WarmMoment[]`) and `state().lateBuilds`. A scene no longer warms itself; the recorder's `?film-warm` flag is gone.
+- **Added**: `stage-kit film <page> --restamp`.
+- **Added**: the gate counts `n/a` and `untested` on its first line and prints an `untested:` line per view or hand-off a check never reached. A page with no view fails. `own-loop` skips tests and stories and warns about an exemption that let nothing through.
+- **Fixed**: the canvas, the frame target and the finishing pass share one pixel grid (`gridFor`, `src/stage/targets.ts`). At a fractional device ratio some window sizes resampled the whole picture.
+- **Fixed**: a seek puts back everything a frame remembers (`src/stage/frame-memory.ts`), so a used page and a fresh one land the same.
+- **Fixed**: a finished hand-off's end side answers `same` or `rest` for its view, so the grain holds over it and `restSince` is true to it.
+- **Fixed**: removing a scheduler participant wakes a sleeping stage.
+- **Fixed**: the gate's `page-seek` takes its live picture only once a seek to that moment would hear every logged input. A hold could stop the page clock just before the step that hears one, so a correct page failed now and then.
+- **Changed**: bar 02 with no `?look=` draws the look `real`; `?look=plain` draws the one before it, live. The lane's light bake it loads is in the repo (`bars/02-letter/models/lane/bake/`, 17 MB).
+
 ## 0.5.2
 
 ### In plain words

@@ -10,16 +10,20 @@ type Box = { x: number; y: number; w: number; h: number };
  * step). An element covers a view when its box holds the middle of the part of the view's box that is in the window. The root's background
  * is behind the canvas, so it never covers; nor does the body's when the root has none (the body's then moves to the root). An element with
  * a negative `z-index` paints under the canvas. A placeholder's own background and its children count: they paint over the canvas too.
+ * `tested`: the wanted views with part of their box in the window at some stop.
  */
 export const check: Check = {
   name: "occluded",
+  subject: "view",
   async run(ctx) {
     const found = new Map<string, string>();
+    const tested = new Set<string>();
     await ctx.walk(async (h) => {
-      const hits = await h.page.evaluate((only) => {
+      const { out: hits, looked } = await h.page.evaluate((only) => {
         type Stage = { state(): { views: { id: string; box: Box | null }[] }; element(id: string): Element | null };
         const stage = (window as unknown as { __stage: Stage }).__stage;
         const out: { view: string; by: string }[] = [];
+        const looked: string[] = [];
         // The alpha of any colour function: after the `/` (a number or a percent), or the fourth part of the comma form (rgba, hsla).
         const alpha = (color: string): number => {
           const c = color.trim();
@@ -43,6 +47,7 @@ export const check: Check = {
           const x1 = Math.min(v.box.x + v.box.w, innerWidth);
           const y1 = Math.min(v.box.y + v.box.h, innerHeight);
           if (!(x1 > x0 && y1 > y0)) continue;
+          looked.push(v.id);
           const cx = (x0 + x1) / 2;
           const cy = (y0 + y1) / 2;
           for (const el of document.body.querySelectorAll("*")) {
@@ -64,12 +69,14 @@ export const check: Check = {
             if (cx >= r.left && cx <= r.right && cy >= r.top && cy <= r.bottom) out.push({ view: v.id, by: "body" });
           }
         }
-        return out;
+        return { out, looked };
       }, ctx.views);
+      for (const id of looked) tested.add(id);
       for (const e of hits) found.set(`${e.view}\u0000${e.by}`, e.by);
     });
     return {
       failures: [...found].map(([key, by]) => `occluded: ${by} paints an opaque background over view "${key.split("\u0000")[0]}"`),
+      tested: [...tested],
     };
   },
 };

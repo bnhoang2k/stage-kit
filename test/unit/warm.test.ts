@@ -83,6 +83,7 @@ function host(over: Partial<WarmView> = {}) {
       seen.push({ beat: clock.beat, p: clock.p[clock.beat] ?? 0, shadow });
       log.push("draw");
     },
+    momentDraws: () => [],
     arrivingDraws(probes) {
       return probes.map((p) => () => log.push("handoff " + p));
     },

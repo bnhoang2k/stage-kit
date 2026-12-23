@@ -1,5 +1,5 @@
 import type { Check } from "./check.js";
-import { readState, showView } from "./check.js";
+import { readLoaded, showView } from "./check.js";
 import { compareStills } from "./handoff-read.js";
 
 /** The tolerance (the same 1/255 as `endpoint-identity`: both compare two pictures of one view target). */
@@ -14,15 +14,16 @@ const PROGRESS = [0.3, 0.7] as const;
  */
 export const check: Check = {
   name: "reverse-mirror",
+  subject: "handoff",
   async run(ctx) {
     const probe = await ctx.open();
     let handoffs;
     try {
-      handoffs = (await readState(probe)).handoffs.filter((x) => ctx.wants(x.at));
+      handoffs = (await readLoaded(probe)).handoffs.filter((x) => ctx.wants(x.at));
     } finally {
       await probe.close();
     }
-    if (handoffs.length === 0) return { failures: [], na: "no hand-off exists at load" };
+    if (handoffs.length === 0) return { failures: [], tested: [], none: {}, na: "no hand-off exists at load" };
     const failures: string[] = [];
     const warnings: string[] = [];
     for (const run of handoffs) {
@@ -42,6 +43,6 @@ export const check: Check = {
         await h.close();
       }
     }
-    return { failures, warnings };
+    return { failures, warnings, tested: handoffs.map((x) => x.id) };
   },
 };

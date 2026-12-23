@@ -4,6 +4,7 @@
 import type * as T from "three";
 import type { Pictures } from "./surfaces.js";
 import { Set3 } from "./set.js";
+import { chair, cloth, curtainGeometry, madeOf, rugMaterial, thingMats, things, wall, wood } from "./roomkit.js";
 import { DESK, DOOR, HOUSE, SILL } from "./route.js";
 
 const K = 2.316; // units a metre
@@ -89,8 +90,9 @@ function codeDesk(THREE: typeof T, pics: Pictures, kit: Kit): { g: T.Group; bulb
   return { g, bulb, lining, bulbMat };
 }
 
-export function makeRoom2(THREE: typeof T, pics: Pictures, kit: Kit): { s: Set3; at(t: number): void } {
-  const s = new Set3(THREE, 0x05070b, [0x2a3350, 0x120a06, 0.3], undefined, pics.paper);
+/** real: `?look=real`: the same desk and lamp in a room someone lives in (dress). */
+export function makeRoom2(THREE: typeof T, pics: Pictures, kit: Kit, real = false): { s: Set3; at(t: number): void } {
+  const s = new Set3(THREE, 0x05070b, real ? [0x44567e, 0x4a2c18, 0.24] : [0x2a3350, 0x120a06, 0.3], undefined, pics.paper, real);
   const x0 = HOUSE.x0 + 0.4;
   const x1 = HOUSE.x1 - 0.4;
   const zf = HOUSE.z0 + 0.4; // the front wall's inner face
@@ -124,7 +126,7 @@ export function makeRoom2(THREE: typeof T, pics: Pictures, kit: Kit): { s: Set3;
   const paint = pics.of("DoorPaint");
   // Its underside faces the floor, where no lamp reaches it, and the room has no fill: it drew pure black, a dark band
   // across the picture as the camera passes under. Real light comes back off the lit boards, so it gets that dim warm glow.
-  const under = new THREE.MeshBasicMaterial({ color: 0x4a3020 });
+  const under = real ? doorEdge(THREE) : new THREE.MeshBasicMaterial({ color: 0x4a3020 });
   const door = new THREE.Mesh(new THREE.BoxGeometry(DOOR.w, DOOR.h - DOOR.gap, 0.12), [paint, paint, paint, under, paint, paint]);
   door.position.set(DOOR.x, SILL + DOOR.gap + (DOOR.h - DOOR.gap) / 2, DOOR.z + 0.06);
   door.castShadow = door.receiveShadow = true;
@@ -132,11 +134,13 @@ export function makeRoom2(THREE: typeof T, pics: Pictures, kit: Kit): { s: Set3;
   for (const dx of [-1, 1]) plane(zf - DOOR.z, DOOR.h, lime, [DOOR.x + (dx * DOOR.w) / 2, SILL + DOOR.h / 2, (zf + DOOR.z) / 2], [0, (-dx * Math.PI) / 2, 0]);
   // A window behind the desk, night outside.
   const night = new THREE.MeshBasicMaterial({ color: 0x0a1226 });
-  plane(1.8, 2.4, night, [DESK.x + 0.4, SILL + 3.6, zb - 0.01], [0, Math.PI, 0]);
+  // `?look=real`: its sill stands lower, so the night still shows over the desk when the letter is down.
+  const [wh, wy] = real ? [2.9, 3.35] : [2.4, 3.6];
+  plane(1.8, wh, night, [DESK.x + 0.4, SILL + wy, zb - 0.01], [0, Math.PI, 0]);
   const frame = pics.of("DoorPaint");
-  for (const [w, h, dx, dy] of [[1.95, 0.1, 0, 1.2], [1.95, 0.1, 0, -1.2], [1.95, 0.08, 0, 0], [0.1, 2.5, 0.92, 0], [0.1, 2.5, -0.92, 0], [0.07, 2.4, 0, 0]] as const) {
+  for (const [w, h, dx, dy] of [[1.95, 0.1, 0, wh / 2], [1.95, 0.1, 0, -wh / 2], [1.95, 0.08, 0, 0], [0.1, wh + 0.1, 0.92, 0], [0.1, wh + 0.1, -0.92, 0], [0.07, wh, 0, 0]] as const) {
     const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.08), frame);
-    o.position.set(DESK.x + 0.4 + dx, SILL + 3.6 + dy, zb - 0.05);
+    o.position.set(DESK.x + 0.4 + dx, SILL + wy + dy, zb - 0.05);
     s.scene.add(o);
   }
 
@@ -164,8 +168,184 @@ export function makeRoom2(THREE: typeof T, pics: Pictures, kit: Kit): { s: Set3;
   const spill = new THREE.PointLight(0xffa860, 2.2, 0, 2);
   spill.position.set(DESK.x - 0.3, SILL + 0.8, DESK.z - 2.4);
   s.scene.add(spot, spot.target, glow, spill);
+  if (real) dress(THREE, s, desk, { spot, glow, spill, night, bulb });
   return {
     s,
     at() {},
   };
+}
+
+/** The night outside the second window: a hill, a few stars behind thin cloud, and one other lit window a long way off. */
+function outside(THREE: typeof T): T.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    fog: false,
+    vertexShader: "varying vec2 vQ;void main(){vQ=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
+    fragmentShader: `varying vec2 vQ;float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1.,0.)),f.x),mix(h(i+vec2(0.,1.)),h(i+vec2(1.,1.)),f.x),f.y);}
+float fb(vec2 p){return .5*n(p)+.25*n(p*2.1+3.)+.125*n(p*4.3+7.)+.125*n(p*8.7);}
+void main(){vec2 q=vQ*vec2(1.8,2.9)-vec2(0.,.5);vec3 c=mix(vec3(.026,.042,.085),vec3(.007,.013,.034),smoothstep(.3,2.2,q.y));
+float cl=smoothstep(.42,.7,fb(q*vec2(1.1,2.6)+4.));c+=cl*vec3(.02,.027,.042)*(1.2-q.y*.35);vec2 g=q*17.;vec2 s=floor(g);float st=step(.93,h(s))*(1.-smoothstep(.03,.09,length(fract(g)-.25-.5*vec2(h(s+3.),h(s+5.)))));c+=st*vec3(.5,.55,.65)*(1.-cl)*h(s+9.)*.6;
+float hill=.72+.18*sin(q.x*1.6+.6)+.05*fb(q*9.);float tr=hill+.16*pow(n(vec2(q.x*11.,1.)),2.)*step(.3,n(vec2(q.x*2.3,5.)));c=mix(c,vec3(.0055,.008,.013),1.-smoothstep(-.006,.006,q.y-tr));
+float h2=.44+.1*sin(q.x*2.7+2.)+.03*fb(q*13.);c=mix(c,mix(vec3(.0042,.006,.0095),vec3(.0022,.003,.0048),smoothstep(-.5,.45,q.y)),1.-smoothstep(-.006,.006,q.y-h2));
+vec2 w=q-vec2(1.27,.6);vec2 a=abs(w)-vec2(.02,.026);float d=max(a.x,a.y);c+=vec3(1.5,.7,.2)*(1.-smoothstep(-.002,.004,d))*step(.003,abs(w.x));c+=vec3(.2,.085,.022)*exp(-length(w)*16.);
+// A village on the water's far side: a few small windows and their light on the mist.
+for(int i=0;i<7;i++){float f=float(i);vec2 v=q-vec2(.12+.25*f+.09*sin(f*5.1),-.2+.13*sin(f*2.7)+.1*h(vec2(f,3.)));vec2 b=abs(v)-vec2(.0045,.0065);c+=vec3(.8,.36,.1)*(.35+.65*h(vec2(f,8.)))*((1.-smoothstep(-.003,.004,max(b.x,b.y)))+.05*exp(-length(v)*22.));}
+gl_FragColor=vec4(c,1.);}`,
+  });
+}
+
+/** The door's under edge, seen as the camera goes beneath it: end-worn boards, lit only from the room side by the floor's own warm light. */
+function doorEdge(THREE: typeof T): T.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    fog: false,
+    vertexShader: "varying vec2 vQ;varying vec3 vP;void main(){vQ=uv;vP=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
+    fragmentShader: `varying vec3 vP;float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1.,0.)),f.x),mix(h(i+vec2(0.,1.)),h(i+vec2(1.,1.)),f.x),f.y);}
+void main(){float bv=(vP.x+1.05)/.35;float s=h(vec2(floor(bv),2.));float g=.6*n(vec2(vP.x*70.+s*9.,vP.z*24.))+.4*n(vec2(vP.x*210.,vP.z*60.));float j=min(fract(bv),1.-fract(bv))*.35;
+float in1=clamp(vP.z/.12+.5,0.,1.);float l=.1+.9*in1*in1;l*=.45+.55*exp(-vP.x*vP.x*1.4);gl_FragColor=vec4(vec3(.05,.021,.0075)*(.45+.9*g)*(.8+.4*s)*l*smoothstep(.0,.007,j),1.);}`,
+  });
+}
+
+/** Everything `?look=real` changes in the second room. The desk faces the door: on screen, right is -x. */
+function dress(THREE: typeof T, s: Set3, desk: ReturnType<typeof codeDesk>, l: { spot: T.SpotLight; glow: T.PointLight; spill: T.PointLight; night: T.Material; bulb: T.Vector3 }): void {
+  const x0 = HOUSE.x0 + 0.4;
+  const x1 = HOUSE.x1 - 0.4;
+  const zb = HOUSE.z1 - 0.4;
+  const at: V = [DESK.x, SILL, DESK.z];
+  const dark: V = [0.05, 0.028, 0.015];
+  const light: V = [0.21, 0.13, 0.068];
+  const top = wood(THREE, "desk2", { grain: "x", board: 0.15, dark, light, wear: 0.8, edge: { n: [0, 0, -1], d: 0.3, w: 0.012 }, gloss: 0.42 }, at, [[-0.3, -0.12, 0.031, 0.35], [0.12, -0.2, 0.0035, 0.6]]);
+  const rail = wood(THREE, "desk2x", { grain: "x", board: 0, dark, light: [0.17, 0.103, 0.054], wear: 0.6, gloss: 0.5 }, at);
+  const leg = wood(THREE, "desk2y", { grain: "y", board: 0, dark, light: [0.17, 0.103, 0.054], wear: 0.7, gloss: 0.5 }, at);
+  const floor = wood(THREE, "floor2", { grain: "z", board: 0.135, length: 2.1, dark: [0.05, 0.028, 0.015], light: [0.185, 0.112, 0.06], wear: 1, gloss: 0.54 }, [DOOR.x, SILL, DOOR.z]);
+  const lime = wall(THREE, "room2", [0.4, 0.33, 0.24], { min: [x0, SILL, DOOR.z], max: [x1, SILL + 7, zb] }, 0.62);
+  s.scene.traverse((o) => {
+    const m = o as T.Mesh;
+    if (!m.isMesh || Array.isArray(m.material)) return;
+    const name = m.material.name;
+    if (m.material === l.night) m.material = outside(THREE);
+    else if (name === "DoorPaint" && m.position.z > DESK.z) m.material = rail; // the window's bars
+    else if (name === "Boards") m.material = floor;
+    else if (name === "Limewash") m.material = lime;
+    else if (name === "DeskOak") m.material = m.position.y > 0.73 ? top : rail;
+    else if (name === "DeskOakLeg") m.material = leg;
+    else if (name === "DeskOakSide") m.material = rail;
+  });
+  // The shade is thin tin close over a small bulb: the light below stands higher than the bulb, and the shade must not stop it.
+  desk.g.traverse((o) => {
+    const m = o as T.Mesh;
+    if (m.isMesh && m.geometry.type === "LatheGeometry" && m.position.y > 0.2) m.castShadow = false;
+  });
+  const d = things(THREE);
+  d.group.position.set(...at);
+  s.scene.add(d.group);
+  const H = 0.75;
+  // On the desk: books someone is reading, a mug, a pot of pens, an ink bottle, a photograph.
+  d.book([0.15, 0.03, 0.215], [0.095, 0.03, 0.024], [0.44, H, 0.03], 0.12);
+  d.book([0.14, 0.022, 0.2], [0.03, 0.055, 0.06], [0.437, H + 0.03, 0.034], -0.2);
+  d.book([0.12, 0.018, 0.178], [0.2, 0.15, 0.07], [0.445, H + 0.052, 0.02], 0.35);
+  d.mug([-0.3, H, -0.12], 2.6, [0.24, 0.27, 0.27]);
+  d.pot([-0.42, H, 0.1], [0.12, 0.1, 0.085]);
+  d.frame([0.27, H, 0.19], Math.PI - 0.35);
+  d.bottle([-0.17, H, 0.12]);
+  // On the back wall, a shelf of books; a picture on the other side of the window.
+  const back = (zb - DESK.z) / 2.316;
+  const plank = wood(THREE, "shelf", { grain: "x", board: 0, dark, light: [0.2, 0.1, 0.045], wear: 0.6 }, at);
+  const box = (x: number, y: number, z: number): T.BufferGeometry => new THREE.BoxGeometry(x, y, z);
+  d.add(box(0.95, 0.024, 0.19), plank, [1.16, 1.5, back - 0.097]);
+  for (const x of [0.8, 1.5]) d.add(box(0.02, 0.13, 0.13), plank, [x, 1.425, back - 0.067]);
+  const M = thingMats(THREE);
+  const cols: V[] = [[0.12, 0.03, 0.025], [0.03, 0.05, 0.075], [0.09, 0.075, 0.03], [0.04, 0.06, 0.035], [0.16, 0.11, 0.06], [0.05, 0.03, 0.04]];
+  const h = (i: number): number => {
+    const v = Math.sin(i * 12.9898 + 4.1) * 43758.5453;
+    return v - Math.floor(v);
+  };
+  let x = 0.74;
+  for (let i = 0; x < 1.52; i++) {
+    const w = 0.018 + 0.026 * h(i);
+    const tall = 0.17 + 0.07 * h(i + 40);
+    if (h(i + 9) < 0.14) x += 0.045;
+    const o = d.add(box(w, tall, 0.13), M.book(cols[Math.floor(h(i + 70) * cols.length)]!), [x + w / 2, 1.512 + tall / 2, back - 0.085 - 0.02 * h(i + 5)]);
+    if (h(i + 23) > 0.86) o.rotation.z = 0.12;
+    x += w + 0.0015;
+  }
+  d.add(box(0.36, 0.46, 0.022), plank, [-0.78, 1.55, back - 0.012]);
+  const print = wall(THREE, "print", [0.3, 0.25, 0.16], { min: [-99, -99, -99], max: [99, 99, 99] }, 0);
+  d.add(box(0.31, 0.41, 0.024), print, [-0.78, 1.55, back - 0.013]);
+  d.add(box(0.19, 0.26, 0.0245), M.book([0.045, 0.06, 0.06]), [-0.78, 1.565, back - 0.0135]);
+  // Pinned up by the window over the years: a postcard, a list, a dried sprig's label.
+  for (const [px, py, w, tall, turn, c] of [[-0.62, 1.12, 0.105, 0.148, 0.05, null], [-0.735, 1.075, 0.14, 0.09, -0.07, [0.07, 0.1, 0.11]], [0.93, 1.1, 0.148, 0.105, 0.04, [0.13, 0.09, 0.05]], [0.79, 1.17, 0.09, 0.12, -0.05, null]] as const) {
+    const card = d.add(box(w, tall, 0.0012), M.paper, [px, py, back - 0.0045]);
+    card.rotation.set(0.03, 0, turn);
+    if (c) d.add(box(w - 0.016, tall - 0.016, 0.0014), M.book([...c]), [px, py, back - 0.0048]).rotation.set(0.03, 0, turn);
+    d.add(new THREE.SphereGeometry(0.0035, 10, 8), M.brass, [px, py + tall / 2 - 0.01, back - 0.0075]);
+  }
+  // A skirting board, and a rail to hang the curtains on.
+  const skirt = wood(THREE, "skirt", { grain: "x", board: 0, dark: [0.06, 0.04, 0.026], light: [0.14, 0.095, 0.06], wear: 0.7 }, at);
+  d.add(box((x1 - x0) / 2.316, 0.15, 0.018), skirt, [((x0 + x1) / 2 - DESK.x) / 2.316, 0.075, back - 0.009]);
+  const linen = cloth(THREE, "curtain2", [0.13, 0.1, 0.07], { ribs: 0.0018 });
+  for (const [cx, w, seed] of [[-0.41, 0.24, 4], [0.52, 0.24, 9]] as const) d.add(curtainGeometry(THREE, w, 1.3, 4, seed, 0.022), linen, [cx, 2.14, back - 0.06]);
+  d.add(new THREE.CylinderGeometry(0.008, 0.008, 1.5, 12).rotateZ(Math.PI / 2), M.dark, [0.17, 2.15, back - 0.06]);
+  // On the floor: a rug, a chair pushed back, a basket and the drafts that missed it, boots by the wall.
+  const rug = new THREE.PlaneGeometry(1.72, 1.02, 60, 36).rotateX(-Math.PI / 2);
+  const rp = rug.getAttribute("position");
+  for (let i = 0; i < rp.count; i++) {
+    const [rx, rz] = [rp.getX(i), rp.getZ(i)];
+    rp.setY(i, 0.006 + 0.004 * Math.sin(rx * 5 + rz * 3) * Math.sin(rz * 6.1) + 0.012 * Math.exp(-Math.pow((rx + rz * 0.5 - 0.52) / 0.05, 2)));
+  }
+  rug.computeVertexNormals();
+  const rugAt: V = [-0.03, 0, -0.62];
+  d.add(rug, rugMaterial(THREE, [1.72, 1.02], [DESK.x + rugAt[0] * 2.316, SILL, DESK.z + rugAt[2] * 2.316]), rugAt);
+  const c = chair(THREE, { x: rail, y: leg, z: wood(THREE, "chairz", { grain: "z", board: 0, dark, light, wear: 0.6 }, at) });
+  c.position.set(0.72, 0, -0.5);
+  c.rotation.y = -0.6;
+  d.group.add(c);
+  // A folded blanket over its back.
+  const throwOver = new THREE.PlaneGeometry(0.3, 0.62, 16, 40);
+  const tp = throwOver.getAttribute("position");
+  for (let i = 0; i < tp.count; i++) {
+    const v = 0.5 - tp.getY(i) / 0.62;
+    const a = Math.min(Math.max((v - 0.44) / 0.12, 0), 1) * Math.PI;
+    const down = v < 0.44 ? 0.44 - v : v > 0.56 ? v - 0.56 : 0;
+    const r = 0.017 + 0.004 * Math.sin(tp.getX(i) * 40);
+    tp.setXYZ(i, tp.getX(i) + 0.008 * Math.sin(v * 9), 0.9 - down * 0.62 + r * Math.sin(a), -0.262 + r * Math.cos(a) + (v < 0.5 ? 1 : -1) * down * 0.06);
+  }
+  throwOver.computeVertexNormals();
+  const blanket = new THREE.Mesh(throwOver, cloth(THREE, "blanket", [0.16, 0.13, 0.085], { ribs: 0.003, stripe: [0.12, 0.03, 0.022] }));
+  blanket.castShadow = blanket.receiveShadow = true;
+  c.add(blanket);
+  const wicker = madeOf(THREE, "wicker", "float a=atan(p.z+.26,p.x+.83)*22.;float r=p.y*130.;float w=sin(a)*sign(sin(r));col=mix(vec3(.05,.03,.014),vec3(.17,.105,.05),.5+.5*w)*(.7+.5*rkF(vec2(a,r)));col*=.7+.3*abs(sin(r));rg=.8;ht=.002*w;", { at, side: THREE.DoubleSide });
+  d.add(new THREE.LatheGeometry([[0, 0.004], [0.1, 0], [0.115, 0.1], [0.135, 0.26], [0.142, 0.268], [0.132, 0.27]].map((q) => new THREE.Vector2(q[0], q[1])), 40), wicker, [-0.83, 0, -0.26]);
+  for (const [bx, by, bz, r] of [[-0.8, 0.255, -0.25, 0.045], [-0.88, 0.25, -0.29, 0.04], [-0.62, 0.032, -0.5, 0.034], [-1.02, 0.036, -0.52, 0.038]] as const) {
+    const g = new THREE.IcosahedronGeometry(r, 4);
+    const p = g.getAttribute("position");
+    const v = new THREE.Vector3();
+    for (let i = 0; i < p.count; i++) {
+      v.fromBufferAttribute(p, i).divideScalar(r);
+      const k = 0.86 + 0.16 * Math.abs(Math.sin(v.x * 5 + v.y * 3 + bx * 9)) - 0.16 * Math.abs(Math.sin(v.y * 6.3 + v.z * 4.1)) + 0.12 * Math.abs(Math.sin(v.z * 7 - v.x * 5.5 + bz * 20));
+      p.setXYZ(i, v.x * r * k, v.y * r * k, v.z * r * k);
+    }
+    g.computeVertexNormals();
+    d.add(g, M.paper, [bx, by, bz]);
+  }
+  // The light: one lamp. Its pool lies on the desk and dies before the corners; what comes back up off the desk and the page warms the wall
+  // behind; almost nothing reaches the floor. The page is kept just under white.
+  l.spot.position.copy(l.bulb).add(new THREE.Vector3(0.02, 0.42, 0.1));
+  l.spot.target.position.set(DESK.x - 0.02, DESK.top, DESK.z - 0.42);
+  l.spot.color.set(0xffc892);
+  l.spot.intensity = 2.9;
+  l.spot.angle = 0.98;
+  l.spot.penumbra = 0.8;
+  l.spot.decay = 2;
+  l.spot.shadow.radius = 7;
+  l.spot.shadow.normalBias = 0.012;
+  l.glow.color.set(0xffb27a);
+  l.glow.intensity = 1.05;
+  l.glow.position.set(DESK.x + 0.1, DESK.top + 1.35, DESK.z + 0.15);
+  // Off the floor and the rug, low in front of the desk: the gold under the door, and enough to see the boards by.
+  l.spill.color.set(0xffaa6c);
+  l.spill.intensity = 3;
+  l.spill.position.set(DESK.x - 0.2, SILL + 1.1, DESK.z - 2.7);
+  desk.bulbMat.color.setRGB(9, 5.8, 2.5);
+  desk.lining.color.setRGB(1.5, 0.92, 0.4);
 }

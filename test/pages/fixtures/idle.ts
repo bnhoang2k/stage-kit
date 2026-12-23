@@ -5,10 +5,12 @@
 // (the same, and its def asks for live grain: `restGrain: "live"`), ?move (the scene answers neither `same` nor `rest`: a real change every frame).
 // ?glide=<ms> (the stage's `moveScale: 0.5`; the scene answers nothing, each update busy-waiting <ms>, while `window.__gliding` is not false,
 // and `same` after: a slow move that ends).
+// ?handoff (the scene is the end side of a 0.2 s hand-off from an instance of its own def: once the run has ended, its answer is the view's).
 // `__fx.count` counts the rAF callbacks run and the WebGL draw calls made, with the page time of each frame.
 import type * as T from "three";
 import { createStage } from "../../../src/index.js";
-import type { CueSheet, SceneDef, StageContext } from "../../../src/index.js";
+import { drawCopy } from "../../../src/stage/copy.js";
+import type { CueSheet, HandoffDef, SceneDef, SceneInstance, StageContext } from "../../../src/index.js";
 
 const q = new URLSearchParams(location.search);
 
@@ -87,7 +89,24 @@ const def: SceneDef = {
 
 const stage = createStage({ headless: q.has("headless"), ...(q.has("glide") && { moveScale: 0.5 }) });
 const el = document.getElementById("a") as HTMLElement;
-const view = stage.view(el, def);
+let made: { ctx: StageContext; scene: SceneInstance } | null = null;
+const view = stage.view(el, {
+  ...def,
+  create(ctx) {
+    const scene = def.create(ctx) as SceneInstance;
+    made = { ctx, scene };
+    return scene;
+  },
+});
+if (q.has("handoff") && made !== null) {
+  const { ctx, scene } = made as { ctx: StageContext; scene: SceneInstance };
+  const cut: HandoffDef = {
+    id: "cut",
+    dur: 0.2,
+    create: (c) => ({ render: ({ A, B, out }) => drawCopy(c.renderer, B ?? A, out as T.WebGLRenderTarget) }),
+  } as HandoffDef;
+  void stage.handoff(view, { kind: "scene", scene: def.create(ctx) as SceneInstance }, { kind: "scene", scene }, cut);
+}
 stage.onFlag("open", (v) => {
   open = v;
 });

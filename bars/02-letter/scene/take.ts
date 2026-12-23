@@ -6,19 +6,28 @@ import type * as T from "three";
 import type { Box, HandoffDef, SceneInstance, StageContext, Target } from "../../../src/index.js";
 import { ease, type Fold } from "./paper.js";
 import { Set3, type Pose } from "./set.js";
-import { DAWN_ZENITH, moonMaterial, setYardFeet, type CodeUniforms, type WaterLight } from "./coded.js";
-import { HOUSE_TYPES, LANDING_AT, LANDING_CHIMNEY, LANDING_ROOF, STREET_LEVEL, buildHouse, groundFeet, houseMatrix, landingDressing, landingFoot, landingHouse, landingSkews, laneFeet, laneFronts, townLayout, type HouseAt } from "./houses.js";
+import { DAWN_ZENITH, moonMaterial, setYardFeet, type CodeUniforms, type WaterLight, type WaterUniforms } from "./coded.js";
+import { HOUSE_TYPES, LANDING, LANDING_AT, LANDING_CHIMNEY, LANDING_ROOF, STREET_LEVEL, buildHouse, groundFeet, houseMatrix, landingDressing, landingFoot, landingHouse, landingSkews, laneFeet, laneFronts, townLayout, type HouseAt } from "./houses.js";
 import { ROOF_DAWN, ROOF_NIGHT, TOWN_DAWN, TOWN_NIGHT, type Pictures } from "./surfaces.js";
-import { DOOR, END_Z, LANE_X, LATE_CAM, OUTLET, SLIDE, WATER_Y, lateCamera, lateLetter } from "./route.js";
-import { SINK, boatOnWater, boatSwell } from "./water.js";
+import { DESK, DOOR, END_Z, LANE_X, LATE_CAM, OUTLET, SILL, SLIDE, WATER_Y, lateCamera, lateLetter } from "./route.js";
+import { SINK, aimReal, boatOnWater, boatSwell, realAfloat, waterLevel } from "./water.js";
 import { KIT_BARREL_BACK, KIT_BODIES, KIT_HOUSES, KIT_NEAR_Z, kitBodyGeometry, kitGroundUVs, kitLanternAt, makeKitLane, type KitAssets } from "./kitlane.js";
 import { BROOK_HELD, coastDay, makeCoast, newWaterLight, onSwell, waterLight, type CoastLight } from "./coast.js";
 import { makeRoom2, type Kit } from "./room2.js";
+import { cloth, curtainGeometry, things, wall, wood } from "./roomkit.js";
 import { makeStreet } from "./street.js";
+import { makeLife } from "./life.js";
+import { buildTown, type TownBand, type TownGeometry } from "./oldtown.js";
+import { townSkin } from "./oldtown-look.js";
 import { makeRoofProps, roofPlan, type PropAssets, type PropPlan } from "./props.js";
 import { chimney, join, type Part } from "./shapes.js";
 import { makeKitCoast, type KitCoastAssets } from "./kitcoast.js";
-import { LOOKS, applyLook, isLook, lookUniforms, softRain, type LookParams, type LookUniforms } from "./look.js";
+import { matchFormat } from "./coastlook.js";
+import { REAL_DAY, fadePipeWater, onRealSwell, realSwellShare } from "./realcoast.js";
+import { LOOKS, REAL_DESK, REAL_FALL, REAL_NIGHT, REAL_SUN, REAL_TOWN, applyLook, isLook, lookUniforms, softRain, type LookParams, type LookUniforms } from "./look.js";
+import { makeLens, type Air, type Lens } from "./lens.js";
+import { LAMP_Y, lampMap } from "./night.js";
+import { realSky } from "./sky.js";
 
 export const TAKE = 46;
 const ROOM_LEFT = 7; // seconds: from here the first room is far behind the camera
@@ -72,8 +81,8 @@ export function road(t: number): V {
 const PASS = { from: 8.35, to: 9.45, swap: 9.26 };
 const IN_LANE = 18.5; // from here the camera is down in the lane, below the end wall's top
 
-/** Puts the camera and the letter where they are at time t. Every scene calls it, so they all agree. */
-function pose(s: Set3, t: number): void {
+/** Puts the camera and the letter where they are at time t. Every scene calls it, so they all agree. Exported for the houses' and street life's tests. */
+export function pose(s: Set3, t: number): void {
   const p = road(t);
   const d = 0.12;
   const q = road(t + d);
@@ -133,9 +142,118 @@ function pose(s: Set3, t: number): void {
     fold = late.fold;
     light = late.light;
   }
-  s.letter.tint(new s.THREE.Color().setScalar(light).getHex());
+  // `?look=real` lights the sheet in the culvert itself (look.ts): the take's own dimming left it a black cut-out.
+  s.letter.tint(new s.THREE.Color().setScalar(s.real ? 1 : light).getHex());
+  if (s.real) {
+    // The same picture of the letter, but the letter is k times its size and the camera k times as far from it: the town round it grows.
+    const k = realScale(t);
+    s.camera.position.sub(a.p).multiplyScalar(k);
+    // Afloat it sits in the water by its own draught (water.ts realAfloat); the camera keeps its place over it.
+    const w = realAfloat(t, a.p.x, a.p.y, a.p.z, k);
+    a = { ...a, p: a.p.clone().setY(w.y), s: a.s * k };
+    s.camera.position.add(a.p);
+    // Where the culvert's water steps down the boat goes first: the camera behind it stays clear of the water it is still over.
+    if (t > 21 && s.camera.position.z > OUTLET[2]) {
+      const clear = (s.camera.position.y - waterLevel(s.camera.position.z) - 0.05) / 0.018;
+      s.camera.position.y += 0.018 * Math.log(1 + Math.exp(-clear)) * ease(t, 21, 22);
+    }
+    s.camera.updateMatrixWorld();
+    fold = realBend(t, fold);
+    // On the wet slates the folded sheet has begun to fall open; on the water it opens flat, all of it together.
+    if (fold.form === "plane" && t > 13) fold = { form: "plane", k: 0.9, open: Math.max(0.42 * ease(t, 13.1, 14.3) * (1 - 0.4 * ease(t, 15.9, 16.6)), ease(t, 17.45, 18.55)) };
+    const limp = ease(t, 17.8, 18.6) * (1 - ease(t, 35.9, 36.6));
+    if (limp > 0) fold = { ...fold, bend: { cup: 0, turn: 0, wave: 0, ...fold.bend, limp } };
+    // Inside, look.ts lights the sheet; only out past the arch, in its shade, is it dimmed till it reaches the sun.
+    if (a.p.z < OUTLET[2]) s.letter.tint(new s.THREE.Color().setScalar(mix(0.42, 1, ease(OUTLET[2] - a.p.z, 0, 2))).getHex());
+    if (s.letter.u) {
+      s.letter.u.uPpK.value.z = 0.0008 * k;
+      // The sun through the paper, out on the coast; and in the culvert the day at its end, which goes on lighting it till it is in the sun.
+      s.letter.u.uPpK.value.w = 3 * ease(t, 26, 28.5) * (1 - ease(t, 34.5, 36));
+      s.letter.u.uPpOut.value.set(OUTLET[0], OUTLET[1] + 0.1, Math.min(OUTLET[2] - 0.35, a.p.z - 0.7), 1.6 * ease(t, 22.2, 23.6) * (1 - 0.4 * ease(t, 24.35, 24.6)) * (1 - ease(t, 24.9, 26.2)));
+      s.letter.u.uPpOutC.value.setRGB(0.8, 0.93, 1);
+      // At the cottage door: the lamp's light off the floor inside, low through the gap, and the evening behind it gone down.
+      const gap = ease(t, 36, 36.8) * (1 - ease(t, 39, 40));
+      if (gap > 0) {
+        s.letter.u.uPpOut.value.set(DOOR.x + 0.1, SILL + 0.34, DOOR.z + 1.5, 1.5 * gap);
+        s.letter.u.uPpOutC.value.setRGB(1, 0.42, 0.15);
+        if (gap > 0.02) s.letter.tint(new s.THREE.Color().setRGB(1 - 0.72 * gap, 1 - 0.8 * gap, 1 - 0.84 * gap).getHex());
+      }
+    }
+    s.letter.u?.uPpWet.value.set(w.level, w.on > 0.02 ? 1 : 0, 0.028 * k * w.on + 1e-4, dampAt(t));
+  }
   s.put(a, fold);
+  // `?look=real`: it turns about, unseen, in the dark of the culvert, where a boat is the same both ways: so it lands on the second desk the
+  // right way up to the reader.
+  if (s.real && t > 23) s.letter.group.rotateY(Math.PI);
+  if (s.real && fold.form !== "half") {
+    // Open and afloat, a sheet lies on the water; the take's rock would dip a corner under it. A boat keeps a third of the rock.
+    const g = s.letter.group;
+    const flat = realAfloat(t, a.p.x, a.p.y, a.p.z, 1).on * (fold.form === "boat" ? 1 - 0.35 * fold.k : 1);
+    const up = new s.THREE.Vector3(0, 1, 0).applyQuaternion(g.quaternion);
+    const to = up.clone().lerp(new s.THREE.Vector3(0, 1, 0), 0.94 * flat).normalize();
+    g.quaternion.premultiply(new s.THREE.Quaternion().setFromUnitVectors(up, to));
+  }
+  if (s.real) rest(s, t);
 }
+
+/** `?look=real`: the slates' top plane on the landing roof's lane side (oldtown.ts landing: LANDING.thick over the wall's line). */
+const SLATES = (() => {
+  const a = Math.atan2(LANDING.rise, LANDING.half);
+  const [c, q] = [Math.cos(a), Math.sin(a)];
+  const top = LANDING.thick - 0.001;
+  return { n: [-q, c, 0] as V, p: [LANDING_AT[0] - q * top, LANDING_AT[1] + LANDING.rise + c * top, LANDING_AT[2]] as V, eave: LANDING_AT[0] - LANDING.half - LANDING.over };
+})();
+/** `?look=real`: what the letter lies on holds all of it: every place on the sheet is tested, and the letter is turned to lie along the
+ * surface and lifted until none of it is under. Then its shade is laid there. */
+function rest(s: Set3, t: number): void {
+  const L = s.letter;
+  if (!L.points || !L.shade) return;
+  const THREE = s.THREE;
+  const g = L.group;
+  const v = new THREE.Vector3();
+  const pts = L.points();
+  const k = g.scale.x;
+  const lift = (under: (q: T.Vector3) => number): void => {
+    g.updateMatrix();
+    let up = 0;
+    for (let i = 0; i < pts.length; i += 3) up = Math.max(up, under(v.fromArray(pts, i).applyMatrix4(g.matrix)));
+    g.position.y += up;
+  };
+  let ground: Parameters<typeof L.shade>[0] = null;
+  if (t > 12.9 && t < 16.6) {
+    const n = new THREE.Vector3(...SLATES.n);
+    const lie = ease(t, 13, 13.7) * (1 - ease(t, 15.75, 16.2));
+    const up = new THREE.Vector3(0, 1, 0).applyQuaternion(g.quaternion);
+    // Not quite flat along it: it stands on its fold and one wing.
+    g.quaternion.premultiply(new THREE.Quaternion().setFromUnitVectors(up, up.clone().lerp(n, 0.97 * lie).normalize()));
+    g.quaternion.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), -0.2 * lie));
+    // Past the eave there is nothing to lie on: the plane falls away steeply there, so what holds the sheet lets it go smoothly.
+    lift((q) => (q.x > LANDING_AT[0] || Math.abs(q.z - LANDING_AT[2]) > LANDING.depth / 2 + LANDING.over ? 0 : SLATES.p[1] - ((q.x - SLATES.p[0]) * SLATES.n[0]) / SLATES.n[1] - 3 * Math.max(SLATES.eave - q.x, 0) - q.y));
+    ground = { p: SLATES.p, n: SLATES.n, to: [-0.88, 0.42, 0.2], k: ease(t, 13, 13.5) * (1 - ease(g.position.x, SLATES.eave + 0.27, SLATES.eave + 0.12)) };
+  } else if (t > 17.3 && t < 18.9) {
+    // Down on the water: its fold may dip, no more.
+    lift((q) => WATER_Y - 0.03 * k * (1 - ease(t, 17.9, 18.5)) + 0.002 * k - q.y);
+  } else if (t < 3.4) ground = { p: [0, 0, 0], n: [0, 1, 0], to: [-0.3, 0.6, -0.1], k: 0.8 };
+  else if (t > 36.2 && t < 41.2) ground = { p: [0, SILL, 0], n: [0, 1, 0], to: [0.1, 0.35, 1], k: ease(t, 36.2, 36.7) };
+  else if (t > 42) ground = { p: [0, DESK.top, 0], n: [0, 1, 0], to: [0.1, 0.8, 0.3], k: 0.8 };
+  g.updateMatrix();
+  L.shade(ground, pts, g.matrix, k);
+}
+
+/** `?look=real`: the letter's size as a share of the take's. In the take it is as wide as a third of a house, so the town reads as a model
+ * set. It is life-size against each room (1) and shrinks once it is out of the window; it grows back on the way to the cottage door. */
+export const REAL_K = 0.3;
+export const realScale = (t: number): number => mix(1, REAL_K, ease(t, 4.6, 7.2) * (1 - ease(t, 33.2, 35.6)));
+
+/** `?look=real`: how the loose sheet bends. On its way down to the second desk it is a sheet in the air: it cups across the way it
+ * swings, and eases flat as it lands. */
+const realBend = (t: number, fold: Fold): Fold => {
+  const air = ease(t, 40.1, 40.7) * (1 - ease(t, 42.4, 43.1));
+  if (air <= 0) return fold;
+  return { ...fold, bend: { cup: air * (0.11 + 0.05 * Math.sin(t * 5.2)), turn: 0.35 + 0.5 * Math.sin(t * 2.1), wave: air * 0.018 * Math.sin(t * 7.3) } };
+};
+/** `?look=real`: how damp the whole sheet is: the rain wets it from 10 s, the brook's sun dries it, and it is dry on the desk. */
+const dampAt = (t: number): number => (0.55 + 0.25 * ease(t, 17.8, 18.8)) * ease(t, 9.6, 12) * (1 - 0.6 * ease(t, 25, 29)) * (1 - ease(t, 36, 38));
 
 /** The letter's spine (its middle crease) on the screen, as two points in uv. */
 function spine(THREE: typeof T, s: Set3): [number, number, number, number] {
@@ -157,8 +275,9 @@ const WALL_Z = -1.2;
 const WIN_X = 0.36;
 const OUTSIDE = WALL_Z - 0.1159 * K; // the wall's outer face (window_build.py WALL_T)
 
-function makeRoom(THREE: typeof T, models: Models, pics: Pictures): { s: Set3; at(t: number): void } {
-  const s = new Set3(THREE, 0, [0x5a6488, 0x3a2a1c, 0.42], undefined, pics.paper);
+/** real: `?look=real`: the same room and models with worn wood, curtains, a used desk, and one clear pool of lamp light. */
+function makeRoom(THREE: typeof T, models: Models, pics: Pictures, real = false): { s: Set3; at(t: number): void } {
+  const s = new Set3(THREE, 0, real ? [0x3a4668, 0x3a2414, 0.2] : [0x5a6488, 0x3a2a1c, 0.42], undefined, pics.paper, real);
   s.scene.background = null;
   /** Puts a model in at `at` (units), filled from the slots. */
   const place = (from: T.Object3D, at: V, turn = 0): T.Object3D => {
@@ -242,6 +361,7 @@ function makeRoom(THREE: typeof T, models: Models, pics: Pictures): { s: Set3; a
   moon.shadow.normalBias = 0.03;
   moon.shadow.radius = 7;
   s.scene.add(spot, spot.target, glow, bounce, moon, moon.target);
+  if (real) dressRoom(THREE, s, { spot, glow, bounce, moon, bulbMat, inside, lamp });
   return {
     s,
     at(t) {
@@ -256,6 +376,70 @@ function makeRoom(THREE: typeof T, models: Models, pics: Pictures): { s: Set3; a
       sash.position.y = 0.012 * ease(t, 2.5, 2.85) + 0.5 * ease(t, 2.8, 4.1);
     },
   };
+}
+
+/** The first room under `?look=real`: its surfaces, its things and its light (makeRoom built it from the models). */
+function dressRoom(THREE: typeof T, s: Set3, l: { spot: T.SpotLight; glow: T.PointLight; bounce: T.PointLight; moon: T.SpotLight; bulbMat: T.MeshBasicMaterial; inside: T.MeshBasicMaterial; lamp: T.Object3D }): void {
+  // The desk: six oak boards side by side, their front edge rubbed pale by sleeves; rings where a mug has stood.
+  const at: V = [0, 0, DESK_Z];
+  const dark: V = [0.075, 0.038, 0.018];
+  const light: V = [0.29, 0.168, 0.084];
+  const spots: [number, number, number, number][] = [[0.31, 0.12, 0.031, 0.32], [0.345, 0.095, 0.031, 0.22], [-0.33, 0.2, 0.006, 0.6], [-0.315, 0.215, 0.0035, 0.6]];
+  const top = wood(THREE, "desk", { grain: "x", board: 0.118, dark, light, wear: 0.8, edge: { n: [0, 0, 1], d: 0.3, w: 0.016 }, gloss: 0.46 }, at, spots);
+  const rail = wood(THREE, "desk-x", { grain: "x", board: 0, dark, light: [0.24, 0.12, 0.05], wear: 0.5, gloss: 0.5 }, at);
+  const leg = wood(THREE, "desk-y", { grain: "y", board: 0, dark, light: [0.24, 0.12, 0.05], wear: 0.5, gloss: 0.5 }, at);
+  const lime = wall(THREE, "study", [0.4, 0.33, 0.25], { min: [-4.2, -TOP * K, WALL_Z], max: [4.6, 3.6, 4] }, 0.5);
+  s.scene.traverse((n) => {
+    const m = n as T.Mesh;
+    if (!m.isMesh || Array.isArray(m.material)) return;
+    const name = m.material.name;
+    if (name === "DeskTop") m.material = m.name === "DeskTop" ? top : rail;
+    else if (name === "DeskFrame") m.material = m.name.startsWith("Leg") ? leg : rail;
+    else if (name === "Plaster") {
+      m.material = lime;
+      lime.shadowSide = THREE.DoubleSide;
+    }
+  });
+  // What is on it: an open bottle of ink and the pen that wrote the letter, its envelope, a mug gone cold, and older letters under a stone.
+  const d = things(THREE, K);
+  d.pen([0.28, 0, 0.0], 2.35);
+  d.bottle([0.245, 0, -0.185]);
+  d.envelope([0.43, 0, -0.03], -0.3);
+  d.mug([0.42, 0, -0.25], 0.7, [0.3, 0.33, 0.3]);
+  d.envelope([-0.3, 0.0, -0.06], 1.2);
+  d.envelope([-0.292, 0.002, -0.05], 1.34);
+  d.envelope([-0.298, 0.004, -0.066], 1.05);
+  d.add(new THREE.SphereGeometry(0.024, 24, 16).scale(1.25, 0.55, 1), wall(THREE, "stone", [0.14, 0.14, 0.135], { min: [-99, -99, -99], max: [99, 99, 99] }, 0), [-0.298, 0.017, -0.06]);
+  s.scene.add(d.group);
+  // Linen curtains, drawn back, on an iron rod: the lamp warms their inside faces and the moon comes through.
+  const linen = cloth(THREE, "linen", [0.4, 0.34, 0.25], { thru: 0.5, ribs: 0.0016 });
+  for (const [x, w, seed] of [[-1.42, 0.86, 3], [1.3, 0.95, 8]] as const) {
+    const c = new THREE.Mesh(curtainGeometry(THREE, w / K, 1.62, 5, seed), linen);
+    c.scale.setScalar(K);
+    c.position.set(x, 3.1, WALL_Z + 0.17);
+    c.castShadow = c.receiveShadow = true;
+    s.scene.add(c);
+  }
+  // The light. The lamp makes one pool that falls off fast; the desk sends some of it back up, and the room behind the camera
+  // sends a little to the desk's front, which would else be black.
+  l.spot.intensity = 3.1;
+  l.spot.angle = 1.02;
+  l.spot.penumbra = 0.75;
+  l.spot.decay = 2;
+  l.spot.color.set(0xffb670);
+  l.spot.target.position.set(0.12, 0, -0.05);
+  l.spot.shadow.radius = 6;
+  l.glow.intensity = 0.3;
+  l.bounce.color.set(0xff9a58);
+  l.bounce.intensity = 0.32;
+  l.bounce.position.set(0.1, 0.34, 0.0);
+  l.moon.intensity = 10;
+  l.moon.color.set(0x86a8ee);
+  const front = new THREE.PointLight(0xffa468, 0.5, 0, 2);
+  front.position.set(0.5, -0.7, 1.5);
+  s.scene.add(front);
+  l.bulbMat.color.setRGB(12, 7.6, 3.2);
+  l.inside.color.setRGB(1.5, 0.86, 0.32);
 }
 
 // ---- one town, at night and at dawn: made in code ----
@@ -299,6 +483,24 @@ const DAWN = {
 /** The dawn town's surfaces that wet themselves on the take's clock (surfaces.ts `rain`). */
 export const RAIN_CLOCK = ["SlateWet", "CobbleWet", "StoneWet", "Yard"] as const;
 
+/** `?look=real`: the old town's meshes into a scene (oldtown.ts), and the landing house. `lone` gets each house drawn apart. */
+function oldTown(THREE: typeof T, s: Set3, houses: readonly HouseAt[], pics: Pictures, dawn: boolean, apart: readonly number[], lone: (m: T.Mesh) => void): TownGeometry & { paving: T.MeshStandardMaterial } {
+  const geo = buildTown(THREE, houses, KIT_HOUSES);
+  const skin = townSkin(THREE, pics, dawn, geo.map);
+  const put = (b: TownBand, each?: (m: T.Mesh) => void): void => {
+    for (const k of ["fabric", "roof", "pane"] as const) {
+      const o = new THREE.Mesh(b[k], skin[k]);
+      o.castShadow = k !== "pane";
+      o.receiveShadow = true;
+      s.scene.add(o);
+      each?.(o);
+    }
+  };
+  for (const b of [...geo.bands, geo.landing]) put(b);
+  for (const [i, b] of geo.apart) put(b, apart.includes(i) ? lone : undefined);
+  return { ...geo, paving: skin.ground };
+}
+
 /** One town's lights at load: what lights its surfaces, and (dawn only) the light on its water and beyond the pipe's outlet. */
 type TownLight = { env: T.Texture; water?: { town: WaterLight; outlet: WaterLight } };
 
@@ -312,15 +514,19 @@ function makeTown(
   assets?: PropAssets,
   look?: LookParams,
   kit?: KitAssets,
-): { s: Set3; at(t: number, time: number): void; pre?: (r: T.WebGLRenderer, w: number, h: number) => boolean } {
+  real = false,
+  shared?: LookUniforms,
+): { s: Set3; at(t: number, time: number): void; air?(): Air; pre?: (r: T.WebGLRenderer, w: number, h: number) => boolean } {
   const kitOn = !!(dawn && look?.kit && kit);
-  const s = dawn ? new Set3(THREE, 0x98a2ad, DAWN.hemi, undefined, pics.paper) : new Set3(THREE, 0x16243f, [0x6e86bd, 0x161c2b, 0.6], undefined, pics.paper);
+  const s = dawn ? new Set3(THREE, 0x98a2ad, DAWN.hemi, undefined, pics.paper, real) : new Set3(THREE, 0x16243f, [0x6e86bd, 0x161c2b, 0.6], undefined, pics.paper, real);
   s.camera.far = 140;
   s.scene.environment = light.env;
   s.scene.environmentIntensity = dawn ? DAWN.env : 0.5;
   const fog = dawn ? 0x98a2ad : 0x1d2c4c;
   s.scene.fog = dawn ? new THREE.Fog(fog, 4, 30) : new THREE.Fog(fog, 14, 60);
-  const sky = dawn ? (look ? skyDome(THREE, look.sky.zen, look.sky.hor, look.key.to, look.sky.glow) : skyDome(THREE, 0x7c8792, 0x98a2ad, [0, 0.3, -1], 0x101010)) : skyDome(THREE, 0x05080f, 0x1d2c4c, MOON, 0x1a2848);
+  const rl = real ? look?.real : undefined;
+  const realDome = rl ? realSky(THREE, rl.sky) : null;
+  const sky = realDome ? realDome.mesh : dawn ? (look ? skyDome(THREE, look.sky.zen, look.sky.hor, look.key.to, look.sky.glow) : skyDome(THREE, 0x7c8792, 0x98a2ad, [0, 0.3, -1], 0x101010)) : skyDome(THREE, 0x05080f, 0x1d2c4c, MOON, 0x1a2848);
   s.scene.add(sky);
   const wet = dawn ? "Wet" : "";
   // Wall, slate, clay, window, dressing, iron (houses.ts SLOTS).
@@ -329,14 +535,16 @@ function makeTown(
   // The houses: five types, one instanced draw for each type in each band of three rows. Their places come from the town's own
   // generator, which the stars draw from next. Each draw knows its own bounds, so a band out of the picture, or out of the moon's
   // shadow box, is not drawn (drawn whole, the town's thousands of vertices cost a third of a software frame down in the lane).
-  const layout = townLayout(ROOF, OUTLET[2]);
+  const layout = townLayout(ROOF, OUTLET[2], real);
   const rnd = layout.rnd;
   // The kit proof: the houses its fronts stand for are drawn apart, so that while the camera is down at the lane's end they can draw
   // nothing but their shadow (ghost), and the kit fronts show in their place, reveals and all.
   const kitHouse = (h: HouseAt): boolean => kitOn && KIT_HOUSES.includes(h.i);
-  const ghosts: { mesh: T.InstancedMesh; mats: T.Material[]; ghost: T.Material[] }[] = [];
+  const ghosts: { mesh: T.Mesh; mats: T.Material | T.Material[]; ghost: T.Material | T.Material[] }[] = [];
   const ghost = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
-  for (const type of HOUSE_TYPES) {
+  // `?look=real`: the old town (oldtown.ts), every house its own, merged by band.
+  const old = real ? oldTown(THREE, s, layout.houses, pics, dawn, kitOn ? KIT_HOUSES : [], (mesh) => ghosts.push({ mesh, mats: mesh.material, ghost })) : null;
+  for (const type of old ? [] : HOUSE_TYPES) {
     const geo = buildHouse(THREE, type);
     const bands = new Map<number, HouseAt[]>();
     const apart = layout.houses.filter((h) => h.stand && h.type === type && kitHouse(h));
@@ -361,7 +569,7 @@ function makeTown(
   // The roof it comes down on, and its chimney. The house is one solid of stone from the street to its gable's apex (houses.ts).
   const ch = chimney(THREE, LANDING_CHIMNEY.size, LANDING_CHIMNEY.base);
   const landing = new THREE.Group();
-  for (const geo of [landingHouse(THREE), landingDressing(THREE)]) {
+  for (const geo of old ? [] : [landingHouse(THREE), landingDressing(THREE)]) {
     const o = new THREE.Mesh(geo, mats);
     o.castShadow = o.receiveShadow = true;
     landing.add(o);
@@ -386,14 +594,14 @@ function makeTown(
     m.polygonOffsetFactor = keepF;
     m.polygonOffsetUnits = keepU;
   };
-  landing.add(flush);
+  if (!old) landing.add(flush);
   landing.position.set(...LANDING_AT); // the plane's spine rests on the slates
   s.scene.add(landing);
   // The lane's fronts (houses.ts): sills, plinth, string course, door surrounds, bars and downpipes on the lane houses' street walls.
   const fronts = new THREE.Mesh(laneFronts(THREE, kitOn ? layout.houses.filter((h) => !kitHouse(h)) : layout.houses), mats);
   fronts.castShadow = fronts.receiveShadow = true;
-  s.scene.add(fronts);
-  for (const [geo, mat] of [...ch.wall.map((g) => [g, pics.of("Brick" + wet)] as const), ...ch.clay.map((g) => [g, mats[2]] as const)]) {
+  if (!old) s.scene.add(fronts);
+  for (const [geo, mat] of old ? [] : [...ch.wall.map((g) => [g, pics.of("Brick" + wet)] as const), ...ch.clay.map((g) => [g, mats[2]] as const)]) {
     const o = new THREE.Mesh(geo, mat);
     o.castShadow = o.receiveShadow = true;
     s.scene.add(o);
@@ -402,8 +610,9 @@ function makeTown(
   // street level there, and seen from inside the pipe the ground cut across it as a flat grey floor. Once the camera is down in the
   // lane (below the wall's top) that strip can only be seen through the pipe, so from then on it is not drawn.
   // At dawn it is the closes' worn setts (Yard), darkening toward every house's foot and under the sky its walls leave.
-  let groundCol: number | T.MeshStandardMaterial = 0x0d1322;
-  if (dawn) {
+  let groundCol: number | T.MeshStandardMaterial = rl ? 0x4a4844 : 0x0d1322;
+  if (old) groundCol = old.paving;
+  else if (dawn) {
     groundCol = pics.of("Yard");
     setYardFeet(THREE, groundCol, groundFeet(layout.houses), landingFoot(ROOF));
   }
@@ -412,6 +621,7 @@ function makeTown(
   s.box([200, 0.1, 60 - gz1], [0, -9, (60 + gz1) / 2], groundCol);
   s.box([100 + gx0, 0.1, gz1 - gz0], [(-100 + gx0) / 2, -9, (gz0 + gz1) / 2], groundCol);
   s.box([100 - gx1, 0.1, gz1 - gz0], [(100 + gx1) / 2, -9, (gz0 + gz1) / 2], groundCol);
+  if (old) s.mesh(old.ground, groundCol, [0, 0, 0]).receiveShadow = true;
   const overPipe = s.box([gx1 - gx0, 0.1, gz1 - gz0], [(gx0 + gx1) / 2, -9, (gz0 + gz1) / 2], groundCol);
 
   // The moon's light, with shadows. Its shadow box follows the camera, so the roofs near it shade each other.
@@ -430,11 +640,21 @@ function makeTown(
   sun.shadow.bias = -0.0004;
   sun.shadow.normalBias = 0.03;
   if (dawn) sun.shadow.radius = look ? look.key.radius : 3;
+  if (rl) {
+    // Sharp near the camera: a finer map over a box fitted to what is seen (fitShadow, each frame).
+    sun.shadow.mapSize.set(4096, 4096);
+    sun.shadow.bias = -0.00006;
+    sun.shadow.normalBias = 0.012;
+  }
   s.scene.add(sun, sun.target);
 
   // Above the street: aerials, dishes, cowls, wires and the washing, the same in both towns.
   const roofProps = makeRoofProps(THREE, roofPlan(THREE, layout.houses), pics, dawn ? ROOF_DAWN : ROOF_NIGHT);
   s.scene.add(roofProps.group);
+
+  // `?look=real`: what people have left in the streets (life.ts), in both towns.
+  const life = real ? makeLife(THREE, layout.houses, pics, dawn) : null;
+  if (life) s.scene.add(life.group);
 
   let rain: ((t: number) => void) | null = null;
   // The kit proof's lane end carries its own lantern, bin and name plate (on 135 and 125), and its own downpipe shoes on 125.
@@ -447,6 +667,10 @@ function makeTown(
   });
   // The kit lane comes first: under a light of the lights (a look that sets the bake's light) the street takes its ground from it.
   const kitLane = kitOn ? makeKitLane(THREE, kit!, pics.of("Plate").map, look!.skyK, look!.kitLight) : null;
+  const kitEnvK = kitLane?.shared.uKEnvK.value ?? 0;
+  // `?look=real`: the lit ground meets the baked at KIT_NEAR_Z; by the moon it is dark stone.
+  if (real && kitLane) for (const m of Object.values(kitLane.ground) as T.MeshStandardMaterial[]) m.color.multiplyScalar(dawn ? 1 : 0.4);
+  const kitDay = kitLane ? (Object.values(kitLane.ground) as T.MeshStandardMaterial[]).map((m) => [m.color, m.color.clone()] as const) : [];
   const kitGround = kitLane && look!.kitLight ? { ...kitLane.ground, uvs: kitGroundUVs } : undefined;
   const street =
     dawn && light.water && assets
@@ -471,11 +695,15 @@ function makeTown(
       s.scene.add(body);
       kitBodies.push(body);
     }
+  // `?look=real` at night: the map of the street lamps' light (their places are life.ts's), which the surfaces and the mist read (night.ts).
+  const lampSet = rl?.street && life ? lampMap(THREE, life.plan) : null;
   if (!dawn) {
     // The lamp's light reaches a little way out of the window.
     const sill = new THREE.PointLight(0xffa868, 1.0, 5, 2);
     sill.position.set(-0.1, 0.4, -0.2);
     s.scene.add(sill);
+  }
+  if (!dawn && !rl) {
     const moon = new THREE.Mesh(new THREE.SphereGeometry(4.2, 48, 32), moonMaterial(THREE));
     moon.position.set(...MOON);
     moon.lookAt(0, 0, 0);
@@ -488,7 +716,7 @@ function makeTown(
     const g = new THREE.BufferGeometry();
     g.setAttribute("position", new THREE.Float32BufferAttribute(stars, 3));
     s.scene.add(new THREE.Points(g, new THREE.PointsMaterial({ color: 0xc9d4e6, size: 1.6, sizeAttenuation: false, fog: false })));
-  } else if (!look) {
+  } else if (dawn && !look) {
     const n = 700;
     const rp = new Float32Array(n * 6);
     const ra = new THREE.BufferAttribute(rp, 3);
@@ -516,7 +744,7 @@ function makeTown(
   let lookRain: { value: number } | null = null;
   let lookRainMesh: T.Mesh | null = null;
   let lookU: LookUniforms | null = null;
-  if (dawn && look) {
+  if (look && (dawn || rl)) {
     s.scene.traverse((o) => {
       const hl = o as T.HemisphereLight;
       if (hl.isHemisphereLight) {
@@ -532,12 +760,19 @@ function makeTown(
     const kitLamp = kitOn ? kitLanternAt(kit!.info) : null;
     if (kitLamp) lamps.unshift(kitLamp);
     const u = lookUniforms(THREE, look, STREET_LEVEL - 0.1, lamps);
-    const rain2 = softRain(THREE, look, u);
-    s.scene.add(rain2.mesh);
-    lookRain = rain2.uT;
-    lookRainMesh = rain2.mesh;
+    if (rl && lampSet) {
+      u.uLkLm.value = lampSet.map;
+      u.uLkLmR.value.copy(lampSet.rect);
+      u.uLkLmC.value.set(...rl.street!.on, LAMP_Y);
+    }
+    const rain2 = dawn ? softRain(THREE, look, u) : null;
+    if (rain2) {
+      s.scene.add(rain2.mesh);
+      lookRain = rain2.uT;
+      lookRainMesh = rain2.mesh;
+    }
     lookU = u;
-    applyLook(THREE, s.scene, sky, u, [rain2.mesh], kitOn, s.letter.group);
+    applyLook(THREE, s.scene, sky, u, rain2 ? [rain2.mesh] : [], kitOn || !!rl, s.letter.group, rl ? shared : undefined);
     s.scene.traverse((o) => {
       const m = (o as T.Mesh).material as T.MeshStandardMaterial | undefined;
       if (m && !Array.isArray(m) && m.name === "GutterWater" && m.envMap) m.envMapIntensity = look.waterEnv;
@@ -556,8 +791,93 @@ function makeTown(
   // The rain's surfaces (coded.ts RAIN) ring and splash on the take's clock.
   const rainClock = dawn ? RAIN_CLOCK.map((n) => (pics.of(n).userData["u"] as CodeUniforms).uTime) : [];
   const ahead = new THREE.Vector3();
+  const gutter = dawn ? (pics.of("GutterWater").userData["water"] as WaterUniforms) : null;
+  if (real && dawn) {
+    const w = pics.of("GutterWater");
+    w.defines = { ...w.defines, BOAT_REAL: 1 };
+    fadePipeWater(THREE, w);
+    w.needsUpdate = true;
+  }
+  // `?look=real`: the light over the take, and its shadow box fitted to what the camera sees: wide in flight, small on the roof and down
+  // in the lane. The box moves by whole texels of its map, so a still wall's shadow edge holds still under a moving camera.
+  const lx = new THREE.Vector3();
+  const ly = new THREE.Vector3();
+  let sunK = 1;
+  const gain0 = new THREE.Vector3();
+  const airCol = new THREE.Vector3(...(rl?.air.col ?? [0, 0, 0]));
+  const keyCol = new THREE.Color(look?.key.color ?? 0xffffff);
+  let fill: T.HemisphereLight | null = null;
+  if (rl) s.scene.traverse((o) => void ((o as T.HemisphereLight).isHemisphereLight && (fill = o as T.HemisphereLight)));
+  if (rl && dawn && lookU) REAL_FALL.lamps.forEach((p, i) => lookU!.uLkLamp.value[i]!.set(...p, 1.7));
+  if (lookU) gain0.copy(lookU.uLkGain.value);
+  const fitShadow = (t: number): void => {
+    const l = rl!;
+    if (dawn) {
+      sunK = 1 - ease(t, REAL_SUN.out[0], REAL_SUN.out[1]) + ease(t, REAL_SUN.back[0], REAL_SUN.back[1]);
+      toLight.set(...(t < (REAL_SUN.out[1] + REAL_SUN.back[0]) / 2 ? look!.key.to : REAL_SUN.lane)).normalize();
+      // From the air to the lane (REAL_TOWN, then REAL_DAWN).
+      const u = lookU!;
+      const k = ease(t, REAL_TOWN.until[0], REAL_TOWN.until[1]);
+      const g = look!.grade;
+      const lane = look!.haze;
+      const town = REAL_TOWN.haze;
+      sun.intensity = mix(REAL_TOWN.key, look!.key.i, k) * sunK;
+      u.uLkHaze.value.set(mix(town.even, lane.even, k), mix(town.ground, lane.ground, k), mix(town.fall, lane.fall, k), u.uLkHaze.value.w);
+      u.uLkHazeC.value.set(...town.col).lerp(lx.set(...lane.col), k);
+      u.uLkHazeS.value.set(...town.sun).lerp(lx.set(...lane.sun), k);
+      u.uLkBounce.value.set(...REAL_TOWN.bounce).lerp(lx.set(...l.bounce), k);
+      u.uLkReal.value.x = mix(REAL_TOWN.mute[0], l.mute[0], k);
+      u.uLkReal.value.y = mix(REAL_TOWN.mute[1], l.mute[1], k);
+      u.uLkGrade.value.set(mix(REAL_TOWN.grade.pivot, g.pivot, k), mix(REAL_TOWN.grade.contrast, g.contrast, k), mix(REAL_TOWN.grade.sat, g.sat, k), g.warmCut);
+      sun.color.set(REAL_TOWN.sun).lerp(keyCol, k);
+      if (fill) fill.intensity = mix(REAL_TOWN.hemi, look!.hemi[2], k);
+      airCol.set(...REAL_TOWN.air).lerp(lx.set(...l.air.col), k);
+      // The fall (REAL_FALL).
+      const f = REAL_FALL;
+      const shade = 1 - sunK;
+      u.uLkCool.value.set(...g.cool).lerp(lx.set(...f.cool), ease(t, 15.6, 16.3) * (1 - ease(t, 17, 18.2)));
+      u.uLkTops.value.set(f.tops[0] * shade, f.tops[1] * shade, f.tops[2] * shade, mix(f.edge[0], f.edge[1], ease(t, 15.8, 17.2)));
+      u.uLkLampK.value.x = f.lampK * ease(t, 15.5, 16.3) * (1 - ease(t, 17.4, 18.4));
+      u.uLkCap.value.z = ease(t, 16.6, 18);
+      u.uLkCap.value.w = 1 + 0.5 * (1 - ease(t, 15, 16)) + (f.paper - 1) * ease(t, 15.8, 16.4) * (1 - ease(t, 17, 17.8));
+      lookU!.uLkSun.value.copy(toLight);
+      lookU!.uLkReal.value.w = sunK;
+      // Down out of the sun the eye opens up to the lane's shade, then the sun reaches in.
+      lookU!.uLkGain.value.copy(gain0).multiplyScalar(1 + 0.8 * ease(t, 15.8, 16.5) * (1 - ease(t, 16.9, 18)) + 0.9 * ease(t, 21.3, 22.1) * (1 - ease(t, 22.9, 24.6)));
+    }
+    const half = mix(mix(13, 7, ease(t, 12.4, 14.4)), 5, ease(t, 16.2, 17.6));
+    const cam = sun.shadow.camera;
+    cam.left = cam.bottom = -half;
+    cam.right = cam.top = half;
+    cam.updateProjectionMatrix();
+    s.camera.getWorldDirection(ahead);
+    ahead.multiplyScalar(half * 0.8).add(s.camera.position);
+    lx.set(0, 1, 0).cross(toLight).normalize();
+    ly.crossVectors(toLight, lx);
+    const texel = (2 * half) / 4096;
+    const [a, b] = [ahead.dot(lx), ahead.dot(ly)];
+    ahead.addScaledVector(lx, Math.round(a / texel) * texel - a).addScaledVector(ly, Math.round(b / texel) * texel - b);
+    sun.target.position.copy(ahead);
+    sun.position.copy(ahead).addScaledVector(toLight, 40);
+    lookU!.uLkShade.value.set((89 * l.size) / (2 * half), 0.3 / (2 * half), 0.0045 / (2 * half) + 0.6 / 4096, (2 * half) / 89);
+  };
+  const airOf = (): Air => {
+    const l = rl!;
+    // No light from outside in the culvert's air.
+    const k = sunK * clamp((s.camera.position.z - END_Z) / 1.2, 0, 1) * (s.camera.position.y < -7 && dawn ? 0.35 : 1);
+    return {
+      light: sun,
+      col: [airCol.x * k, airCol.y * k, airCol.z * k],
+      ground: STREET_LEVEL,
+      fall: l.air.fall,
+      far: l.air.far,
+      g: l.air.g,
+      ...(lampSet ? { lamps: { map: lampSet.map, rect: lampSet.rect, y: LAMP_Y, col: l.street!.air } } : {}),
+    };
+  };
   return {
     s,
+    ...(rl ? { air: airOf } : {}),
     ...(mirror ? { pre: mirror } : {}),
     at(t, time) {
       pose(s, t);
@@ -568,6 +888,8 @@ function makeTown(
       ahead.multiplyScalar(9).add(s.camera.position);
       sun.target.position.copy(ahead);
       sun.position.copy(ahead).addScaledVector(toLight, 40);
+      if (rl) fitShadow(t);
+      realDome?.at(s.camera, time);
       rain?.(time);
       if (lookRain && lookRainMesh) {
         lookRain.value = time;
@@ -575,8 +897,20 @@ function makeTown(
       }
       for (let i = 0; i < rainClock.length; i++) rainClock[i]!.value = time;
       street?.update(time, s.camera);
+      if (real && gutter) {
+        // The real letter's own footprint, size and keel on the lane's water (water.ts).
+        const l = lateLetter(t).p;
+        const k = realScale(t);
+        aimReal(gutter, k);
+        gutter.uBoat.value.y = realAfloat(t, l[0], l[1], l[2], k).y;
+      }
+      life?.update(time, s.camera);
       if (kitLane) {
         kitLane.update(time);
+        // `?look=real`: seen from high in the fall, the standing water shows the dim sky overhead, not the bright low one.
+        if (real) kitLane.shared.uKEnvK.value = kitEnvK * (0.22 + 0.78 * ease(time, 17.2, 18.6));
+        // With the sun behind its cloud the lit ground has only the sky's light, less of it than was baked into the ground it meets.
+        if (real && dawn) for (const [c, was] of kitDay) c.copy(was).multiplyScalar(1 + 0.8 * (1 - sunK));
         // Down at the lane's end (below the kit fronts' tops, between the kit ground's ends) the two houses draw only their shadow.
         const c = s.camera.position;
         const low = c.y < -8.0 && c.z < KIT_NEAR_Z + 2 && c.z > END_Z - 1;
@@ -584,7 +918,7 @@ function makeTown(
         for (const b of kitBodies) b.visible = low;
         if (lookU) {
           const b = boatOnWater(t);
-          lookU.uLkWater.value.set(b.y + (b.boat > 0 ? SINK * b.boat - 0.02 * (1 - b.boat) : -0.02), 0, 0, b.on > 0.5 ? 1 : 0);
+          lookU.uLkWater.value.set(b.y + (b.boat > 0 ? SINK * b.boat - 0.02 * (1 - b.boat) : -0.02), 0, 0, b.on > 0.5 && !real ? 1 : 0); // the real sheet wets itself (realpaper.ts)
         }
       }
       overPipe.visible = t < IN_LANE;
@@ -623,6 +957,9 @@ function kitMirror(THREE: typeof T, s: Set3, u: LookUniforms, hide: readonly T.O
     const rw = Math.max(2, Math.round(w / 2));
     const rh = Math.max(2, Math.round(h / 2));
     if (rt.width !== rw || rt.height !== rh) rt.setSize(rw, rh);
+    // `real`: the mirror has the frame's own kind of buffers. A graphics program is built again for each kind it draws into (samples, depth
+    // format), so a mirror of another kind builds every surface it shows a second time, in the frame the water first shows.
+    if (s.real) matchFormat(rt, r.getRenderTarget());
     // The mirrored camera (Reflector.js): its place and its aim reflected in the water's plane, its up reflected.
     view.subVectors(P, C).reflect(n).negate().add(P);
     rot.extractRotation(c.matrixWorld);
@@ -738,16 +1075,25 @@ function lens(sets: Set3[], b: Box): void {
   }
 }
 
+/** `?look=real`: the stage's grade at the take's time t (look.ts REAL_DESK). Both sides of the take's one hand-off set it, so it is the same
+ * whichever of them holds the view. */
+function deskGrade(t: number): { contrast: number; saturation: number; lift: number; gain: number } {
+  const d = REAL_DESK;
+  const k = 1 - ease(t, d.out[0], d.out[1]) + ease(t, d.back[0], d.back[1]);
+  return { contrast: mix(1, d.grade.contrast, k), saturation: mix(1, d.grade.saturation, k), lift: mix(0, d.grade.lift, k), gain: mix(1, d.grade.gain, k) };
+}
+
 export function makeRoomSide(ctx: StageContext, models: Models, pics: Pictures, town: FlightSide): SceneInstance {
-  const room = makeRoom(ctx.THREE as typeof T, models, pics);
+  const room = makeRoom(ctx.THREE as typeof T, models, pics, town.real === true);
   room.at(0);
   let t = 0;
   return {
     camera: room.s.camera,
     update() {},
-    exit(p) {
+    exit(p, f) {
       t = p * TAKE;
       room.at(t);
+      if (town.real) f.grade(deskGrade(t));
     },
     render(target) {
       const r = ctx.renderer;
@@ -756,6 +1102,23 @@ export function makeRoomSide(ctx: StageContext, models: Models, pics: Pictures, 
       const { enabled, type } = r.shadowMap;
       r.shadowMap.enabled = true;
       r.shadowMap.type = (ctx.THREE as typeof T).PCFShadowMap;
+      // `?look=real`: the room and the town behind its window through the one lens.
+      const lens = town.lens;
+      if (lens && t < ROOM_LEFT && lens.fits(target)) {
+        const B = lens.b(target.width, target.height);
+        r.setRenderTarget(B);
+        r.clear(true, true, true);
+        town.behind(B, t);
+        const A = lens.a(target.width, target.height);
+        r.setRenderTarget(A);
+        r.clear(true, true, true);
+        r.render(room.s.scene, room.s.camera);
+        const own = room.s.letter.group;
+        lens.draw(target, { t, camera: room.s.camera, letter: own.visible ? own : town.nightLetter!, join: "over", behind: town.camera as T.PerspectiveCamera, ...town.outside!(t) });
+        r.shadowMap.enabled = enabled;
+        r.shadowMap.type = type;
+        return;
+      }
       // The night town shows through the window, so the room alone is the take's first frame (the gate's endpoint-identity). Only
       // while the room still counts (before ROOM_LEFT): after that the hand-off draws side B alone and this picture is unused.
       if (t < ROOM_LEFT) {
@@ -776,55 +1139,43 @@ export function makeRoomSide(ctx: StageContext, models: Models, pics: Pictures, 
   };
 }
 
-/** True when the browser draws in software (SwiftShader, llvmpipe): the headless checks do. */
-function softwareDrawing(r: T.WebGLRenderer): boolean {
-  const gl = r.getContext();
-  const info = gl.getExtension("WEBGL_debug_renderer_info");
-  const name = String(info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER));
-  return /swiftshader|llvmpipe|software/i.test(name);
-}
-
 /** The room behind the cottage door: it draws the letter once it is through. */
 const IN_ROOM = 36;
 const STRADDLE = 0.4; // more than half the sheet's length: within this of the door, part of it is on each side
 const inRoom = (t: number, z: number): boolean => t > IN_ROOM && z > DOOR.z - 0.04;
 
-/**
- * One warm-up that draws whole places in a frame: `load` (all of them, at creation), `off` (all of them, at the first draw after the film went off) or
- * `later` (the later places, once their non-blocking build is ready); the take's time, the film's state, and whether the film had shown live before it.
- */
-export type WholeWarm = { kind: "load" | "off" | "later"; t: number; film: string; lived: boolean };
-
-/**
- * `kitCoastCounts`: the kit coast's triangle and copy counts (kitcoast.ts makeKitCoast), when the look carries it. `warms` and `built`: the whole
- * warm-ups that ran and where the later places' build stands, for the page's film tests (page.ts `?film-probe`).
- */
+/** `kitCoastCounts`: the kit coast's triangle and copy counts (kitcoast.ts makeKitCoast), when the look carries it. */
 export type FlightSide = SceneInstance & {
+  real?: boolean;
+  /** `?look=real`: the take's one lens (lens.ts), the letter the night draws, and the night's air as it comes in at the window. */
+  lens?: Lens;
+  nightLetter?: T.Group;
+  outside?(t: number): { air?: Air };
   behind(target: Target, t: number): void;
   kitCoastCounts?: Readonly<Record<string, number>>;
-  warms: readonly WholeWarm[];
-  built(): string;
 };
 
-/**
- * look: a look test's name (?look=L1, L2, L3; look.ts), for the dawn town. Anything else, or none, draws the take as it is.
- * filmOn: the page plays this take's film first (film.ts `filmOn`), so the stage warms the scene and the scene does not block on it here.
- * `"measure"` is the recorder's warm pass: as `true`, but the scene also keeps its own later build off, so a cold run shows every program.
- * film: the film's state now (`FilmHandle.state`), read with `filmOn` true. A film that goes off before the take's first live draw gets today's
- * blocking warm-up at that draw; while the film is on, or once live has drawn, no whole place is drawn in a frame.
- */
-export function makeFlightSide(ctx: StageContext, pics: Pictures, kit: Kit, props: PropAssets, look?: string | null, kitLane?: KitAssets, kitCoastAssets?: KitCoastAssets, filmOn: boolean | "measure" = false, film?: () => string): FlightSide {
+/** look: a look test's name (?look=L1, L2, L3; look.ts), for the dawn town. Anything else, or none, draws the take as it is. */
+export function makeFlightSide(ctx: StageContext, pics: Pictures, kit: Kit, props: PropAssets, look?: string | null, kitLane?: KitAssets, kitCoastAssets?: KitCoastAssets): FlightSide {
   const THREE = ctx.THREE as typeof T;
   // A look may set the coast's first light (look.ts `coast`): the lane's own sun carried out of the culvert.
   const lk = isLook(look) ? LOOKS[look] : undefined;
-  const day = lk?.coast ? coastDay(lk.coast) : undefined;
+  const day = look === "real" ? REAL_DAY : lk?.coast ? coastDay(lk.coast) : undefined;
   const lights = townLights(THREE, ctx.renderer, day);
-  const night = makeTown(THREE, false, pics, lights.night);
-  const dawn = makeTown(THREE, true, pics, lights.dawn, props, isLook(look) ? LOOKS[look] : undefined, kitLane);
-  const coast = makeCoast(THREE, pics, day);
+  const real = look === "real";
+  // `?look=real`: what every surface of the two towns reads, written by each town as it draws (look.ts applyLook).
+  const shared = real ? lookUniforms(THREE, LOOKS.real, STREET_LEVEL - 0.1, []) : undefined;
+  const night = makeTown(THREE, false, pics, lights.night, undefined, real ? REAL_NIGHT : undefined, undefined, real, shared);
+  const dawn = makeTown(THREE, true, pics, lights.dawn, props, isLook(look) ? LOOKS[look] : undefined, kitLane, real, shared);
+  const coast = makeCoast(THREE, pics, day, real);
   // The kit coast (a look with `kitCoast`, kitcoast.ts) stands in for the code coast's cottage, quay, trees, bank face and ground.
-  const kitCoast = lk?.kitCoast && kitCoastAssets ? makeKitCoast(THREE, coast, kitCoastAssets, ctx.renderer.capabilities.getMaxAnisotropy(), lk.coastGrade) : null;
-  const room2 = makeRoom2(THREE, pics, kit);
+  const kitCoast = lk?.kitCoast && kitCoastAssets ? makeKitCoast(THREE, coast, kitCoastAssets, ctx.renderer.capabilities.getMaxAnisotropy(), real ? undefined : lk.coastGrade, real ? { size: realScale } : undefined) : null;
+  const room2 = makeRoom2(THREE, pics, kit, real);
+  if (real) for (const q of [night.s, dawn.s, coast.s, room2.s]) {
+    q.real = true;
+    q.camera.near = 0.012;
+    q.camera.updateProjectionMatrix();
+  }
   const coastAt = (t: number, time: number): void => {
     pose(coast.s, t);
     coast.at(t, time);
@@ -833,7 +1184,10 @@ export function makeFlightSide(ctx: StageContext, pics: Pictures, kit: Kit, prop
     // the room shows it through that gap. (Handing it over at its middle cut the sheet in two, then popped.)
     g.visible = g.position.z <= OUTLET[2] && !(t > IN_ROOM && g.position.z - STRADDLE > DOOR.z);
     // It rides the swell as far as the water under it does (water.ts boatSwell): the brook's far end, then the open sea.
-    onSwell(g.position, g.quaternion, time, boatSwell(t, g.position.z), THREE);
+    if (real) {
+      const up = onRealSwell(g.position, g.quaternion, time, realSwellShare(t, g.position.z), THREE);
+      if (coast.s.letter.u) coast.s.letter.u.uPpWet.value.x += up;
+    } else onSwell(g.position, g.quaternion, time, boatSwell(t, g.position.z), THREE);
     // After the letter is posed and on the swell: the kit coast's own clock (its grade, its glass, the letter's mirror on the sea).
     kitCoast?.update(t, time);
   };
@@ -841,84 +1195,90 @@ export function makeFlightSide(ctx: StageContext, pics: Pictures, kit: Kit, prop
     pose(room2.s, t);
     room2.s.letter.group.visible = t > IN_ROOM && room2.s.letter.group.position.z + STRADDLE > DOOR.z;
   };
-  // Build every shader before its place shows (the town's first frame froze for 1.5 s). `compile` skips the shadow maps'
-  // own shaders (each place's first shadowed frame froze for 2.2 s), so each place is also drawn once, small and off
-  // screen, with shadows on, posed where it is first seen. On a real GPU all four are built here, at load, before the
-  // run starts (built later, in play, the pane froze 4.2 s). Under software drawing (the headless checks) that made the
-  // first frame take 29 s, past the lint's 15 s; there only the night town is built here and the rest once the run is
-  // under way. Only the timing differs: the pictures are the same either way.
-  const warm = ctx.target(64, 40);
-  const warmUp = (list: [{ s: Set3 }, () => void][], sync: boolean): void => {
-    const r = ctx.renderer;
-    const { enabled, type } = r.shadowMap;
-    const was = r.getRenderTarget();
-    // The walls' scans go up to the GPU now, not on the first frame that shows a wall.
-    for (const tex of pics.scans) r.initTexture(tex);
-    r.shadowMap.enabled = true;
-    r.shadowMap.type = THREE.PCFShadowMap;
-    for (const [one, at] of list) {
-      at();
-      if (sync) r.compile(one.s.scene, one.s.camera);
-      r.setRenderTarget(warm);
-      r.render(one.s.scene, one.s.camera);
-    }
-    r.setRenderTarget(was);
-    r.shadowMap.enabled = enabled;
-    r.shadowMap.type = type;
-  };
-  // The coast twice: at 30 s with the brook out of the pipe, and past BROOK_HELD with the brook's held water (its program, built in play,
-  // froze the frame at 33 s for 270 ms).
-  const later: [{ s: Set3 }, () => void][] = [[dawn, () => dawn.at(12, 0)], [coast, () => coastAt(30, 0)], [coast, () => coastAt(BROOK_HELD + 1, 0)], [room2, () => roomAt(42)]];
-  let built: "no" | "building" | "ready" | "warm" = "no";
-  const warms: WholeWarm[] = [];
-  /** The film has shown live: a whole warm-up drawn now would freeze a frame the viewer sees. */
-  let lived = false;
-  const first: [{ s: Set3 }, () => void] = [night, () => night.at(6, 0)];
-  // The sky's light for shiny things is made once, wherever it is first asked for (it is a look, not a program).
+  // The sky's light for shiny things, made the first time a coast could show: at a moment below, else once the take is under way.
   let envsMade = false;
   const envs = (): void => {
     if (envsMade) return;
     envsMade = true;
     coast.envs(ctx.renderer);
   };
-  if (filmOn) {
-    // The film (film.ts) plays the video first and the stage warms this scene from the sidecar's list behind it, a frame at a time, so no
-    // blocking warm-up here: it was the load stall. Left at "no", the first update past 1 s runs the non-blocking `build` below, which is what
-    // keeps a film that goes off later (a stale sidecar, a video that fails) from compiling everything in play; behind the video it costs
-    // little, since the warm draws have compiled those programs. The recorder's warm pass ("measure") has none of it: it must see every program first built.
-    envs();
-    if (filmOn === "measure") built = "warm";
-  } else if (softwareDrawing(ctx.renderer)) warmUp([[night, () => night.at(6, 0)]], true);
-  else {
-    envs();
-    warmUp([first, ...later], true);
-    built = "warm";
-    warms.push({ kind: "load", t: 0, film: film?.() ?? "none", lived: false });
-  }
-  const build = (): void => {
-    built = "building";
-    envs();
-    for (const [, at] of later) at();
-    void Promise.all(later.map(([one]) => ctx.renderer.compileAsync(one.s.scene, one.s.camera))).then(() => {
-      // A whole warm-up that ran meanwhile (a film gone off) has done this build's work.
-      if (built === "building") built = "ready";
-    });
-  };
+  // The places whose programs the first picture does not build. The stage draws them before the take shows (types.ts `SceneInstance.warm`): built in
+  // play, the town froze for 1.5 s and the shadow maps' own shaders for 2.2 s. Each is drawn with shadows on, posed where it is first seen; `compile`
+  // covers what its camera does not see. The coast is there twice: with the brook out of the pipe, and past BROOK_HELD with the brook's held water,
+  // whose program froze the frame at 33 s for 270 ms.
+  const moment = (id: string, one: { s: Set3 }, pose: () => void) => ({
+    id,
+    draw(target: Target): void {
+      const r = ctx.renderer;
+      const { enabled, type } = r.shadowMap;
+      // The walls' scans go up to the GPU now, not on the first frame that shows a wall.
+      for (const tex of pics.scans) r.initTexture(tex);
+      if (one !== night && one !== dawn) envs();
+      pose();
+      r.shadowMap.enabled = true;
+      r.shadowMap.type = THREE.PCFShadowMap;
+      r.compile(one.s.scene, one.s.camera);
+      r.setRenderTarget(target);
+      r.render(one.s.scene, one.s.camera);
+      r.shadowMap.enabled = enabled;
+      r.shadowMap.type = type;
+    },
+  });
+  const warm = [
+    moment("night town", night, () => night.at(6, 0)),
+    moment("dawn town", dawn, () => dawn.at(12, 0)),
+    moment("coast", coast, () => coastAt(30, 0)),
+    moment("held brook", coast, () => coastAt(BROOK_HELD + 1, 0)),
+    moment("second room", room2, () => roomAt(42)),
+  ];
   let t = TAKE;
+  /** The take time of the last `update`; null before the first. */
+  let posed: number | null = null;
   let tn: Target | null = null;
   let td: Target | null = null;
   // Night stays on the spine's leading side, dawn on its trailing side. No blend: each pixel is one or the other.
   // Where the front place drew alpha 0 (an opening), the place behind it shows.
   const layer = screen(ctx, "void main(){ vec4 a = texture2D(uA, vUv); vec4 b = texture2D(uB, vUv); gl_FragColor = vec4(a.rgb * a.a + b.rgb * (1.0 - a.a), 1.0); }", {});
   const wipe = screen(ctx, "uniform vec4 uL; void main(){ vec2 d = uL.xy - uL.zw; vec2 q = vUv - uL.zw; float side = d.x * q.y - d.y * q.x; gl_FragColor = side > 0.0 ? texture2D(uB, vUv) : texture2D(uA, vUv); }", { uL: { value: new THREE.Vector4() } });
+  // The two joins' own small programs.
   const before = ctx.renderer.getRenderTarget();
-  for (const q of [layer, wipe]) q.draw(warm);
+  const small = ctx.target(2, 2);
+  for (const q of [layer, wipe]) q.draw(small);
   ctx.renderer.setRenderTarget(before);
+  // `?look=real`: the lens, and a stand-in for the camera and the letter at the shutter's two ends.
+  let glass: Lens | null = null;
+  if (real) {
+    const twin = new Set3(THREE, 0, [0, 0, 0]);
+    twin.real = true;
+    glass = makeLens(ctx, (at) => (pose(twin, at), { camera: twin.camera, letter: twin.letter.group }), TAKE);
+    glass.warm();
+  }
+  /** Which places are on screen, off the change from night to dawn: the front one, and the one an opening in it shows. */
+  const places = (cz: number): [{ s: Set3 }, { s: Set3 } | null] => {
+    if (t <= PASS.from) return [night, null];
+    if (cz > END_Z + 3) return [dawn, null];
+    if (cz > OUTLET[2] + 0.06 && t < IN_ROOM) return [dawn, coast];
+    if (inRoom(t, cz)) return [room2, null];
+    return t > 30 ? [coast, room2] : [coast, null];
+  };
+  /** An eye used to the culvert's dark sees the day at its far end as near white, and gets used to it as it comes out. */
+  const dazzle = (at: number): number => 1 + 4.5 * (1 - ease(at, 23.7, 25.9));
+  /** The bend hides the culvert's opening until the camera is over it: no day outside before then, and the coast is not drawn. */
+  const outlet = (at: number): number => ease(at, 22.35, 22.5);
+  const shows = (...of: { s: Set3 }[]): T.Group => (of.find((o) => o.s.letter.group.visible) ?? of[0]!).s.letter.group;
   return {
     camera: night.s.camera,
+    real,
+    ...(glass ? { lens: glass, nightLetter: night.s.letter.group } : {}),
+    // The street's mist is not in the room: it comes in as the lens passes the window.
+    outside(at) {
+      const a = night.air?.();
+      const k = ease(at, 4.3, 5.2);
+      if (!a || k <= 0) return {};
+      return { air: { ...a, col: [a.col[0] * k, a.col[1] * k, a.col[2] * k], ...(a.lamps ? { lamps: { ...a.lamps, col: [a.lamps.col[0] * k, a.lamps.col[1] * k, a.lamps.col[2] * k] as const } } : {}) } };
+    },
     ...(kitCoast ? { kitCoastCounts: kitCoast.counts } : {}),
-    warms,
-    built: () => built,
+    warm,
     behind(target, at) {
       night.at(at, at);
       ctx.renderer.setRenderTarget(target);
@@ -926,46 +1286,24 @@ export function makeFlightSide(ctx: StageContext, pics: Pictures, kit: Kit, prop
     },
     // Rain and sea move with the take's own clock, not the page's: going forward the two run together, and a frame of the take
     // is then the same picture whichever way it is reached (the gate's reverse-mirror plays it backward).
+    // The picture is a function of the take's clock alone, so while that stands still (the take's end) the answer is `same`: the stage then draws
+    // it at full size and sleeps. The places are posed first all the same: a warm moment may have left them at another time.
     update() {
-      if (built === "no" && t > 1 && t < TAKE) build();
+      if (t > 1 && t < TAKE) envs();
       night.at(t, t);
       dawn.at(t, t);
       coastAt(t, t);
       roomAt(t);
+      const same = t === posed;
+      posed = t;
+      return { same };
     },
-    enter(p) {
+    enter(p, f) {
       t = p * TAKE;
+      if (real) f.grade(deskGrade(t));
     },
     render(target) {
       const r = ctx.renderer;
-      if (filmOn === true) {
-        const fs = film?.() ?? "off";
-        if (fs === "live") lived = true;
-        if (fs === "off" && !lived && built !== "warm") {
-          // The film went off before live drew (a video that failed late, the start limit): the take warms as it does with no film, all at once and
-          // before this first draw, not place by place in play.
-          envs();
-          warmUp([first, ...later], true);
-          built = "warm";
-          warms.push({ kind: "off", t, film: fs, lived });
-          night.at(t, t);
-          dawn.at(t, t);
-          coastAt(t, t);
-          roomAt(t);
-        }
-        // While the film is on, its warm list has drawn every place behind the video (the stage, one moment a frame), so the later build ends
-        // here without drawing the four places in one frame, which could land in a live frame after the swap.
-        if (built === "ready") built = "warm";
-      }
-      if (built === "ready") {
-        warmUp(later, false);
-        built = "warm";
-        warms.push({ kind: "later", t, film: film?.() ?? "none", lived });
-        // The warm-up posed them at other moments; put them back where they are now.
-        dawn.at(t, t);
-        coastAt(t, t);
-        roomAt(t);
-      }
       // Before ROOM_LEFT the room's picture covers the whole box (alpha 1: it draws the night town behind its own window), so the
       // hand-off shows none of this side, and it draws nothing.
       if (t < ROOM_LEFT) return;
@@ -995,11 +1333,38 @@ export function makeFlightSide(ctx: StageContext, pics: Pictures, kit: Kit, prop
         return [tn, td];
       };
       const cz = night.s.camera.position.z;
+      if (glass?.fits(target)) {
+        const into = (tg: Target, one: { s: Set3 }): void => {
+          r.setRenderTarget(tg);
+          r.clear(true, true, true);
+          r.render(one.s.scene, one.s.camera);
+        };
+        if (t > PASS.from && t < PASS.swap) {
+          into(glass.a(w, h), night);
+          into(glass.b(w, h), dawn);
+          // The air of the place that has most of the frame: the change is under the wing, where the air is a hand deep.
+          const air = (t < (PASS.from + PASS.swap) / 2 ? night : dawn).air!();
+          glass.draw(target, { t, camera: night.s.camera, letter: night.s.letter.group, join: "wipe", meet: ease(t, PASS.from, PASS.swap), line: new THREE.Vector4(...spine(THREE, night.s)), air });
+          done();
+          return;
+        }
+        const [f, k] = places(cz);
+        const open = f === coast ? dazzle(t) : k === coast ? dazzle(t) * outlet(t) : 1;
+        if (f === dawn) mirrored();
+        if (kitCoast && (f === coast || k === coast) && open > 0) kitCoast.pre(r, w, h);
+        into(glass.a(w, h), f);
+        if (k && open > 0) into(glass.b(w, h), k);
+        else if (k) {
+          r.setRenderTarget(glass.b(w, h));
+          r.clear(true, true, true);
+        }
+        const air = f === night || f === dawn ? (f as typeof night).air?.() : undefined;
+        glass.draw(target, { t, camera: f.s.camera, letter: k ? shows(f, k) : shows(f), join: k ? "through" : "one", ...(k ? { behind: k.s.camera } : {}), open, ...(air ? { air } : {}) });
+        done();
+        return;
+      }
       // Which places are on screen. An opening (the pipe's outlet, the gap under the door) shows the next place through it.
-      let front: { s: Set3 } | null = null;
-      let back: { s: Set3 } | null = null;
-      if (t <= PASS.from) front = night;
-      else if (t < PASS.swap) {
+      if (t > PASS.from && t < PASS.swap) {
         const [a, b] = two(night, dawn);
         wipe.u["uA"]!.value = a.texture;
         wipe.u["uB"]!.value = b.texture;
@@ -1007,11 +1372,9 @@ export function makeFlightSide(ctx: StageContext, pics: Pictures, kit: Kit, prop
         wipe.draw(target);
         done();
         return;
-      } else if (cz > END_Z + 3) front = dawn;
-      else if (cz > OUTLET[2] + 0.06 && t < IN_ROOM) [front, back] = [dawn, coast];
-      else if (inRoom(t, cz)) front = room2;
-      else if (t > 30) [front, back] = [coast, room2];
-      else front = coast;
+      }
+      const [front, back] = places(cz);
+      if (real) r.setRenderTarget(target); // the mirrors take its format
       if (front === dawn) mirrored();
       // The kit coast's brook mirror pass (coastlook.ts), before the coast draws.
       if (kitCoast && (front === coast || back === coast)) kitCoast.pre(r, w, h);
@@ -1029,6 +1392,7 @@ export function makeFlightSide(ctx: StageContext, pics: Pictures, kit: Kit, prop
     resize: (b) => lens([night.s, dawn.s, coast.s, room2.s], b),
     reset() {
       t = TAKE;
+      posed = null;
     },
     dispose() {
       for (const one of [night, dawn, coast, room2]) one.s.letter.dispose();

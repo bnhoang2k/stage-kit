@@ -19,7 +19,7 @@ export type { FilmHandle, FilmOpts } from "./stage/film-run.js";
 export { createRandom, seedOf } from "./stage/random.js";
 export { createInputLog, logNavigation } from "./stage/input-log.js";
 export type { InputEvent, InputLog } from "./stage/input-log.js";
-export { fedAt, placeBeat, seek, seekEndScroll, seekPlan } from "./stage/seek.js";
+export { placeBeat, seek, seekEndScroll, seekPlan } from "./stage/seek.js";
 export type { SeekHost, SeekPlan } from "./stage/seek.js";
 export type { SeekState } from "./stage/hooks.js";
 export { isReduced, watchReduced } from "./stage/reduced.js";
@@ -49,7 +49,7 @@ export type {
   GradeInput,
   GrainDepth,
   SceneDef,
-  SceneInstance,
+  SceneInstance, WarmMoment,
   StageContext,
   StagePointer,
   Stock,
