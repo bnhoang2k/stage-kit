@@ -7,9 +7,13 @@
   /* The page root keeps the page background. body and every ancestor of a placeholder stay transparent. */
   html { background: rgb(32, 58, 90); }
   body { margin: 0; height: 3000px; background: transparent; }
-  .ph { position: absolute; width: 600px; height: 400px; }
+  .ph { position: absolute; width: 200px; height: 400px; }
   #a { left: 50px; top: 100px; }
   #b { left: 100px; top: 700px; }
+  .firm { pointer-events: none !important; }
+  #link { position: absolute; width: 60px; height: 24px; right: 0; bottom: 0; background: #102030; }
+  #link::after { content: ""; position: fixed; inset: 0; }
+  #note { width: 20px; height: 20px; padding: 0; border: 0; margin: 0; background: #102030; }
 </style>
 </head>
 <body>
@@ -17,6 +21,50 @@
 <div id="b" class="ph"></div>
 <!-- The fault: a section with an opaque background over view a. -->
 <section id="cover" style="position:absolute; left:0; top:60px; width:760px; height:520px; background:#102030"></section>
+<script>
+  // Other places for the same cover. Not over what shows, so nothing is covered: ?hidden (view a is at opacity 0), ?clipped (the cover's parent
+  // clips it to a strip above the view's middle), ?behind (a child of a backdrop under the canvas). Over it all the same: ?raised (a negative
+  // z-index of its own inside a parent above the canvas), ?strip (the page clips view a to its left 200 px, and only they are covered), ?through
+  // (no pointer reaches it; ?through=firm, ?through=own: by an `!important` of the page's sheet, of its own style), ?inert. Two that stand elsewhere, and only a
+  // pseudo-element of theirs lies over the view: ?link (a small button stretched over the window), ?note (a small open dialog and its backdrop);
+  // ?note=cover keeps the cover too. ?tidy: a cover that lets the scene through, no pointer reaches, and turns opaque once a read leaves anything behind.
+  const q = new URLSearchParams(location.search);
+  const cover = document.getElementById("cover");
+  const wrap = (el, css) => {
+    const box = document.createElement("div");
+    box.style.cssText = css;
+    el.replaceWith(box);
+    box.append(el);
+  };
+  const FULL = "position:absolute; left:0; top:60px; width:760px; height:520px;";
+  if (q.has("hidden")) document.getElementById("a").style.opacity = "0";
+  if (q.has("clipped")) wrap(cover, FULL + "height:80px; overflow:hidden"), (cover.style.top = "0");
+  if (q.has("behind")) wrap(cover, FULL + "z-index:-2"), (cover.style.top = "0");
+  if (q.has("raised")) wrap(cover, FULL + "z-index:1"), (cover.style.top = "0"), (cover.style.zIndex = "-1");
+  if (q.has("strip")) wrap(document.getElementById("a"), "position:absolute; left:0; top:0; width:250px; height:600px; overflow:hidden"), (cover.style.width = "250px");
+  if (q.has("through")) cover.style.setProperty("pointer-events", "none", q.get("through") === "own" ? "important" : "");
+  if (q.get("through") === "firm") cover.className = "firm";
+  if (q.has("inert")) cover.inert = true;
+  if (q.has("link")) cover.outerHTML = '<a id="link" href="#a"></a>';
+  if (q.has("note")) {
+    cover.insertAdjacentHTML("afterend", '<dialog id="note"></dialog>');
+    if (q.get("note") !== "cover") cover.remove();
+    document.getElementById("note").showModal();
+  }
+  if (q.has("tidy")) {
+    cover.style.background = "rgb(16 32 48 / 0.5)";
+    cover.style.pointerEvents = "none";
+    const bare = document.getElementById("b");
+    bare.className += " firm";
+    const now = () => [cover.getAttribute("style"), bare.hasAttribute("style"), document.adoptedStyleSheets.length].join();
+    const was = now();
+    const watch = setInterval(() => {
+      if (now() === was) return;
+      clearInterval(watch);
+      cover.style.background = "#102030";
+    }, 10);
+  }
+</script>
 <script type="module">
   import { boot } from "/dist/test/pages/fixtures/faults/base.js";
   boot("clean");

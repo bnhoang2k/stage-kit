@@ -57,7 +57,14 @@ export function createNoGlStage(error: unknown, flags: NoGlFlags): Stage {
         log: (m) => console.info(`stage-kit: ${m}`),
       });
       film = run;
-      return { state: () => run.state(), dispose: () => run.dispose() };
+      return {
+        state: () => run.state(),
+        dispose() {
+          run.dispose();
+          // The stage may run another film.
+          if (film === run) film = null;
+        },
+      };
     },
     seekScene: none,
     ready: () => new Promise<void>(none),

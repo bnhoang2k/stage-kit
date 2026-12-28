@@ -1,20 +1,11 @@
-import path from "node:path";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { closeBrowser, openPage } from "../../src/checks/harness.ts";
+import { describe, expect, it } from "vitest";
+import { waitFrames as frames } from "../../src/checks/check.ts";
 import type { PageHandle } from "../../src/checks/harness.ts";
-import { serve } from "../../src/checks/serve.ts";
+import { lightGrade } from "../../src/finish/light.ts";
 import type { GradeInput } from "../../src/types.ts";
+import { openReady, serveRepo } from "./rig.ts";
 
-const ROOT = path.resolve(import.meta.dirname, "../..");
-let server: Awaited<ReturnType<typeof serve>>;
-
-beforeAll(async () => {
-  server = await serve(ROOT);
-});
-afterAll(async () => {
-  await closeBrowser();
-  await server.close();
-});
+const server = serveRepo();
 
 type State = { t: number; bloomRuns: number; caps: { float: boolean }; views: { id: string; finish: string }[] };
 type Fx = {
@@ -33,38 +24,12 @@ const NEAR_EDGE = { x: 415, y: 250 }; // 5 px right of the spot's right edge
 const GREY_18 = { x: 180, y: 250 }; // the 0.18 patch's centre
 const OPAQUE = { x: 250, y: 450 }; // the opaque 0.5 patch's centre
 const HALF = { x: 550, y: 450 }; // the 50% coverage 0.5 patch's centre
+const COLOUR = { x: 400, y: 450 }; // the coloured patch's centre (?colour only)
 /** No look but the tone curve: no vignette, grain or bloom, so a pixel reads the curve plus at most the dither. */
 const PLAIN: GradeInput = { vignette: 0, grain: 0, bloom: { strength: 0 } };
 
-async function open(query = ""): Promise<PageHandle> {
-  const h = await openPage(`${server.url}${PAGE}?stage-test&headless${query}`, { viewport: { width: 1280, height: 720 } });
-  await h.page.waitForFunction("window.__fx !== undefined && window.__stage !== undefined", undefined, { timeout: 15_000 });
-  await frames(h, 4);
-  return h;
-}
-
-/** Waits for n new stage frames (the page clock `t` moving), not for wall time. */
-function frames(h: PageHandle, n: number): Promise<void> {
-  return h.page.evaluate(
-    (count) =>
-      new Promise<void>((resolve) => {
-        const st = (window as unknown as { __stage: { state(): { t: number } } }).__stage;
-        let last = st.state().t;
-        let seen = 0;
-        const tick = (): void => {
-          const t = st.state().t;
-          if (t !== last) {
-            last = t;
-            seen++;
-          }
-          if (seen >= count) resolve();
-          else requestAnimationFrame(tick); // motion-kit:not-motion
-        };
-        requestAnimationFrame(tick); // motion-kit:not-motion
-      }),
-    n,
-  );
-}
+const open = (query = ""): Promise<PageHandle> =>
+  openReady(`${server.url}${PAGE}?stage-test&headless${query}`, { viewport: { width: 1280, height: 720 }, frames: 4 });
 
 const fx = <T>(h: PageHandle, fn: (f: Fx, arg: unknown) => T, arg?: unknown): Promise<T> =>
   h.page.evaluate(([src, a]) => new Function("f", "a", `return (${src as string})(f, a)`)((window as unknown as { __fx: Fx }).__fx, a) as T, [fn.toString(), arg] as const);
@@ -173,6 +138,54 @@ describe("finishing pass", () => {
     }
   });
 
+  it("light works before the tone curve", async () => {
+    const h = await open();
+    try {
+      const light = { contrast: 1.25, saturation: 1, split: 0 };
+      await grade(h, { ...PLAIN, light });
+      // 0.18 sits beside the 0.16 pivot, so contrast barely moves it; the 0.5 patch is where a wrong place for the step shows.
+      for (const [at, v] of [[GREY_18, 0.18], [OPAQUE, 0.5]] as const) {
+        const got = await px(h, at);
+        const want = await fx(h, (f, x) => f.agxRef(x as number), lightGrade([v, v, v], light)[0]);
+        for (let i = 0; i < 3; i++) expect(Math.abs((got[i] ?? -999) - want)).toBeLessThanOrEqual(2);
+      }
+      // The control: on the 0.5 patch the new value moves the byte by more than the tolerance.
+      const [moved, plain] = await fx(h, (f, x) => [f.agxRef(x as number), f.agxRef(0.5)], lightGrade([0.5, 0.5, 0.5], light)[0]);
+      expect(Math.abs((moved ?? 0) - (plain ?? 0))).toBeGreaterThan(2);
+    } finally {
+      await h.close();
+    }
+  });
+
+  it("light's defaults change nothing: a view with no light set draws the tone curve of the untouched value", async () => {
+    const h = await open();
+    try {
+      await grade(h, PLAIN);
+      for (const [at, v] of [[GREY_18, 0.18], [OPAQUE, 0.5]] as const) {
+        const got = await px(h, at);
+        const want = await fx(h, (f, x) => f.agxRef(x as number), v);
+        for (let i = 0; i < 3; i++) expect(Math.abs((got[i] ?? -999) - want)).toBeLessThanOrEqual(2);
+      }
+    } finally {
+      await h.close();
+    }
+  });
+
+  it("light on a colour: saturation and split each land where lightGrade puts them", async () => {
+    const h = await open("&colour");
+    try {
+      // Tone "none" is a clamp, so the byte to expect is the plain sRGB encode of lightGrade's answer.
+      const light = { contrast: 1.25, saturation: 0.5, split: 0.8 };
+      await grade(h, { ...PLAIN, tone: "none", light });
+      const got = await px(h, COLOUR);
+      const encode = (v: number): number => Math.round((v <= 0.0031308 ? v * 12.92 : 1.055 * Math.pow(Math.min(v, 1), 1 / 2.4) - 0.055) * 255);
+      const want = lightGrade([0.4, 0.2, 0.1], light).map(encode);
+      for (let i = 0; i < 3; i++) expect(Math.abs((got[i] ?? -999) - (want[i] ?? 0))).toBeLessThanOrEqual(2);
+    } finally {
+      await h.close();
+    }
+  });
+
   it("no float fallback: the page draws and no bloom pass runs", async () => {
     const float = await open();
     let floatGround: number;
@@ -276,7 +289,9 @@ describe("finishing pass", () => {
       try {
         if (query.includes("plain")) expect((await state(h)).views.find((v) => v.id === "hdr")?.finish).toBe("plain");
         await grade(h, look);
-        await frames(h, 3);
+        // The dither is seeded by the frame index, and two pages read live are often a frame apart: two seeds differ by up to 2. A seek sets the index
+        // from its time and leaves the loop halted, so both pages and both rows are read with one seed.
+        await h.stage("seek", 1000);
         // The 4.0 spot and its ground, the 0.18 patch, and both bottom-strip patches (opaque, and 50% coverage).
         return await Promise.all([250, 450].map((y) => fx(h, (f, y0) => f.row(y0 as number, 150, 650), y)));
       } finally {
@@ -284,12 +299,12 @@ describe("finishing pass", () => {
       }
     };
     const film = await rows("", IDENTITY);
-    // A loud grade on the plain view: if the plain finish read it, the vignette, grain and bloom would move these pixels by far more than 1.
+    // A loud grade on the plain view: if the plain finish read it, the vignette, grain and bloom would move these pixels.
     const plain = await rows("&plain", { exposure: 2, tone: "agx", vignette: 0.35, grain: 0.12, bloom: { strength: 1 } });
     let worst = 0;
     film.forEach((row, r) => row.forEach((p, i) => p.forEach((c, k) => (worst = Math.max(worst, Math.abs(c - (plain[r]?.[i]?.[k] ?? -999)))))));
-    // 1: the dither (1/255) is seeded by the frame index, which differs between the two pages.
-    expect(worst).toBeLessThanOrEqual(1);
+    // One seed, one dither: the same pixels.
+    expect(worst).toBe(0);
   });
 
   it("a bypass view is listed and written raw", async () => {

@@ -36,8 +36,11 @@ export function filmStep(s: FilmState, e: FilmEvent): FilmState {
 
 /** Frame time, in ms, of the one frame that alone hands back to the video. Same number the governor ignores frames above. */
 const SPIKE_MS = GOVERNOR.ignoreOver;
-/** Accumulated frame time over the average threshold before a hand-back, in ms. The average must stay over 21 ms for 1.2 s. */
-const HOLD_MS = 1200;
+/**
+ * Accumulated frame time over the average threshold before a hand-back, in ms. The average must stay over 21 ms for 1.2 s. Same number the governor
+ * waits before it steps the scale down: both ask how long slow frames must last before the stage acts on them.
+ */
+const HOLD_MS = GOVERNOR.downAfter;
 
 export type FrameWatch = {
   /**

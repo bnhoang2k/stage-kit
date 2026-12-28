@@ -1,19 +1,9 @@
-import path from "node:path";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { closeBrowser, openPage } from "../../src/checks/harness.ts";
+import { describe, expect, it } from "vitest";
+import { waitFrames as frames } from "../../src/checks/check.ts";
 import type { PageHandle } from "../../src/checks/harness.ts";
-import { serve } from "../../src/checks/serve.ts";
+import { openReady, serveRepo } from "./rig.ts";
 
-const ROOT = path.resolve(import.meta.dirname, "../..");
-let server: Awaited<ReturnType<typeof serve>>;
-
-beforeAll(async () => {
-  server = await serve(ROOT);
-});
-afterAll(async () => {
-  await closeBrowser();
-  await server.close();
-});
+const server = serveRepo();
 
 type Phase = "create" | "update" | "render" | "dispose" | "outside";
 type Hygiene = { view: string; phase: Phase; keys: string[] };
@@ -33,35 +23,8 @@ type Fx = {
 const PAGE = "/test/pages/fixtures/hygiene.html";
 
 /** Opens the fixture with scene x set to the named fault, then waits for a few stage frames. */
-async function open(fault: string, wait = true): Promise<PageHandle> {
-  const h = await openPage(`${server.url}${PAGE}?stage-test&headless&fault=${fault}`, { viewport: { width: 900, height: 400 } });
-  await h.page.waitForFunction("window.__fx !== undefined && window.__stage !== undefined", undefined, { timeout: 15_000 });
-  if (wait) await frames(h, 6);
-  return h;
-}
-
-/** Waits for n new stage frames (the page clock `t` moving), not for wall time. */
-function frames(h: PageHandle, n: number): Promise<void> {
-  return h.page.evaluate(
-    (count) =>
-      new Promise<void>((resolve) => {
-        const st = (window as unknown as { __stage: { state(): { t: number } } }).__stage;
-        let last = st.state().t;
-        let seen = 0;
-        const tick = (): void => {
-          const t = st.state().t;
-          if (t !== last) {
-            last = t;
-            seen++;
-          }
-          if (seen >= count) resolve();
-          else requestAnimationFrame(tick); // motion-kit:not-motion
-        };
-        requestAnimationFrame(tick); // motion-kit:not-motion
-      }),
-    n,
-  );
-}
+const open = (fault: string, wait = true): Promise<PageHandle> =>
+  openReady(`${server.url}${PAGE}?stage-test&headless&fault=${fault}`, { viewport: { width: 900, height: 400 }, frames: wait ? 6 : 0 });
 
 const state = (h: PageHandle): Promise<State> => h.stage<State>("state");
 const fx = <T>(h: PageHandle, pick: string): Promise<T> => h.page.evaluate((p) => new Function("fx", `return ${p}`)((window as unknown as { __fx: Fx }).__fx), pick) as Promise<T>;
@@ -288,9 +251,8 @@ describe("renderer hygiene", () => {
 
   it("resize mid-handoff keeps p, and no frame is blank", async () => {
     // Its own fixture: view h runs a slow hand-off between two scenes (see fixtures/handoff.ts).
-    const h = await openPage(`${server.url}/test/pages/fixtures/handoff.html?stage-test&headless`, { viewport: { width: 1200, height: 420 } });
+    const h = await openReady(`${server.url}/test/pages/fixtures/handoff.html?stage-test&headless`, { viewport: { width: 1200, height: 420 } });
     try {
-      await h.page.waitForFunction("window.__fx !== undefined && window.__stage !== undefined", undefined, { timeout: 15_000 });
       type Stg = { handoff(id: string, p: number | null): boolean; state(): { t: number; handoffs: { p: number }[] } };
       type Mon = { p: number; px: number[] }[];
       const pin = (p: number | null): Promise<boolean> => h.page.evaluate((v) => (window as unknown as { __stage: Stg }).__stage.handoff("crossfade", v), p);

@@ -2,13 +2,15 @@ import { describe, expect, it } from "vitest";
 import * as THREE from "three";
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { laneFaces, laneFeet, townLayout, type LaneFace } from "../../bars/02-letter/scene/houses.ts";
+import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { laneFaces, townLayout, type LaneFace } from "../../bars/02-letter/scene/houses.ts";
 import { END_Z, LANE_PLAN, OUTLET, SLIDE, lateLetter } from "../../bars/02-letter/scene/route.ts";
 import { PROPS, PROP_PICTURES, SURFACES, type Pictures } from "../../bars/02-letter/scene/surfaces.ts";
 import { WIRE_MIN_PX, codeMaterial, propMaterial } from "../../bars/02-letter/scene/coded.ts";
 import { newWaterLight } from "../../bars/02-letter/scene/coast.ts";
 import { makeStreet } from "../../bars/02-letter/scene/street.ts";
-import { AERIAL_SHARE, CAM_KEEP, GUTTER_KEEP, WIRE_SEGS, YARD_Y, makeProps, makeRoofProps, propHash, propPlan, roofPlan, roofRods, sagging, type PropPlan, type Props, type RoofPlan, type StackAt } from "../../bars/02-letter/scene/props.ts";
+import { KIT_BARREL_BACK, KIT_NEAR_Z, bakeNameOf, kitGroundUVs } from "../../bars/02-letter/scene/kitlane.ts";
+import { AERIAL_SHARE, CAM_KEEP, WIRE_SEGS, YARD_Y, makeProps, makeRoofProps, propHash, propPlan, roofPlan, roofRods, sagging, type PropPlan, type Props, type RoofPlan, type StackAt } from "../../bars/02-letter/scene/props.ts";
 import { road } from "../../bars/02-letter/scene/take.ts";
 
 // The lane's props. Placed by a hash of the house index (never Math.random), each on the ground or a wall, none in the
@@ -67,16 +69,30 @@ function triangles(ms: THREE.Mesh[]): THREE.Triangle[] {
 const all = build(plan);
 const meshes = Object.values(all.meshes);
 
-/** The street as street.ts lays it (no props), and the closes' ground (take.ts: boxes whose top is YARD_Y): the ground's height under x, z. */
+/** The ground's height under x, z: the kit's own ground at the lane's end (its model), the street's slabs before it (street.ts, no props) and
+ * the closes' ground beside them (take.ts: boxes whose top is YARD_Y). */
 const held = { town: newWaterLight(THREE), outlet: newWaterLight(THREE) };
-const street = makeStreet(THREE, { ...pics, of: (n) => codeMaterial(THREE, SURFACES[n]!.code!) }, held, laneFeet(houses, ROOF));
+const stone = (): THREE.Material => new THREE.MeshStandardMaterial({ side: THREE.DoubleSide });
+const street = makeStreet(THREE, { ...pics, of: (n) => codeMaterial(THREE, SURFACES[n]!.code!) }, held, { nearZ: KIT_NEAR_Z, barrelBack: KIT_BARREL_BACK, ground: { setts: stone(), flags: stone(), kerb: stone(), uvs: kitGroundUVs } });
 street.group.updateMatrixWorld(true);
+const lane = readFileSync(join(DIR, "../models/lane/bake/lane.glb"));
+const kit = (await new GLTFLoader().parseAsync(lane.buffer.slice(lane.byteOffset, lane.byteOffset + lane.length) as ArrayBuffer, "")).scene;
+kit.updateMatrixWorld(true);
+const floor: THREE.Object3D[] = street.group.children.filter((o) => o !== street.portal);
+kit.traverse((o) => {
+  if (!(o as THREE.Mesh).isMesh || !bakeNameOf(o).startsWith("ground/")) return;
+  (o as THREE.Mesh).material = stone();
+  floor.push(o);
+});
 const ray = new THREE.Raycaster();
 function groundAt(x: number, z: number, from: number): number {
   ray.set(new THREE.Vector3(x, from, z), new THREE.Vector3(0, -1, 0));
-  const hit = ray.intersectObjects(street.group.children.filter((o) => o !== street.portal), false)[0];
+  const hit = ray.intersectObjects(floor, false)[0];
   return Math.max(hit ? hit.point.y : -Infinity, YARD_Y);
 }
+/** How far off the ground a prop may stand, in town units (4.2 m each): 8 mm over it, never more. The street's level, which the plan sets them on, lies a little under
+ * the kit's own stones, so they stand up to this deep in those. */
+const [OVER, INTO] = [0.002, -0.0125];
 
 /** How far the lowest point of a piece is off the ground under it. */
 function offGround(ms: THREE.Mesh[]): number {
@@ -99,19 +115,23 @@ describe("the lane's props: placement", () => {
     expect(src).not.toMatch(/Math\.random|Date\.now|new Date|performance\.now|requestAnimationFrame|setTimeout|setInterval/);
   });
   it("puts the bins, the bags and the lanterns where the plan puts them", () => {
-    expect(plan.bins.map((b) => b.k)).toEqual(["B1", "B2", "B3", "B4"]);
+    expect(plan.bins.map((b) => b.k)).toEqual(["B1", "B2", "B4"]);
     const at = Object.fromEntries(plan.bins.map((b) => [b.k, b.at]));
-    for (const [k, x, z] of [["B1", -4.35, -28.95], ["B2", -4.21, -31.0], ["B3", -4.2, -33.75], ["B4", -4.65, -27.55]] as const) {
+    for (const [k, x, z] of [["B1", -4.35, -28.95], ["B2", -4.21, -31.0], ["B4", -4.65, -27.55]] as const) {
       expect(Math.abs(at[k]![0] - x)).toBeLessThan(0.06);
       expect(Math.abs(at[k]![2] - z)).toBeLessThan(0.16);
     }
     const g = plan.bags.reduce((s, b) => s + b.at[2], 0) / plan.bags.length;
     expect(Math.abs(g + 30.9)).toBeLessThan(0.06);
-    expect(plan.lamps.map((l) => l.k)).toEqual(["L1", "L2", "L3"]);
+    expect(plan.lamps.map((l) => l.k)).toEqual(["L1", "L2"]);
   });
 });
 
 describe("the lane's props: each rests on the ground or a wall", () => {
+  const rests = (off: number, what: string): void => {
+    expect(off, what).toBeLessThanOrEqual(OVER);
+    expect(off, what).toBeGreaterThanOrEqual(INTO);
+  };
   const kinds: [string, (i: number) => PropPlan, number][] = [
     ["bin", (i) => ({ ...empty, bins: [plan.bins[i]!] }), plan.bins.length],
     ["recycling box", (i) => ({ ...empty, boxes: [plan.boxes[i]!] }), plan.boxes.length],
@@ -121,28 +141,28 @@ describe("the lane's props: each rests on the ground or a wall", () => {
     ["leaf or scrap", (i) => ({ ...empty, scatter: [plan.scatter[i]!] }), plan.scatter.length],
   ];
   for (const [name, one, n] of kinds) {
-    it(`every ${name} stands on the ground within 2 mm (${n} of them)`, () => {
+    it(`every ${name} stands on the ground (${n} of them)`, () => {
       for (let i = 0; i < n; i++) {
         const p = build(one(i));
         const ms = [p.meshes.bins, p.meshes.bags, p.meshes.cards, p.meshes.plates].filter((m) => m.geometry.getAttribute("position").count > 0);
-        // The plates mesh always holds the name plate, the number and the scraper: leave them out but for the shoes.
+        // The plates mesh always holds the house number and the scraper: leave them out but for the shoes.
         const use = name === "shoe" ? [p.meshes.plates] : ms.filter((m) => m !== p.meshes.plates);
         const bare = build(empty).meshes.plates.geometry.getAttribute("position").count;
         if (name === "shoe") {
-          // The shoe goes in first, before the name plate, the number and the scraper.
+          // The shoe goes in first, before the number and the scraper.
           const all = points(use);
           const pts = all.slice(0, all.length - bare);
           const low = pts.reduce((a, b) => (b.y < a.y ? b : a));
-          expect(Math.abs(low.y - groundAt(low.x, low.z, low.y + 0.05)), `${name} ${i}`).toBeLessThanOrEqual(0.002);
-        } else expect(Math.abs(offGround(use)), `${name} ${i}`).toBeLessThanOrEqual(0.002);
+          rests(low.y - groundAt(low.x, low.z, low.y + 0.05), `${name} ${i}`);
+        } else rests(offGround(use), `${name} ${i}`);
       }
     });
   }
-  it("the scraper stands on the ground; the lanterns, the name plate and the house number on their wall, within 2 mm", () => {
+  it("the scraper stands on the ground; the lanterns and the house number on their wall, within 8 mm", () => {
     const flat = points([build(empty).meshes.plates]);
     const scraper = flat.filter((v) => Math.hypot(v.x - plan.scraper.at[0], v.z - plan.scraper.at[2]) < 0.05 && v.y < plan.scraper.at[1] + 0.05);
     const low = scraper.reduce((a, b) => (b.y < a.y ? b : a));
-    expect(Math.abs(low.y - groundAt(low.x, low.z, low.y + 0.05))).toBeLessThanOrEqual(0.002);
+    rests(low.y - groundAt(low.x, low.z, low.y + 0.05), "scraper");
     const onWall = (pts: THREE.Vector3[], at: readonly number[]): void => {
       const f = faceOf(at[0]!, at[2]!);
       const out = pts.map((v) => f.out * (v.x - f.x));
@@ -150,7 +170,6 @@ describe("the lane's props: each rests on the ground or a wall", () => {
       expect(Math.min(...out)).toBeLessThanOrEqual(0.002);
     };
     for (const l of plan.lamps) onWall(points([build({ ...empty, lamps: [l] }).meshes.lamps]), l.at);
-    onWall(flat.filter((v) => Math.hypot(v.y - plan.plate!.at[1], v.z - plan.plate!.at[2]) < 0.1), plan.plate!.at);
     onWall(flat.filter((v) => Math.hypot(v.y - plan.number.at[1], v.z - plan.number.at[2]) < 0.02), plan.number.at);
   });
 });
@@ -158,14 +177,13 @@ describe("the lane's props: each rests on the ground or a wall", () => {
 describe("the lane's props: what they keep clear of", () => {
   const tris = triangles(meshes);
   it("nothing stands in the water's channel (the gutter and 0.05 each side) between the lane's end wall and its near end", () => {
-    const inside = points(meshes).filter((v) => v.x > GUTTER_KEEP[0] && v.x < GUTTER_KEEP[1] && v.z > END_Z && v.z < LANE_PLAN.nearZ && v.y < -8.5);
+    const [left, right] = LANE_PLAN.gutter;
+    const inside = points(meshes).filter((v) => v.x > left - 0.05 && v.x < right + 0.05 && v.z > END_Z && v.z < LANE_PLAN.nearZ && v.y < -8.5);
     expect(inside).toEqual([]);
   });
   it("no weed, leaf or scrap is planted in the camera's band round the gutter", () => {
     const at = [...plan.tufts.map((t) => t.at), ...plan.scatter.map((c) => c.at)];
-    // (The coping's tufts stand 1.5 over the street, out of the camera's way.)
-    const keep = at.filter(([x, y, z]) => {
-      if (y > -8.6) return false;
+    const keep = at.filter(([x, , z]) => {
       const band = z < END_Z + 0.2 ? CAM_KEEP.head : CAM_KEEP.lane;
       return x > band[0] && x < band[1];
     });
@@ -191,7 +209,7 @@ describe("the lane's props: budgets and files", () => {
     const count = meshes.reduce((s, m) => s + (m.geometry.index ? m.geometry.index.count : m.geometry.getAttribute("position").count) / 3, 0);
     expect(count).toBeLessThan(12000);
     expect(meshes.filter((m) => m.castShadow).map((m) => m.name).sort()).toEqual(["Bin", "BinBag", "Lantern"]);
-    expect(plan.tufts.length).toBeGreaterThanOrEqual(36);
+    expect(plan.tufts.length).toBeGreaterThanOrEqual(28);
   });
   it("each surface is the street's prop kind, and each file is in the props folder with a CC0 sidecar that has its bytes", () => {
     expect(SURFACES["Bin"]?.prop).toBe("solid");

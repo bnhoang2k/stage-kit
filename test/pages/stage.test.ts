@@ -1,20 +1,11 @@
-import path from "node:path";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { closeBrowser, openPage } from "../../src/checks/harness.ts";
+import { describe, expect, it } from "vitest";
+import { waitFrames as frames } from "../../src/checks/check.ts";
 import type { PageHandle } from "../../src/checks/harness.ts";
-import { serve } from "../../src/checks/serve.ts";
+import { SCROLL_SETTLE } from "../../src/stage/idle.ts";
 import { PUMP } from "./pump.ts";
+import { openReady, serveRepo } from "./rig.ts";
 
-const ROOT = path.resolve(import.meta.dirname, "../..");
-let server: Awaited<ReturnType<typeof serve>>;
-
-beforeAll(async () => {
-  server = await serve(ROOT);
-});
-afterAll(async () => {
-  await closeBrowser();
-  await server.close();
-});
+const server = serveRepo();
 
 type Rect = { x: number; y: number; w: number; h: number };
 type ViewState = { id: string; scene: string; beat: number; p: number[]; box: Rect | null; mode: string; target: { w: number; h: number } | null; format: { float: boolean; samples: number; depth: boolean } | null; side: number; restSince: number | null };
@@ -34,35 +25,8 @@ const RED = [192, 64, 32]; // scene a, #c04020
 const BLUE = [32, 128, 192]; // scene b, #2080c0
 
 /** Opens the fixture. The default viewport is tall enough to show both placeholders at once. */
-async function open(query = "", viewport = { width: 1280, height: 1500 }): Promise<PageHandle> {
-  const h = await openPage(`${server.url}${PAGE}?stage-test&headless${query}`, { viewport });
-  await h.page.waitForFunction("window.__fx !== undefined && window.__stage !== undefined", undefined, { timeout: 15_000 });
-  await frames(h, 4);
-  return h;
-}
-
-/** Waits for n new stage frames (the page clock `t` moving), not for wall time. */
-function frames(h: PageHandle, n: number): Promise<void> {
-  return h.page.evaluate(
-    (count) =>
-      new Promise<void>((resolve) => {
-        const st = (window as unknown as { __stage: { state(): { t: number } } }).__stage;
-        let last = st.state().t;
-        let seen = 0;
-        const tick = (): void => {
-          const t = st.state().t;
-          if (t !== last) {
-            last = t;
-            seen++;
-          }
-          if (seen >= count) resolve();
-          else requestAnimationFrame(tick); // motion-kit:not-motion
-        };
-        requestAnimationFrame(tick); // motion-kit:not-motion
-      }),
-    n,
-  );
-}
+const open = (query = "", viewport = { width: 1280, height: 1500 }): Promise<PageHandle> =>
+  openReady(`${server.url}${PAGE}?stage-test&headless${query}`, { viewport, frames: 4 });
 
 const state = (h: PageHandle): Promise<State> => h.stage<State>("state");
 const px = (h: PageHandle, x: number, y: number): Promise<number[]> =>
@@ -266,8 +230,6 @@ describe("stage", () => {
   // margin band below it only, for any scroll under 50 px.
   const MARGIN_PAGE = ["&margin=120", { width: 1280, height: 650 }] as const;
   const renders = (h: PageHandle): Promise<Record<string, number>> => h.page.evaluate(() => ({ ...(window as unknown as { __fx: Fx }).__fx.log.renders }));
-  /** Page seconds the stage counts as scrolling after the last scroll (`SCROLL_SETTLE` in src/stage/stage.ts). */
-  const SCROLL_SETTLE = 0.25;
   type Act = { scroll: number } | { top: [string, number] };
   /**
    * For each act, in the page: waits for a stage frame, does the act (a scroll, or a placeholder's CSS top), then waits for exactly the next stage
@@ -379,9 +341,8 @@ describe("stage", () => {
     // real clock a loaded frame after a scroll often lasts 33 ms, so live play read the scroll one frame later than the seek's fixed step
     // did and the test failed by one frame (5 of 6 runs; every miss had a 33 ms live frame after the scroll's stamp).
     // Both runs read a scroll in the step after its stamp; only the live step's length differed.
-    const h = await openPage(`${server.url}${PAGE}?stage-test&headless${MARGIN_PAGE[0]}`, { viewport: MARGIN_PAGE[1], initScripts: [PUMP] });
+    const h = await openReady(`${server.url}${PAGE}?stage-test&headless${MARGIN_PAGE[0]}`, { viewport: MARGIN_PAGE[1], initScripts: [PUMP] });
     try {
-      await h.page.waitForFunction("window.__fx !== undefined && window.__stage !== undefined", undefined, { timeout: 15_000 });
       const liveState = await h.page.evaluate(async (ys) => {
         const w = window as unknown as { __pump(ms: number): void; __stage: { state(): { t: number; scrolledAt: number | null } } };
         let k = 0;
@@ -479,10 +440,8 @@ describe("stage", () => {
   it("a dpr-3 phone draws at its own ratio: the canvas is 3 buffer px per CSS px, margin and all (a deliberate choice: no cap at 2)", async () => {
     // 402 x 874 at dpr 3 with the default 240 px margin: the window is 3.16 M buffer px, under the 4.096 M cap; the canvas with its margin
     // (402 x 1354) would be 4.90 M, so a cap that counted the margin would hold the ratio to 2.74.
-    const h = await openPage(`${server.url}${PAGE}?stage-test&headless`, { viewport: { width: 402, height: 874 }, deviceScaleFactor: 3 });
+    const h = await openReady(`${server.url}${PAGE}?stage-test&headless`, { viewport: { width: 402, height: 874 }, deviceScaleFactor: 3, frames: 4 });
     try {
-      await h.page.waitForFunction("window.__fx !== undefined && window.__stage !== undefined", undefined, { timeout: 15_000 });
-      await frames(h, 4);
       const s = await h.stage<{ margin: number; canvas: { w: number; h: number } }>("state");
       expect(s.margin).toBe(240);
       expect(s.canvas).toEqual({ w: 402 * 3, h: (874 + 2 * 240) * 3 });
@@ -500,10 +459,8 @@ describe("stage", () => {
   ]) {
     it(`a view that declares maxRatio 2 on ${c.name}: its target is at the stage's ratio, and ctx.pixelRatio() is min(2, the device's)`, async () => {
       // View b declares maxRatio 2; view a declares none.
-      const h = await openPage(`${server.url}${PAGE}?stage-test&headless&maxratio=b:2`, { viewport: c.vp, deviceScaleFactor: c.dsf });
+      const h = await openReady(`${server.url}${PAGE}?stage-test&headless&maxratio=b:2`, { viewport: c.vp, deviceScaleFactor: c.dsf, frames: 4 });
       try {
-        await h.page.waitForFunction("window.__fx !== undefined && window.__stage !== undefined", undefined, { timeout: 15_000 });
-        await frames(h, 4);
         const s = await h.stage<State & { canvas: { w: number; h: number }; sched: { q: number } }>("state");
         expect(s.sched.q, "the render scale is 1 here").toBe(1);
         const ratio = await h.page.evaluate(() => (window as unknown as { __fx: { log: { ratio: Record<string, number> } } }).__fx.log.ratio);
@@ -532,10 +489,8 @@ describe("stage", () => {
   // window plus the margin above and below). With the context reporting 2048, a 402 x 874 dpr-3 phone and its 240 px margins (1354 CSS px tall)
   // draws at 2048 / 1354; a fit that passed the window's 874 would draw at 2048 / 874 and make a 3172 px tall canvas.
   it("the GPU's largest side holds the canvas with its margin: a 2048 limit puts a 402 x 874 phone at 2048 / (874 + 2 x margin)", async () => {
-    const h = await openPage(`${server.url}${PAGE}?stage-test&headless&gpumax=2048`, { viewport: { width: 402, height: 874 }, deviceScaleFactor: 3 });
+    const h = await openReady(`${server.url}${PAGE}?stage-test&headless&gpumax=2048`, { viewport: { width: 402, height: 874 }, deviceScaleFactor: 3, frames: 4 });
     try {
-      await h.page.waitForFunction("window.__fx !== undefined && window.__stage !== undefined", undefined, { timeout: 15_000 });
-      await frames(h, 4);
       const s = await h.stage<State & { canvas: { w: number; h: number }; margin: number }>("state");
       const ratio = await h.page.evaluate(() => (window as unknown as { __fx: { log: { ratio: Record<string, number> } } }).__fx.log.ratio);
       const ch = 874 + 2 * s.margin;
@@ -821,7 +776,6 @@ describe("stage", () => {
       });
       await frames(h, 3);
       const dark = await px(h, 900, 200);
-      console.log("dark centre reads", JSON.stringify(dark));
       near(dark, [8, 8, 8, 255], 2);
       expect((await px(h, 400, 600))[3]).toBe(0);
     } finally {

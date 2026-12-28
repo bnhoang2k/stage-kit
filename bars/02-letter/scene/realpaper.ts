@@ -262,7 +262,7 @@ float d(vec2 q){float m=-1e3;for(int i=0;i<${SIDES};i++){float a=float(i)*${((2 
 void main(){float c=1.-smoothstep(-uS.y,uS.y*1.6,d(vQ));float s=1.-smoothstep(-uS.z*.9,uS.z,d(vQ-uOff.xy));gl_FragColor=vec4(.004,.0035,.004,uS.w*(1.-(1.-.62*c*uOff.z)*(1.-.5*s)));}`,
   });
   mat.name = "RealPaperShade";
-  // Its corners are not called `position`, so nothing that measures the letter counts them (lens.ts bounds).
+  // Its corners are not called `position`, so nothing that measures the letter counts them (the lens's own box, src/lens/focus.ts subjectBox).
   const g = new THREE.BufferGeometry();
   g.setAttribute("corner", new THREE.BufferAttribute(new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), 2));
   g.setIndex([0, 1, 2, 2, 1, 3]);

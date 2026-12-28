@@ -1,4 +1,4 @@
-import type { Check, GateState } from "./check.js";
+import type { Check } from "./check.js";
 import { FRAME_WAIT_MS, NoFrameError } from "./check.js";
 import type { PageHandle } from "./harness.js";
 import { drive, type GateWindow } from "./page-driver.js";
@@ -18,8 +18,8 @@ type Worst = { view: string; what: string; d: number };
  * Passes when every drawn cutout equals its placeholder's box, opacity, radius and clip in the same frame (the box, radius and clip within
  * 1 px, the opacity within 1/255), while the page scrolls and while any CSS or web animation moves a placeholder. The check scrolls the page top
  * to bottom in small steps, one per frame. After each stage frame it reads what the stage drew from `state()` and reads the placeholder fresh,
- * through `Element.prototype` and `computedStyleMap` (a page that patched the element's own method or `getComputedStyle` does not fool it). The
- * stage's frame callback runs first (it registered first), so both are of one frame. With `--log`, each stop (`stops`) gets a fresh page that plays the
+ * through `Element.prototype` and `computedStyleMap` (a page that patched the element's own method or `getComputedStyle` does not fool it). Each
+ * look comes after the stage's own frame (`eachFrame`), so both are of one frame; while the stage sleeps, its last drawn box must still be right. With `--log`, each stop (`stops`) gets a fresh page that plays the
  * log to it first. `tested`: the wanted views sampled in the window.
  */
 export const check: Check = {
@@ -36,7 +36,7 @@ export const check: Check = {
       if (stop !== null) await h.stage("hold", false);
       const out = await scrollRead(h, ctx.views);
       for (const id of out.sampled) tested.add(id);
-      if (out.worst && (!worst || out.worst.d > worst.d)) worst = out.worst;
+      if (out.worst && (!worst || !(out.worst.d <= worst.d))) worst = out.worst;
     }
     if (worst) {
       const w: Worst = worst;
@@ -54,7 +54,6 @@ async function scrollRead(h: PageHandle, only: string[] | null): Promise<{ worst
     const out = await h.page.evaluate(
       ({ frames, limit, only }) => {
         type Box = { x: number; y: number; w: number; h: number };
-        type Cut = { opacity: number; radius: number; clip: Box | null };
         const w = window as unknown as GateWindow;
         const read = Element.prototype.getBoundingClientRect;
         const unit = (el: Element, prop: string): { value: number; unit: string } | null => {
@@ -69,11 +68,11 @@ async function scrollRead(h: PageHandle, only: string[] | null): Promise<{ worst
         let y = 0;
         let idle = 0;
         const note = (view: string, what: string, d: number, tol: number): void => {
-          if (d > tol && (!worst || d > worst.d)) worst = { view, what, d };
+          if (!(d <= tol) && (!worst || !(d <= worst.d))) worst = { view, what, d };
         };
         return w.__gate.eachFrame(limit, ({ s, fresh }) => {
           if (!fresh) return undefined;
-          for (const v of s.views as (GateState["views"][number] & { cut: Cut | null })[]) {
+          for (const v of s.views) {
             if (only && !only.includes(v.id)) continue;
             const el = w.__stage.element(v.id);
             if (!v.box || !v.cut || !el) continue;
@@ -102,7 +101,7 @@ async function scrollRead(h: PageHandle, only: string[] | null): Promise<{ worst
             note(v.id, "radius", Math.abs(v.cut.radius - radius), 1);
             if ((clip === null) !== (v.cut.clip === null)) note(v.id, "clip", Infinity, 1);
             else if (clip && v.cut.clip) {
-              const c = v.cut.clip as Box;
+              const c = v.cut.clip;
               const f = clip as Box;
               note(v.id, "clip", Math.max(Math.abs(c.x - f.x), Math.abs(c.y - f.y), Math.abs(c.w - f.w), Math.abs(c.h - f.h)), 1);
             }

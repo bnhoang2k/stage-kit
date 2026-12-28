@@ -2,7 +2,7 @@
 // (lifeplan.ts `lamps`), so a post, its pool on the ground and its glow in the mist are always one lamp. Every number is by eye.
 //
 // For each point of the ground plan the map holds the way to the lamp that lights it most, the share of it that gets there past the
-// houses, and the light of every lamp in sight. The walls, the ground and the mist read it (look.ts, lens.ts), so the town has a hundred
+// houses, and the light of every lamp in sight. The walls, the ground and the mist read it (look.ts, lensplan.ts), so the town has a hundred
 // lamps for the price of one picture and no three.js light.
 import type * as T from "three";
 import type { LifePlan } from "./lifeplan.js";
@@ -68,8 +68,6 @@ function lightOf(plan: Pick<LifePlan, "lamps" | "feet">): Light {
   }
   return { field, way };
 }
-/** How much lamplight reaches each place in the streets, at the lamps' height: the sum over the lamps in sight (no house between). */
-export const lampField = (plan: Pick<LifePlan, "lamps" | "feet">): Float32Array<ArrayBuffer> => lightOf(plan).field;
 
 export type LampLight = { map: T.DataTexture; rect: T.Vector4 };
 /** The map: red and green the way to the lamp (units, x and z), blue the share of it that reaches here, alpha the light of all. */

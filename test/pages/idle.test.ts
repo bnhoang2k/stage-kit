@@ -1,25 +1,15 @@
 // Idle: a stage whose page is at rest requests no frame and draws nothing, and wakes on anything that can change the picture.
 // While it sleeps, the page clock still follows the wall clock, so an input is logged at the time live play had and a seek lands the same picture.
-import path from "node:path";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { closeBrowser, openPage } from "../../src/checks/harness.ts";
+import { describe, expect, it } from "vitest";
 import type { PageHandle } from "../../src/checks/harness.ts";
-import { serve } from "../../src/checks/serve.ts";
+import { CLOCK, play } from "./pump.ts";
+import { openReady, serveRepo } from "./rig.ts";
 
-const ROOT = path.resolve(import.meta.dirname, "../..");
-let server: Awaited<ReturnType<typeof serve>>;
-
-beforeAll(async () => {
-  server = await serve(ROOT);
-});
-afterAll(async () => {
-  await closeBrowser();
-  await server.close();
-});
+const server = serveRepo();
 
 const PAGE = "/test/pages/fixtures/idle.html";
-/** How long the tests that expect the stage to stay awake wait after load before they count its frames. */
-const SETTLE_MS = 800;
+/** The page time after load at which the tests that expect the stage to stay awake count its frames, s. A stage that will sleep does so by then. */
+const SETTLED = 0.8;
 /** How long a stage may take to fall asleep before a test calls it awake for good: long, so a loaded machine's slow first frames still fit. */
 const SLEEP_LIMIT_MS = 15_000;
 
@@ -31,11 +21,13 @@ async function settle(h: PageHandle): Promise<void> {
   await h.page.waitForFunction("window.__stage.state().asleep === true", undefined, { timeout: SLEEP_LIMIT_MS, polling: 50 });
 }
 
-async function open(query = ""): Promise<PageHandle> {
-  const h = await openPage(`${server.url}${PAGE}?stage-test&headless${query ? `&${query}` : ""}`, { viewport: { width: 1280, height: 720 } });
-  await h.page.waitForFunction("window.__fx !== undefined", undefined, { timeout: 15_000 });
-  return h;
-}
+const open = (query = "", initScripts: string[] = []): Promise<PageHandle> =>
+  openReady(`${server.url}${PAGE}?stage-test&headless${query ? `&${query}` : ""}`, { ready: "window.__fx !== undefined", viewport: { width: 1280, height: 720 }, initScripts });
+/**
+ * The page with its frames and its clock in the test's hand (pump.ts), 60 frames a second whatever the machine. A stage that asks for no frame gets none.
+ * For the cases about which answers keep a stage awake. The cases about the wall clock, and about what wakes a stage, stay live.
+ */
+const byHand = (query: string): Promise<PageHandle> => open(query, [CLOCK]);
 
 type Count = { frames: number; draws: number };
 const counted = (h: PageHandle): Promise<Count> => h.page.evaluate("({ frames: window.__fx.count.frames, draws: window.__fx.count.draws })");
@@ -43,6 +35,13 @@ const counted = (h: PageHandle): Promise<Count> => h.page.evaluate("({ frames: w
 async function over(h: PageHandle, ms: number): Promise<Count> {
   const a = await counted(h);
   await h.page.waitForTimeout(ms);
+  const b = await counted(h);
+  return { frames: b.frames - a.frames, draws: b.draws - a.draws };
+}
+/** The same for the next `s` seconds of a page opened by hand. */
+async function played(h: PageHandle, s: number): Promise<Count> {
+  const a = await counted(h);
+  await play(h, s);
   const b = await counted(h);
   return { frames: b.frames - a.frames, draws: b.draws - a.draws };
 }
@@ -179,52 +178,51 @@ describe("idle: the stage sleeps at rest", () => {
   });
 
   it("a time beat in its hold keeps it awake until the sheet ends, then it sleeps", async () => {
-    const h = await open("hold");
+    const h = await byHand("hold");
     try {
-      await h.page.waitForTimeout(200);
-      expect((await over(h, 400)).frames, "the first beat's hold (0.3 to 0.9 s)").toBeGreaterThan(5);
-      await h.page.waitForTimeout(1500);
+      await play(h, 0.4);
+      expect((await played(h, 0.4)).frames, "the first beat's hold (0.3 to 0.9 s)").toBe(24);
+      await play(h, 1.3);
       expect(await h.page.evaluate("window.__stage.state().views[0].beat")).toBe(1);
-      expect(await over(h, 1000)).toEqual({ frames: 0, draws: 0 });
+      expect(await played(h, 1)).toEqual({ frames: 0, draws: 0 });
     } finally {
       await h.close();
     }
   });
 
   it("a player with a step hook keeps it awake; one whose hooks answer rest() lets it sleep", async () => {
-    const busy = await open("player");
+    const busy = await byHand("player");
     try {
-      await busy.page.waitForTimeout(SETTLE_MS);
-      expect((await over(busy, 500)).frames).toBeGreaterThan(5);
+      await play(busy, SETTLED);
+      expect((await played(busy, 0.5)).frames).toBe(30);
     } finally {
       await busy.close();
     }
-    const resting = await open("player=rest");
+    const resting = await byHand("player=rest");
     try {
-      await settle(resting);
-      expect(await over(resting, 1000)).toEqual({ frames: 0, draws: 0 });
+      await play(resting, SETTLED);
+      expect(await played(resting, 1)).toEqual({ frames: 0, draws: 0 });
     } finally {
       await resting.close();
     }
   });
 
   it("a scene that answers rest (it moves on its own clock) keeps it awake", async () => {
-    const h = await open("sway");
+    const h = await byHand("sway");
     try {
-      await h.page.waitForTimeout(SETTLE_MS);
-      expect((await over(h, 500)).frames).toBeGreaterThan(5);
+      await play(h, SETTLED);
+      expect((await played(h, 0.5)).frames).toBe(30);
     } finally {
       await h.close();
     }
   });
 
   it("ambient motion: a view that answers `rest` keeps one grain seed frame to frame, and the stage stays awake", async () => {
-    const h = await open("sway");
+    const h = await byHand("sway");
     try {
-      await h.page.waitForTimeout(SETTLE_MS);
+      await play(h, SETTLED);
       const s0 = await grainSeed(h);
-      const run = await over(h, 500);
-      expect(run.frames).toBeGreaterThan(5);
+      expect((await played(h, 0.5)).frames).toBe(30);
       expect(await grainSeed(h)).toBe(s0);
     } finally {
       await h.close();
@@ -232,26 +230,24 @@ describe("idle: the stage sleeps at rest", () => {
   });
 
   it("real change: a view that answers neither `same` nor `rest` gets a new grain seed every frame", async () => {
-    const h = await open("move");
+    const h = await byHand("move");
     try {
-      await h.page.waitForTimeout(SETTLE_MS);
+      await play(h, SETTLED);
       const s0 = await grainSeed(h);
-      const run = await over(h, 500);
-      expect(run.frames).toBeGreaterThan(5);
-      expect((await grainSeed(h)) - s0).toBeGreaterThan(5);
+      expect((await played(h, 0.5)).frames).toBe(30);
+      expect((await grainSeed(h)) - s0).toBe(30);
     } finally {
       await h.close();
     }
   });
 
   it("`restGrain: \"live\"`: a view whose rest motion covers the picture keeps live grain", async () => {
-    const h = await open("sway=live");
+    const h = await byHand("sway=live");
     try {
-      await h.page.waitForTimeout(SETTLE_MS);
+      await play(h, SETTLED);
       const s0 = await grainSeed(h);
-      const run = await over(h, 500);
-      expect(run.frames).toBeGreaterThan(5);
-      expect((await grainSeed(h)) - s0).toBeGreaterThan(5);
+      expect((await played(h, 0.5)).frames).toBe(30);
+      expect((await grainSeed(h)) - s0).toBe(30);
     } finally {
       await h.close();
     }
@@ -269,11 +265,11 @@ describe("idle: the stage sleeps at rest", () => {
       await still.close();
     }
     // The end side answers `rest`: the stage stays awake and the grain keeps its seed, as on a view with no hand-off.
-    const sway = await open("handoff&sway");
+    const sway = await byHand("handoff&sway");
     try {
-      await sway.page.waitForTimeout(SETTLE_MS);
+      await play(sway, SETTLED);
       const s0 = await grainSeed(sway);
-      expect((await over(sway, 500)).frames).toBeGreaterThan(5);
+      expect((await played(sway, 0.5)).frames).toBe(30);
       expect(await grainSeed(sway)).toBe(s0);
     } finally {
       await sway.close();

@@ -1,16 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { readFileSync, statSync } from "node:fs";
+import { readFileSync, readdirSync, statSync } from "node:fs";
 import * as THREE from "three";
 import { makePaper } from "../../bars/02-letter/scene/paper.ts";
-import { NIGHT_FAMILY, SCANS, SURFACES, TOWN_DAWN, TOWN_NIGHT, paperNames, pictureNames, scanNames, withTry, type Surface } from "../../bars/02-letter/scene/surfaces.ts";
+import { COAST_GROUND, KIT_COAST_SURFACES, KIT_SURFACES, NIGHT_FAMILY, PAPER, SCANS, SURFACES, TOWN_DAWN, TOWN_NIGHT, kitCoastPictureNames, kitPictureNames, paperNames, pictureLoader, pictureNames, type Surface } from "../../bars/02-letter/scene/surfaces.ts";
 import { DAWN_ZENITH, FAMILY_PLAIN, WALL_SCANS, codeKey, codeMaterial } from "../../bars/02-letter/scene/coded.ts";
 import { RAIN_CLOCK } from "../../bars/02-letter/scene/take.ts";
 
-const table: Record<string, Surface> = {
-  Old: { maker: "code", code: { kind: "slate" }, paintKit: { file: "oak_new", metres: 0.8 } },
-  Bare: { maker: "paint-kit", file: "paint", metres: 0.5 },
-  Other: { maker: "paint-kit", file: "cloth", metres: 0.04 },
-};
+/** The scan files a surface reads. */
+const scanFiles = (s: Surface): string[] => (s.code?.scans ?? []).flatMap((set) => Object.values(SCANS[set].files).map((f) => "scan/" + f));
 
 describe("pictureNames", () => {
   it("paint-kit: colour is jpg, normal and rough are png", () => {
@@ -23,29 +20,47 @@ describe("pictureNames", () => {
   });
 });
 
-describe("withTry", () => {
-  it("an empty query leaves every entry unchanged", () => {
-    expect(withTry(table, "")).toEqual(table);
+describe("the pictures in surfaces/", () => {
+  it("are the ones the page's loaders ask for: none is missing, and none lies there unread", () => {
+    const dir = new URL("../../bars/02-letter/surfaces/", import.meta.url);
+    const sidecar = (n: string): { color?: string } => JSON.parse(readFileSync(new URL(n + ".json", dir), "utf8")) as { color?: string };
+    const read = new Set([
+      ...Object.values(SURFACES).flatMap((s) => [...Object.values(pictureNames(s) ?? {}), ...scanFiles(s)]),
+      ...[PAPER.front, PAPER.back].flatMap((n) => Object.values(paperNames(n, sidecar(n)))),
+      ...Object.values(KIT_SURFACES).flatMap(kitPictureNames),
+      ...Object.values(KIT_COAST_SURFACES).flatMap(kitCoastPictureNames),
+      ...Object.values(COAST_GROUND.files).map((f) => "scan/" + f),
+    ]);
+    const there = readdirSync(dir, { recursive: true, encoding: "utf8" }).filter((f) => /\.(png|jpg|webp)$/.test(f));
+    expect(there.sort()).toEqual([...read].sort());
   });
-  it("swaps a named entry to its paint-kit set", () => {
-    const out = withTry(table, "?try=Old");
-    expect(out.Old).toMatchObject({ maker: "paint-kit", file: "oak_new", metres: 0.8 });
-    expect(out.Old!.code).toBeUndefined();
-    expect(out.Bare).toEqual(table.Bare);
-    expect(table.Old!.code).toEqual({ kind: "slate" });
-  });
-  it("rejects an unknown name", () => {
-    expect(() => withTry(table, "?try=Nope")).toThrow("bar 02: no surface named Nope");
-  });
-  it("rejects an entry with no paint-kit set", () => {
-    expect(() => withTry(table, "?try=Bare")).toThrow("bar 02: Bare has no paint-kit set to try");
+});
+
+describe("pictureLoader", () => {
+  it("asks for a file once, whoever reads it, and sets it up as a repeating picture", async () => {
+    const asked: string[] = [];
+    class TextureLoader {
+      loadAsync(u: string): Promise<THREE.Texture> {
+        asked.push(u.split("/surfaces/")[1]!);
+        return u.endsWith("gone.png") ? Promise.reject(new Error("404")) : Promise.resolve(new THREE.Texture());
+      }
+    }
+    const load = pictureLoader({ ...THREE, TextureLoader } as unknown as typeof THREE);
+    const [a, b, n] = await Promise.all([load("flags_color.jpg", true), load("flags_color.jpg", true), load("flags_normal.png", false)]);
+    expect(b).toBe(a);
+    expect(await load("flags_color.jpg", true)).toBe(a);
+    expect(asked).toEqual(["flags_color.jpg", "flags_normal.png"]);
+    expect([a.wrapS, a.wrapT, a.anisotropy, a.colorSpace]).toEqual([THREE.RepeatWrapping, THREE.RepeatWrapping, 8, THREE.SRGBColorSpace]);
+    expect(n.colorSpace).toBe(THREE.NoColorSpace);
+    await expect(load("gone.png", false)).rejects.toThrow("bar 02: the picture did not load: gone.png");
   });
 });
 
 describe("paperNames", () => {
   it("colour is png when the sidecar says so, else jpg; normal and rough are png", () => {
     expect(paperNames("letter_written", { color: "png" })).toEqual({ color: "letter_written_color.png", normal: "letter_written_normal.png", rough: "letter_written_rough.png" });
-    expect(paperNames("letter_blank", {}).color).toBe("letter_blank_color.jpg");
+    // The back reads the front's relief: they are two sides of one sheet.
+    expect(paperNames("letter_blank", {})).toEqual({ color: "letter_blank_color.jpg", normal: "letter_written_normal.png", rough: "letter_blank_rough.png" });
   });
 });
 
@@ -133,9 +148,9 @@ describe("the walls' scans", () => {
       expect(WALL_SCANS, name).toContain(set);
     }
     expect(Object.keys(SCANS).sort()).toEqual([...WALL_SCANS].sort());
-    for (const name of ["Wall", "WallWet", "Brick", "BrickWet"]) expect(scanNames(SURFACES[name]!).length, name).toBeGreaterThan(0);
-    expect(scanNames(SURFACES["Wall"]!)).toEqual(["scan/brick_color.webp", "scan/ashlar_detail.webp", "scan/rubble_detail.webp", "scan/harl_detail.webp"]);
-    expect(scanNames(SURFACES["Slate"]!)).toEqual([]);
+    for (const name of ["Wall", "WallWet", "Brick", "BrickWet"]) expect(scanFiles(SURFACES[name]!).length, name).toBeGreaterThan(0);
+    expect(scanFiles(SURFACES["Wall"]!)).toEqual(["scan/brick_color.webp", "scan/ashlar_detail.webp", "scan/rubble_detail.webp", "scan/harl_detail.webp"]);
+    expect(scanFiles(SURFACES["Slate"]!)).toEqual([]);
   });
   it("a coursed scan's bed joints match its sidecar, and the shader steps its course tone at them", () => {
     const side = JSON.parse(readFileSync(new URL("ashlar.json", SCAN_DIR), "utf8")) as Record<string, unknown>;
@@ -212,7 +227,7 @@ describe("the walls' scans", () => {
 });
 
 describe("the rain", () => {
-  const RAIN = ["SlateWet", "CobbleWet", "StoneWet", "Yard"];
+  const RAIN = ["SlateWet", "Yard"];
   // The fragment a surface compiles to, from the chunks codeMaterial replaces.
   const frag = (name: string): string => {
     const m = codeMaterial(THREE, SURFACES[name]!.code!);
@@ -223,9 +238,7 @@ describe("the rain", () => {
   it("wets only the dawn's slates and ground; the night town, the coast and the gutter's water stay as they were", () => {
     for (const [name, s] of Object.entries(SURFACES)) expect(s.code?.rain === true, name).toBe(RAIN.includes(name));
     for (const name of RAIN) expect(SURFACES[name]!.code!.wet, name).toBeGreaterThan(0);
-    expect(codeKey(SURFACES["SlateWet"]!.code!)).toBe("code-slate-RAIN-TOWN");
-    expect(codeKey(SURFACES["Slate"]!.code!)).toBe("code-slate-TOWN");
-    for (const name of ["Slate", "CottageSlate", "Stone", "GutterWater", "BrookWater", "Pipe"]) expect(frag(name), name).not.toContain("rainEnv");
+    for (const name of ["Slate", "Sea", "GutterWater", "BrookWater", "Pipe"]) expect(frag(name), name).not.toContain("rainEnv");
   });
   it("each wet surface reflects its film after the bump, and rings and splashes on the take's clock", () => {
     for (const name of RAIN) {
@@ -242,17 +255,15 @@ describe("the rain", () => {
   it("softens every wall's edge in the reflection, so no straight seam cuts a puddle", () => {
     // A hard in-or-out test on a wall's extent drew straight seams through the puddles at 16.5 to 20 s; each edge is a smoothstep over
     // the blur, and the fronts blend by cover.
-    for (const name of ["CobbleWet", "StoneWet", "Yard"]) {
-      const env = frag(name).split("vec3 rainEnv(vec3 P,vec3 R){")[1]!.split("return c;}")[0]!;
-      expect(env, name).not.toMatch(/H\.z<=e\.x|H\.y<e\.w|H\.y<uLaneSky\.y|H\.y<uLandTop|ta<min\(tf/);
-      expect(env, name).toContain("smoothstep(-b,b,");
-      expect(env, name).toContain("c=mix(c,fs/ws,min(ws,1.));");
-    }
+    const env = frag("Yard").split("vec3 rainEnv(vec3 P,vec3 R){")[1]!.split("return c;}")[0]!;
+    expect(env).not.toMatch(/H\.y<e\.w|H\.y<uLandTop|ta<min\(tf/);
+    expect(env).toContain("smoothstep(-b,b,");
+    expect(env).toContain("c=mix(c,fs/ws,min(ws,1.));");
     // The slates' skyline reads the ray's heading as a direction: an angle (atan) wraps and drew a seam up the roof.
     expect(frag("SlateWet").split("vec3 rainEnv(vec3 P,vec3 R){")[1]).not.toContain("atan(");
   });
   it("lays standing water flat, its edge on the stones' form, its level filtered to the pixel", () => {
-    const f = frag("CobbleWet");
+    const f = frag("Yard");
     // Rings ride in the light, not in the bump (a two-pixel bump flickered the reflection in blocks).
     expect(f).toContain("h=mix(h,0.,wc);");
     expect(f).not.toMatch(/h=mix\(h,\.0009\*rg,wc\)/);
@@ -263,12 +274,7 @@ describe("the rain", () => {
     expect(f).toContain("sSpec*=1.-wc*dp;");
     expect(f).not.toContain("(1.-.45*wc)");
   });
-  it("leaves the end wall, the coping and the bore's lining as they were wetted before the rain (soaked 0.45)", () => {
-    const f = frag("StoneWet");
-    expect(f).toContain("sWetD=.2025/uWet;sWet=.45/uWet;");
-    expect(SURFACES["StoneWet"]!.code!.wet! * (0.2025 / SURFACES["StoneWet"]!.code!.wet!)).toBeCloseTo(0.45 * 0.45, 9);
-  });
   it("takes its sky from the dawn's lighting dome", () => {
-    expect(frag("CobbleWet")).toContain("const vec3 RZ=vec3(" + DAWN_ZENITH.map((v) => v.toFixed(5)).join(",") + ");");
+    expect(frag("Yard")).toContain("const vec3 RZ=vec3(" + DAWN_ZENITH.map((v) => v.toFixed(5)).join(",") + ");");
   });
 });

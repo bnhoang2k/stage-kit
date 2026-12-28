@@ -91,8 +91,7 @@ describe("the glass's patch applies", () => {
       expect(raw).toContain(m.name === "window" ? "reflectedLight.indirectSpecular*=wOcc*wCan*(1.-wGl);" : "reflectedLight.indirectSpecular*=1.-sGl;");
     });
   it("the coast's and the street's surfaces carry none of it", () => {
-    for (const n of ["CottageWall", "Stone", "BrookWater", "GutterWater", "Setts"]) {
-      if (!SURFACES[n]?.code) continue;
+    for (const n of ["Sea", "BrookWater", "GutterWater", "Yard", "Pipe"]) {
       const s = patched(codeMaterial(THREE, SURFACES[n]!.code!, scan));
       expect(s, n).not.toContain("wSky");
       expect(s, n).not.toContain("winGlass");

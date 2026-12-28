@@ -1,6 +1,6 @@
 """Build the props of bar 02. Run with a Python that has model_kit; it starts Blender itself.
 
-    MODEL_KIT_BLENDER=/path/to/blender python build.py [hall|study|window|things]
+    MODEL_KIT_BLENDER=/path/to/blender python build.py [study|window|things]
 
 For each pack: the Blender script makes the pack, `model_kit.bars_build.install_bar` writes
 out/<pack>/ (the scene folder the gate reads, the pack and the kit's .glb), and deliver.py writes
@@ -39,7 +39,7 @@ def build(pack: str) -> None:
 
 if __name__ == "__main__":
     try:
-        for name in sys.argv[1:] or ("hall", "study", "window", "things"):
+        for name in sys.argv[1:] or ("study", "window", "things"):
             build(name)
     except BuildFailed as exc:
         sys.exit(str(exc))

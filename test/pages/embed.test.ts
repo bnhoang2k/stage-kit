@@ -2,51 +2,25 @@ import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { closeBrowser, openPage } from "../../src/checks/harness.ts";
+import { afterAll, describe, expect, it } from "vitest";
 import type { PageHandle } from "../../src/checks/harness.ts";
-import { serve } from "../../src/checks/serve.ts";
-import { waitFrames } from "../../src/checks/check.ts";
 import { record } from "../../src/cli/record.ts";
+import { ROOT, onCanvas, openReady, serveRepo } from "./rig.ts";
 
-const ROOT = path.resolve(import.meta.dirname, "../..");
 const PAGE = "test/pages/fixtures/embed.html";
-let server: Awaited<ReturnType<typeof serve>>;
+const server = serveRepo();
 const tmp: string[] = [];
-
-beforeAll(async () => {
-  server = await serve(ROOT);
-});
-afterAll(async () => {
-  await closeBrowser();
-  await server.close();
+afterAll(() => {
   for (const d of tmp) rmSync(d, { recursive: true, force: true });
 });
 
-async function open(): Promise<PageHandle> {
-  const h = await openPage(`${server.url}/${PAGE}?stage-test&headless`, { viewport: { width: 960, height: 540 } });
-  await h.page.waitForFunction("window.__stage !== undefined", undefined, { timeout: 15_000, polling: 100 });
-  await waitFrames(h, 3);
-  return h;
-}
+const open = (): Promise<PageHandle> =>
+  openReady(`${server.url}/${PAGE}?stage-test&headless`, { ready: "window.__stage !== undefined", viewport: { width: 960, height: 540 }, frames: 3 });
 
 /** The drawing buffer at the middle of the view, [r, g, b, a], after the page is put at beat 0, `t` seconds in. */
 async function middle(h: PageHandle, t: number): Promise<number[]> {
   await h.stage("seekScene", "tint", 0, t);
-  return h.page.evaluate(() => {
-    const s = (window as unknown as { __stage: { state(): { views: { box: { x: number; y: number; w: number; h: number } }[] } } }).__stage.state();
-    const b = s.views[0]!.box;
-    const canvas = document.querySelector("canvas") as HTMLCanvasElement;
-    const gl = canvas.getContext("webgl2") as WebGL2RenderingContext;
-    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-    const out = new Uint8Array(4);
-    // The canvas starts a margin above the window: map the box middle (window CSS px) through the canvas's own box, as fixtures/pixels.ts does.
-    const r = canvas.getBoundingClientRect();
-    const bx = Math.floor((Math.round(b.x + b.w / 2) - r.left) * (canvas.width / r.width));
-    const by = canvas.height - 1 - Math.floor((Math.round(b.y + b.h / 2) - r.top) * (canvas.height / r.height));
-    gl.readPixels(bx, by, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, out);
-    return Array.from(out);
-  });
+  return onCanvas(h, "px.readPx(gl, canvas, box.x + box.w / 2, box.y + box.h / 2)");
 }
 
 const dirOf = (): string => {
@@ -103,10 +77,14 @@ describe("a plain page", () => {
 });
 
 describe("record", () => {
+  /** Shows the top left of the page's view, half of it by width and height. */
+  const SMALL = { w: 320, h: 240 };
+
   it("writes 24 identical PNGs across two runs for the same range (same pixels every time)", async () => {
     const [a, b] = [dirOf(), dirOf()];
-    const first = await record({ root: ROOT, page: PAGE, scene: "tint", out: a, frames: 24 });
-    const second = await record({ root: ROOT, page: PAGE, scene: "tint", out: b, frames: 24 });
+    // A small window: whether two runs are the same does not depend on how many pixels they have.
+    const first = await record({ root: ROOT, page: PAGE, scene: "tint", out: a, frames: 24, size: SMALL });
+    const second = await record({ root: ROOT, page: PAGE, scene: "tint", out: b, frames: 24, size: SMALL });
     expect(first.frames).toBe(24);
     expect(second.frames).toBe(24);
     const [x, y] = [read(a), read(b)];
@@ -121,8 +99,8 @@ describe("record", () => {
   it("--handoff writes identical PNGs across two runs over the same range, on a view with grain (the frame index is seeded from the run's p)", async () => {
     const [a, b] = [dirOf(), dirOf()];
     const page = "test/pages/fixtures/faults/endpoint-identity.html?ok";
-    await record({ root: ROOT, page, handoff: "crossfade", out: a, frames: 6 });
-    await record({ root: ROOT, page, handoff: "crossfade", out: b, frames: 6 });
+    await record({ root: ROOT, page, handoff: "crossfade", out: a, frames: 6, size: SMALL });
+    await record({ root: ROOT, page, handoff: "crossfade", out: b, frames: 6, size: SMALL });
     const [x, y] = [read(a), read(b)];
     expect(x).toHaveLength(6);
     expect(y).toHaveLength(6);

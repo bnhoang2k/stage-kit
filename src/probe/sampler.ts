@@ -7,6 +7,34 @@ export const DROP_FACTOR = 1.5;
 /** How long hand mode samples, ms: 10 s of frames. */
 export const SAMPLE_MS = 10_000;
 
+/**
+ * The longest play mode goes on, ms: a page that never comes to rest stops here. Bar 02's take is 46 s of page time, and page time falls behind
+ * the wall once a frame takes over 50 ms (the page clock's MAX_DT), so this leaves room for a device that draws only 6 frames a second.
+ */
+export const PLAY_LONGEST_MS = 180_000;
+
+/**
+ * The longest views mode goes on, ms, so a walk that cannot end still posts a result. A beat and its default 3 s hold are about 5 s of page time, which
+ * takes three times as long where only 6 frames a second are drawn: this is room for some 120 of them on a fast device and 40 on such a one. A view left
+ * when it runs out is named in the result.
+ */
+export const WALK_LONGEST_MS = 600_000;
+
+/** How long views mode waits on a view the stage holds or parks before it walks the others first, s of page time: longer than another view's beat and its default 3 s hold. */
+export const HELD_FIRST_S = 5;
+
+/**
+ * How long it waits on such a view the second time, with every other view walked, s of page time. What another view held it for is over then, so this is
+ * for a hold the page ends by itself. A view held for good (by a rule of the page's, or a lower priority than a second heavy view) is named in the result.
+ */
+export const HELD_LONGEST_S = 15;
+
+/** How long a `scroll` beat and the page's scroll must stand still before the walk calls the beat over, s of page time: an eased scroll moves on every frame until it is there. */
+export const SCROLL_REST_S = 1;
+
+/** How long a page must rest before play mode calls the play over, s of page time: a shorter still moment is a pause inside it. */
+export const PLAY_REST_S = 1;
+
 /** The longest task a run may show, ms: no long task over 100 ms. The Long Tasks API reports from 50 ms, so the count filters. */
 export const LONG_TASK_MS = 100;
 
@@ -77,9 +105,10 @@ export function summarize(intervals: number[], ctx: Partial<ProbeContext> = {}, 
   };
 }
 
-/** The limits named in every written result. */
-export function limitsFor(source: LongTaskSource): string[] {
+/** The limits named in every written result; a play run's has one more. */
+export function limitsFor(source: LongTaskSource, play = false): string[] {
   const limits = ["frame intervals, not GPU time", "one device"];
+  if (play) limits.push("the wait for the first picture, its own frame with it, is in no frame time: firstPictureMs");
   if (source === "frame-gap") limits.push("long tasks counted as frame gaps over 100 ms: this browser has no Long Tasks API");
   return limits;
 }
@@ -92,10 +121,17 @@ export function rendererName(): string {
   return String(gl.getParameter(ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
 }
 
+/** Where a run's numbers end, when it is stopped later than that. */
+export type Mark = { frames: number; longTasks: number };
+
 export type Sampler = {
   start(): void;
-  /** The result, with the window heights read at start and at stop. */
-  stop(): ProbeResult & { heights: { start: Heights; end: Heights } };
+  /** The numbers so far. */
+  mark(): Mark;
+  /** The result, with the window heights read at start and at stop. With `upTo`, the frames after that mark are in no number. */
+  stop(upTo?: Mark): ProbeResult & { heights: { start: Heights; end: Heights } };
+  /** The last run's intervals, one per frame, ms to one decimal: the finer digits are the timer's noise, and they fill the file. */
+  frameMs(): number[];
   /** How this browser counts long tasks. */
   readonly longTaskSource: LongTaskSource;
 };
@@ -113,6 +149,10 @@ export function createSampler(env: () => { dpr: number; scale: number }): Sample
   let observer: PerformanceObserver | null = null;
   const hasObserver = typeof PerformanceObserver !== "undefined" && (PerformanceObserver.supportedEntryTypes ?? []).includes("longtask");
   const source: LongTaskSource = hasObserver ? "observer" : "frame-gap";
+
+  const takeLong = (): void => {
+    for (const e of observer?.takeRecords() ?? []) if (e.duration > LONG_TASK_MS) observed++;
+  };
 
   const tick = (now: number): void => {
     if (!running) return;
@@ -138,12 +178,21 @@ export function createSampler(env: () => { dpr: number; scale: number }): Sample
       }
       raf = requestAnimationFrame(tick); // motion-kit:not-motion
     },
-    stop() {
+    mark() {
+      takeLong();
+      return { frames: intervals.length, longTasks: observed };
+    },
+    stop(upTo) {
       running = false;
       cancelAnimationFrame(raf);
-      for (const e of observer?.takeRecords() ?? []) if (e.duration > LONG_TASK_MS) observed++;
+      takeLong();
       observer?.disconnect();
       observer = null;
+      if (upTo) {
+        intervals = intervals.slice(0, upTo.frames);
+        scrolls = scrolls.slice(0, upTo.frames + 1);
+        observed = upTo.longTasks;
+      }
       const e = env();
       const heights = { start: startHeights ?? readHeights(), end: readHeights() };
       const r = summarize(intervals, {
@@ -157,6 +206,7 @@ export function createSampler(env: () => { dpr: number; scale: number }): Sample
       }, scrolls);
       return { ...r, heights };
     },
+    frameMs: () => intervals.map((d) => Math.round(d * 10) / 10),
     get longTaskSource() {
       return source;
     },

@@ -15,8 +15,6 @@ export type Surface = {
   file?: string;
   /** How many metres one picture covers. The models carry texture coordinates in metres. */
   metres?: number;
-  /** A candidate set from paint-kit, shown only when the address carries `?try=<name>`. */
-  paintKit?: { file: string; metres: number };
   tint?: number;
   bumps?: number;
   rough?: number;
@@ -48,10 +46,6 @@ export const SCANS = {
 export const SCAN_ANISO = 2;
 /** The town's scale: 1 unit is about 5 m (houses.ts). */
 export const TOWN_UNITS_PER_METRE = 0.2;
-/** Every scan file a surface reads, as `scan/<file>`, in a fixed order; [] when it reads none. */
-export function scanNames(s: Surface): string[] {
-  return (s.code?.scans ?? []).flatMap((set) => Object.values(SCANS[set].files).map((f) => "scan/" + f));
-}
 
 /** The share of the town's windows lit at night. The sill under a lit window catches its light (the same key, coded.ts). */
 export const TOWN_LIT = 0.28;
@@ -96,9 +90,9 @@ export const SURFACES: Record<string, Surface> = {
   Cord: { maker: "plain", tint: 0x18181a, rough: 0.7 },
   Glass: { maker: "plain", tint: 0x0b1324, rough: 0.06 },
   // The town, made in code. Its houses' walls darken down the gaps between them (`canyon`).
-  Slate: { maker: "code", code: { kind: "slate", town: true } },
-  // `rain`: wet slate by slate (coded.ts SLATE_RAIN), on the take's clock (take.ts RAIN_CLOCK).
-  SlateWet: { maker: "code", code: { kind: "slate", town: true, wet: 0.85, rain: true } },
+  Slate: { maker: "code", code: { kind: "slate" } },
+  // `rain`: wet slate by slate (coded.ts RAIN), on the take's clock (take.ts RAIN_CLOCK), `wet` how soaked.
+  SlateWet: { maker: "code", code: { kind: "slate", wet: 0.85, rain: true } },
   // The town's walls: brick, coursed sandstone, rubble or harl, each from a scan (SCANS); the landing's chimney is brick.
   Wall: { maker: "code", code: { kind: "wall", canyon: true, lit: TOWN_LIT, scans: ["brick", "ashlar", "rubble", "harl"], family: NIGHT_FAMILY } },
   WallWet: { maker: "code", code: { kind: "wall", wet: 0.35, canyon: true, scans: ["brick", "ashlar", "rubble", "harl"] } },
@@ -116,12 +110,9 @@ export const SURFACES: Record<string, Surface> = {
   // The town's windows: at night about one in four rooms is lit; at dawn none yet.
   Window: { maker: "code", code: { kind: "window", lit: TOWN_LIT } },
   WindowDawn: { maker: "code", code: { kind: "window", lit: 0 } },
-  // The lane, its gutter and the culvert (change C and D).
-  // The lane's floor and end wall read the lane's fronts (`lane`, coded.ts LANE); the closes' ground (Yard) the town's feet.
-  // `rain` (coded.ts RAIN) wets them stone by stone (water in the joints, puddles, run-off, rings), `wet` how soaked.
-  CobbleWet: { maker: "code", code: { kind: "cobble", wet: 0.9, lane: true, rain: true } },
-  StoneWet: { maker: "code", code: { kind: "stone", wet: 0.8, lane: true, rain: true } },
-  Yard: { maker: "code", code: { kind: "cobble", wet: 0.6, lane: true, yard: true, rain: true } },
+  // The closes' ground, wetted sett by sett (water in the joints, puddles, rings). The lane's own ground is the kit's (kitlane.ts).
+  Yard: { maker: "code", code: { kind: "yard", wet: 0.6, rain: true } },
+  // The culvert past the kit barrel's back (change C and D).
   Pipe: { maker: "code", code: { kind: "pipe" } },
   // One water from the lane to the sea (coded.ts aqShade): the town's strip down the culvert, and the brook.
   GutterWater: { maker: "code", code: { kind: "water", town: true } },
@@ -129,14 +120,8 @@ export const SURFACES: Record<string, Surface> = {
   BrookWater: { maker: "code", code: { kind: "water" } },
   // The brook's held water, for the take after 31.8 s only, when it is seen from the sea (coast.ts BROOK_HELD).
   BrookWaterHeld: { maker: "code", code: { kind: "brook1c", tint: 0x9fb8a0 } },
-  Meadow: { maker: "code", code: { kind: "meadow" } },
-  Bark: { maker: "code", code: { kind: "bark" } },
-  Leaves: { maker: "code", code: { kind: "leaves" } },
   Sea: { maker: "code", code: { kind: "sea" } },
   // `scale`: the town's patterns are sized for 1 unit = 5 m; here 1 unit is 0.43 m, so they are drawn larger.
-  Stone: { maker: "code", code: { kind: "stone", scale: 0.2 } },
-  CottageWall: { maker: "code", code: { kind: "stone", scale: 0.15 } },
-  CottageSlate: { maker: "code", code: { kind: "slate", scale: 0.09 } },
   DoorPaint: { maker: "code", code: { kind: "paint", scale: 0.15 } },
   Boards: { maker: "code", code: { kind: "boards" } },
   Limewash: { maker: "code", code: { kind: "limewash" } },
@@ -166,12 +151,11 @@ export const PROP_PICTURES: Partial<Record<string, keyof typeof PROPS>> = { Weed
 export const PAPER = { maker: "paint-kit", front: "letter_written", back: "letter_blank" } as const;
 
 /**
- * The kit proof's lane end (?look=kit only; scene/kitlane.ts): what fills each material slot of the model-kit scene
- * (models/lane, its bake's lane.glb). A slot name loses the bake's `.001` suffix first (kitSlot). Loaded only under that look, so
- * the take without it fetches none of these pictures.
+ * The kit lane (scene/kitlane.ts): what fills each material slot of the model-kit scene (models/lane, its bake's lane.glb). A slot name
+ * loses the bake's `.001` suffix first (kitSlot).
  * - `paint-kit`: a picture set from paint-kit (swatches setts, ashlar, flags and brick on the lane-swatches branch), on the model's
  *   metre UV set (UV 0), one picture covering `metres`. `height`: the set's height picture (`<file>_height.png`), its grey byte g
- *   being min + (max - min) * g / 255 metres (the sidecar's range): where water stands first.
+ *   being min + (max - min) * g / 255 metres (the sidecar's range): where water stands first. The ground sets only; a wall holds no water.
  * - `grain`: a set used for its fine grain only, its colour scaled so its mean is the model's own colour (`mean`: the set's measured
  *   linear mean). Dressed stone and the granite setts and kerbs have no jointless swatch yet (a gap, reported): they borrow the
  *   plaster's grain.
@@ -186,8 +170,8 @@ const TRIM_MEAN = [0.7926, 0.7443, 0.6582] as const;
 export const KIT_SURFACES: Record<string, KitSurface> = {
   Setts: { maker: "paint-kit", file: "setts", metres: 1.8, height: { min: -0.0199814, max: 0.0083908 }, ground: true },
   Flags: { maker: "paint-kit", file: "flags", metres: 3, height: { min: -0.0146484, max: 0.0049725 }, ground: true },
-  Ashlar: { maker: "paint-kit", file: "ashlar", metres: 2.7, height: { min: -0.0080183, max: 0.0025208 } },
-  Brick: { maker: "paint-kit", file: "brick", metres: 1.78125, height: { min: -0.006924, max: 0.003124 } },
+  Ashlar: { maker: "paint-kit", file: "ashlar", metres: 2.7 },
+  Brick: { maker: "paint-kit", file: "brick", metres: 1.78125 },
   Dressed: { maker: "grain", file: "plaster", metres: 1.5, mean: PLASTER_MEAN },
   Granite: { maker: "grain", file: "plaster", metres: 0.9, mean: PLASTER_MEAN },
   TrimPaint: { maker: "grain", file: "trim_paint", metres: 0.5, mean: TRIM_MEAN },
@@ -200,8 +184,8 @@ export const KIT_SURFACES: Record<string, KitSurface> = {
   Plate: { maker: "plain" },
 };
 /**
- * The kit coast (?look=kit-sun only; scene/kitcoast.ts): what fills each material slot of model-kit's coast packs (models/coast:
- * coast_cottage, coast_bank). Loaded only under that look. No bake: every slot is lit live by the coast's sun, so no height picture is
+ * The kit coast (scene/kitcoast.ts): what fills each material slot of model-kit's coast packs (models/coast:
+ * coast_cottage, coast_bank). No bake: every slot is lit live by the coast's sun, so no height picture is
  * read (the coast is dry). `rubble`, `slate` and `stone` are paint-kit's swatches, their metres from each sidecar; `flags` is the lane's. `ground`: the coast's ground scan (COAST_GROUND), on world x and z.
  */
 /** `ground` with `own`: the scan's grain and relief at the model's own colour (its colour over the scan's mean, as `grain` does). */
@@ -261,29 +245,21 @@ export function pictureNames(s: Surface): PictureNames | null {
   return null;
 }
 
-/** The three picture files of a letter face. The sidecar says `color: "png"` when paint-kit wrote the colour picture as PNG (a sheet that does not repeat and holds text). */
+/** The three picture files of a letter face. The sidecar says `color: "png"` when paint-kit wrote the colour picture as PNG (a sheet that does not repeat and holds text).
+ * Both faces read the front's relief: they are two sides of one sheet, and paint-kit made the same picture for each. */
 export function paperNames(name: string, sidecar: { color?: string }): PictureNames {
-  return { color: name + "_color." + (sidecar.color === "png" ? "png" : "jpg"), normal: name + "_normal.png", rough: name + "_rough.png" };
+  return { color: name + "_color." + (sidecar.color === "png" ? "png" : "jpg"), normal: PAPER.front + "_normal.png", rough: name + "_rough.png" };
 }
 
-/** `?try=a,b` swaps each named surface to its paint-kit set. An empty query changes nothing. */
-export function withTry(surfaces: Record<string, Surface>, query: string): Record<string, Surface> {
-  const names = new URLSearchParams(query).get("try")?.split(",").filter(Boolean) ?? [];
-  const out = { ...surfaces };
-  for (const name of names) {
-    const entry = surfaces[name];
-    if (!entry) throw new Error("bar 02: no surface named " + name);
-    if (!entry.paintKit) throw new Error("bar 02: " + name + " has no paint-kit set to try");
-    const { code: _code, ...rest } = entry;
-    out[name] = { ...rest, maker: "paint-kit", file: entry.paintKit.file, metres: entry.paintKit.metres };
-  }
-  return out;
-}
-
-/** Loads every picture once and makes one material for each surface name. */
-export async function loadSurfaces(THREE: typeof T): Promise<Pictures> {
+/** Loads a picture of `surfaces/`: `colour` for an sRGB one. */
+export type LoadPicture = (f: string, colour: boolean) => Promise<T.Texture>;
+/**
+ * The page's one loader for `surfaces/`: the town, the kit lane and the kit coast share some pictures, and each file is fetched, decoded and sent to
+ * the card once. A picture repeats; a material that needs another repeat takes a clone, which shares the pixels.
+ */
+export function pictureLoader(THREE: typeof T): LoadPicture {
   const loader = new THREE.TextureLoader();
-  const surfaces = withTry(SURFACES, location.search);
+  const asked = new Map<string, Promise<T.Texture>>();
   const load = async (f: string, colour: boolean): Promise<T.Texture> => {
     const t = await loader.loadAsync(url(f)).catch(() => {
       throw new Error("bar 02: the picture did not load: " + f);
@@ -293,10 +269,22 @@ export async function loadSurfaces(THREE: typeof T): Promise<Pictures> {
     if (colour) t.colorSpace = THREE.SRGBColorSpace;
     return t;
   };
-  // One set per picture-name triple, so a surface swapped by `?try=` never shares a set with its old self.
+  return (f, colour) => {
+    const p = asked.get(f) ?? load(f, colour);
+    asked.set(f, p);
+    return p;
+  };
+}
+
+/** The first desk's surfaces. The realistic look paints that desk in code (take.ts dressRoom), so its page leaves their pictures out. */
+const FIRST_DESK: readonly string[] = ["DeskTop", "DeskFrame"];
+
+/** Makes one material for each surface name, with its pictures. `real`: the realistic look, which draws no FIRST_DESK. */
+export async function loadSurfaces(THREE: typeof T, load: LoadPicture, real: boolean): Promise<Pictures> {
+  const loader = new THREE.TextureLoader();
   const triples = new Map<string, PictureNames>();
-  for (const s of Object.values(surfaces)) {
-    const n = pictureNames(s);
+  for (const [name, s] of Object.entries(SURFACES)) {
+    const n = real && FIRST_DESK.includes(name) ? null : pictureNames(s);
     if (n) triples.set(n.color, n);
   }
   const sets = new Map(await Promise.all([...triples].map(async ([k, n]) => [k, await Promise.all([load(n.color, true), load(n.normal, false), load(n.rough, false)])] as const)));
@@ -311,7 +299,7 @@ export async function loadSurfaces(THREE: typeof T): Promise<Pictures> {
   };
   const [front, back] = await Promise.all([loadFace(PAPER.front), loadFace(PAPER.back)]);
   // The scans, each loaded once, before the first frame (this runs under the page's pending load). A colour file is sRGB.
-  const scanSets = [...new Set(Object.values(surfaces).flatMap((s) => s.code?.scans ?? []))];
+  const scanSets = [...new Set(Object.values(SURFACES).flatMap((s) => s.code?.scans ?? []))];
   const scan: ScanInput = Object.fromEntries(
     await Promise.all(
       scanSets.map(async (set) => {
@@ -337,7 +325,7 @@ export async function loadSurfaces(THREE: typeof T): Promise<Pictures> {
       }),
     ),
   );
-  for (const [name, s] of Object.entries(surfaces)) {
+  for (const [name, s] of Object.entries(SURFACES)) {
     if (s.prop) {
       const p = propMaterial(THREE, s.prop);
       const pic = PROP_PICTURES[name];

@@ -45,7 +45,9 @@ export type RecordOpts = {
   frames?: number;
 };
 
-export type Recorded = { frames: number; dir: string; clip: string | null };
+/** The clip, or why there is none. `failed`: ffmpeg was there and did not make it. */
+export type Clip = { clip: string } | { clip: null; noClip: string; failed: boolean };
+export type Recorded = { frames: number; dir: string } & Clip;
 
 type Sheet = { beats: Beat[] };
 
@@ -57,15 +59,11 @@ export function beatSeconds(b: Beat): number {
   return (b.delay ?? 0) + dur + Math.min(HOLD_SECONDS, b.hold ?? HOLD_SECONDS);
 }
 
-function ffmpegOnPath(): boolean {
-  return spawnSync("ffmpeg", ["-version"], { stdio: "ignore" }).status === 0;
-}
-
 const name = (n: number): string => String(n).padStart(5, "0") + ".png";
 
 /**
  * Steps a scene or a hand-off frame by frame under `?headless&stage-test` and writes numbered PNGs into `opts.out`, then `clip.mp4` when `ffmpeg`
- * is on the PATH. A scene is recorded in its own page, alone in the window (`?scene=<id>`), through `__stage.seekScene`. A hand-off is recorded
+ * is on the PATH (`encodeClip`). A scene is recorded in its own page, alone in the window (`?scene=<id>`), through `__stage.seekScene`. A hand-off is recorded
  * where it lives: its view is scrolled to the middle of the window and each frame is the view's box, with the progress pinned by `__stage.handoff`.
  */
 export async function record(opts: RecordOpts): Promise<Recorded> {
@@ -131,12 +129,18 @@ export async function record(opts: RecordOpts): Promise<Recorded> {
     await closeBrowser();
     await server.close();
   }
-  let clip: string | null = null;
-  if (count > 0 && ffmpegOnPath()) {
-    clip = path.join(dir, "clip.mp4");
-    // yuv420p needs even sides: pad an odd one by a pixel.
-    const run = spawnSync("ffmpeg", ["-y", "-loglevel", "error", "-framerate", String(fps), "-i", path.join(dir, "%05d.png"), "-vf", "pad=ceil(iw/2)*2:ceil(ih/2)*2", ...FFMPEG_ARGS, clip], { stdio: "inherit" });
-    if (run.status !== 0) clip = null;
-  }
-  return { frames: count, dir, clip };
+  return { frames: count, dir, ...encodeClip(dir, fps, count) };
+}
+
+/** Encodes the `frames` numbered PNGs in `dir` into `clip.mp4`. A clip that failed is removed. */
+export function encodeClip(dir: string, fps: number, frames: number): Clip {
+  if (frames === 0) return { clip: null, noClip: "no frame was recorded", failed: false };
+  const clip = path.join(dir, "clip.mp4");
+  // yuv420p needs even sides: pad an odd one by a pixel.
+  const run = spawnSync("ffmpeg", ["-y", "-loglevel", "error", "-framerate", String(fps), "-i", path.join(dir, "%05d.png"), "-vf", "pad=ceil(iw/2)*2:ceil(ih/2)*2", ...FFMPEG_ARGS, clip], { stdio: "inherit" });
+  if (run.status === 0) return { clip };
+  rmSync(clip, { force: true });
+  if ((run.error as NodeJS.ErrnoException | undefined)?.code === "ENOENT") return { clip: null, noClip: "ffmpeg is not on the PATH", failed: false };
+  const why = run.error ? `did not run: ${run.error.message}` : run.status === null ? `was stopped by ${run.signal}` : `failed with status ${run.status}`;
+  return { clip: null, noClip: `ffmpeg ${why}`, failed: true };
 }

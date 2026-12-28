@@ -131,6 +131,11 @@ describe("parseCueSheet", () => {
       expect(failure(sheet).id).toBe("lift");
     }
   });
+  it("a sheet with no beats throws naming the scene: no clock can run it", () => {
+    const e = failure({ scene: "prepare", beats: [] });
+    expect(e.id).toBe("prepare");
+    expect(e.message).toContain("at least one beat");
+  });
   it("an unknown drive throws naming the beat", () => {
     const sheet = clone(specSheet) as { beats: Record<string, unknown>[] };
     sheet.beats[0]!["drive"] = "magic";

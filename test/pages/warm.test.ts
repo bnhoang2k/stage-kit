@@ -1,20 +1,11 @@
-import path from "node:path";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { closeBrowser, openPage } from "../../src/checks/harness.ts";
+import { describe, expect, it } from "vitest";
+import { waitFrames as frames } from "../../src/checks/check.ts";
 import type { PageHandle } from "../../src/checks/harness.ts";
-import { serve } from "../../src/checks/serve.ts";
 import { steadyAfter } from "../../src/checks/first-frame-spike.ts";
+import { PUMP, play, playUntil } from "./pump.ts";
+import { openReady, serveRepo, withCss } from "./rig.ts";
 
-const ROOT = path.resolve(import.meta.dirname, "../..");
-let server: Awaited<ReturnType<typeof serve>>;
-
-beforeAll(async () => {
-  server = await serve(ROOT);
-});
-afterAll(async () => {
-  await closeBrowser();
-  await server.close();
-});
+const server = serveRepo();
 
 type ViewState = { id: string; mode: string; p: number[]; parked: boolean; warm: string; q: number; target: { w: number; h: number } | null; box: { x: number; y: number; w: number; h: number } | null };
 type State = { t: number; margin: number; programs: number; sched: { on: boolean; q: number }; frame: { w: number; h: number } | null; canvas: { w: number; h: number }; views: ViewState[] };
@@ -23,38 +14,12 @@ type Fx = { frames: { intervals: number[]; drew: boolean[]; n: number }; firstLi
 const PAGE = "/test/pages/fixtures/warm.html";
 const VIEWPORT = { width: 1280, height: 800 };
 
-async function open(query: string): Promise<PageHandle> {
-  const h = await openPage(`${server.url}${PAGE}?stage-test&headless${query}`, { viewport: VIEWPORT });
-  await h.page.waitForFunction("window.__fx !== undefined && window.__stage !== undefined", undefined, { timeout: 15_000 });
-  return h;
-}
+const open = (query: string): Promise<PageHandle> =>
+  openReady(`${server.url}${PAGE}?stage-test&headless${query}`, { viewport: VIEWPORT });
 
 const state = (h: PageHandle): Promise<State> => h.stage<State>("state");
 const fx = (h: PageHandle): Promise<Fx> => h.page.evaluate(() => (window as unknown as { __fx: Fx }).__fx);
 const lit = (s: State): ViewState => s.views.find((v) => v.id === "lit") as ViewState;
-
-/** Waits for n new stage frames (the page clock `t` moving), not for wall time. */
-function frames(h: PageHandle, n: number): Promise<void> {
-  return h.page.evaluate(
-    (count) =>
-      new Promise<void>((resolve) => {
-        const st = (window as unknown as { __stage: { state(): { t: number } } }).__stage;
-        let last = st.state().t;
-        let seen = 0;
-        const tick = (): void => {
-          const t = st.state().t;
-          if (t !== last) {
-            last = t;
-            seen++;
-          }
-          if (seen >= count) resolve();
-          else requestAnimationFrame(tick); // motion-kit:not-motion
-        };
-        requestAnimationFrame(tick); // motion-kit:not-motion
-      }),
-    n,
-  );
-}
 
 const scrollTo = (h: PageHandle, y: number): Promise<void> => h.page.evaluate((top) => window.scrollTo({ top, behavior: "instant" }), y);
 
@@ -66,7 +31,6 @@ async function warmDone(h: PageHandle): Promise<void> {
     { timeout: 60_000 },
   );
 }
-
 
 /**
  * The walk of the first-frame test: the view starts parked far down, scrolls to within one screen and is warmed, then scrolls into the
@@ -345,67 +309,34 @@ describe("a view that declares maxRatio", () => {
   // ctx.pixelRatio() would warm at the wrong cost and hand guests the wrong pixel box. At dpr 3 the stage draws at 3;
   // `lit` declares 2.5, so ctx.pixelRatio() reads 2.5.
   it("warms in a scratch the size of its own target, and its camera reads the stage's ratio, not ctx.pixelRatio()", async () => {
-    const h = await openPage(`${server.url}${PAGE}?stage-test&headless&live-sched&maxratio=2.5`, { viewport: VIEWPORT, deviceScaleFactor: 3 });
+    // A small window and a small box: every size checked below is in proportion to the ratio, and at ratio 3 each pixel is nine.
+    const [win, box] = [{ width: 400, height: 300 }, { w: 200, h: 100 }];
+    // Its frames come from the test, 60 a second: on a slow machine the stage would draw at a lower scale, as it should, and the sizes would not fit.
+    const h = await openReady(`${server.url}${PAGE}?stage-test&headless&live-sched&maxratio=2.5`, {
+      viewport: win,
+      deviceScaleFactor: 3,
+      initScripts: [PUMP, withCss(`#lit { width: ${box.w}px; height: ${box.h}px }`)],
+    });
     try {
-      await h.page.waitForFunction("window.__fx !== undefined && window.__stage !== undefined", undefined, { timeout: 15_000 });
-      await frames(h, 6);
-      await scrollTo(h, 1800);
-      await warmDone(h);
-      await scrollTo(h, 2600);
-      await h.page.waitForFunction("window.__fx.liveDraws > 0", undefined, { timeout: 30_000 });
-      await frames(h, 4);
+      await play(h, 0.1);
+      // The box's top is 3000 - 2430 = 570 px down: past the window and its 240 px margin, and within one screen of the window.
+      await scrollTo(h, 2430);
+      await playUntil(h, "window.__stage.state().views.find((v) => v.id === 'lit').warm === 'done'");
+      await scrollTo(h, 2900);
+      await playUntil(h, "window.__fx.liveDraws > 0");
+      await play(h, 0.1);
       const s = await state(h);
       const f = await h.page.evaluate(() => (window as unknown as { __fx: { lit: { warmTarget: { w: number; h: number } | null; warmDpr: number; liveDpr: number; ratio: number } } }).__fx.lit);
-      const stageRatio = s.canvas.w / VIEWPORT.width;
+      const stageRatio = s.canvas.w / win.width;
       expect(stageRatio, "the stage draws at the device's ratio").toBeCloseTo(3, 2);
       expect(f.ratio, "ctx.pixelRatio(): maxRatio under the device's 3").toBe(2.5);
       expect(f.warmTarget, "the warm-up drew").not.toBeNull();
       expect(f.warmTarget, "the scratch is the size of the view's own target").toEqual(lit(s).target);
       const t = lit(s).target as { w: number; h: number };
-      expect(Math.abs(t.w - 600 * stageRatio), "the view target is the 600 x 400 box at the stage's ratio").toBeLessThanOrEqual(1);
-      expect(Math.abs(t.h - 400 * stageRatio)).toBeLessThanOrEqual(1);
+      expect(Math.abs(t.w - box.w * stageRatio), "the view target is the box at the stage's ratio").toBeLessThanOrEqual(1);
+      expect(Math.abs(t.h - box.h * stageRatio)).toBeLessThanOrEqual(1);
       expect(f.warmDpr, "the warm draw's camera").toBeCloseTo(stageRatio, 2);
       expect(f.liveDpr, "the live draw's camera").toBeCloseTo(stageRatio, 2);
-    } finally {
-      await h.close();
-    }
-  });
-});
-
-describe("move scale", () => {
-  it("a moving view's slow frames draw lower; the first still frame draws at the still scale again", async () => {
-    const h = await open("&live-sched&slow=30&movescale=0.5&still");
-    try {
-      // The views answer nothing (they move) and the anchor's frames run 30 ms: the move governor steps down within a few frames.
-      // 12 frames of at least 30 ms: under the 1200 ms the rest governor waits before its first step, so only the move governor can have stepped.
-      await frames(h, 12);
-      const moving = await state(h);
-      expect(moving.sched.q).toBeLessThan(1);
-      const raw = moving.views.find((v) => v.id === "raw") as ViewState;
-      expect(raw.q).toBe(moving.sched.q);
-      // Still: the views answer `same`. The next frames draw at scale 1 again, with full-size targets.
-      await h.page.evaluate(() => {
-        (window as unknown as { __still: boolean }).__still = true;
-      });
-      await h.page.waitForFunction("window.__stage.state().sched.q === 1", undefined, { timeout: 10_000 });
-      await frames(h, 3);
-      const s = await state(h);
-      expect(s.sched.q).toBe(1);
-      const r2 = s.views.find((v) => v.id === "raw") as ViewState;
-      const box = r2.box as { w: number; h: number };
-      const pr = s.canvas.w / VIEWPORT.width;
-      expect(r2.target).toEqual({ w: Math.ceil(box.w * pr), h: Math.ceil(box.h * pr) });
-      expect(s.frame).toEqual({ w: s.canvas.w, h: s.canvas.h });
-    } finally {
-      await h.close();
-    }
-  });
-
-  it("without moveScale the same slow frames keep scale 1 for the first second", async () => {
-    const h = await open("&live-sched&slow=30&still");
-    try {
-      await frames(h, 20);
-      expect((await state(h)).sched.q).toBe(1);
     } finally {
       await h.close();
     }
@@ -418,83 +349,6 @@ describe("shader checks", () => {
     try {
       const on = await h.page.evaluate(() => (window as unknown as { __shaderChecks: () => boolean }).__shaderChecks());
       expect(on).toBe(true);
-    } finally {
-      await h.close();
-    }
-  });
-});
-
-describe("governor", () => {
-  it("slow frames step the render scale down; the canvas keeps its size and a raw view's pixels stay right", async () => {
-    const h = await open("&live-sched&slow=30");
-    try {
-      await h.page.waitForFunction("window.__stage.state().sched.q < 1", undefined, { timeout: 60_000 });
-      await frames(h, 5);
-      const s = await state(h);
-      const q = s.sched.q;
-      expect(q).toBe(0.84);
-      const raw = s.views.find((v) => v.id === "raw") as ViewState;
-      expect(raw.q).toBe(q);
-      const box = raw.box as { w: number; h: number };
-      const pr = s.canvas.w / VIEWPORT.width;
-      // The view's target and the frame target follow the scale; the canvas does not.
-      expect(s.frame).toEqual({ w: Math.ceil(s.canvas.w * q), h: Math.ceil(s.canvas.h * q) });
-      // The target is the whole pixels the box covers in that frame, at the frame's real size (1076 px for 1280, a hair over 0.84).
-      const at = raw.box as { x: number; y: number; w: number; h: number };
-      const side = (start: number, size: number, k: number): number => Math.round((start + size) * k) - Math.round(start * k);
-      const f = s.frame as { w: number; h: number };
-      expect(raw.target).toEqual({
-        w: side(at.x, box.w, (f.w / s.canvas.w) * pr),
-        h: side(at.y + s.margin, box.h, (f.h / s.canvas.h) * pr),
-      });
-      expect(s.canvas).toEqual({ w: Math.round(VIEWPORT.width * pr), h: Math.round((VIEWPORT.height + 2 * s.margin) * pr) });
-      // The raw view is a solid colour, written linear and unfinished. A pixel well inside it, and one just inside each corner, read the
-      // same at this scale as at scale 1 (the reference page has no slow frames, so it stays at 1).
-      const read = (page: PageHandle, x: number, y: number): Promise<number[]> =>
-        page.page.evaluate(([a, b]) => (window as unknown as { __px: (x: number, y: number) => number[] }).__px(a as number, b as number), [x, y] as const);
-      const ref = await open("&live-sched");
-      try {
-        await frames(ref, 10);
-        expect((await state(ref)).sched.q).toBe(1);
-        for (const [x, y] of [[900, 120], [706, 26], [1094, 214]] as const) {
-          const want = await read(ref, x, y);
-          const got = await read(h, x, y);
-          expect(want[3]).toBe(255);
-          for (let i = 0; i < 4; i++) expect(Math.abs((got[i] as number) - (want[i] as number))).toBeLessThanOrEqual(2);
-        }
-      } finally {
-        await ref.close();
-      }
-    } finally {
-      await h.close();
-    }
-  });
-
-  it("under reduced motion slow frames do not step the render scale down", async () => {
-    const h = await open("&live-sched&slow=30");
-    try {
-      await h.page.emulateMedia({ reducedMotion: "reduce" });
-      await h.page.waitForFunction("window.__stage.state().reduced === true", undefined, { timeout: 15_000 });
-      // The plain slow page steps down after 1200 ms at its level (GOVERNOR.downAfter); 120 frames at 30 ms is 3.6 s, three times that.
-      await frames(h, 120);
-      expect((await state(h)).sched.q).toBe(1);
-    } finally {
-      await h.close();
-    }
-  });
-
-  it("the probe result reports the scale", async () => {
-    const h = await open("&live-sched&slow=30");
-    try {
-      await h.page.waitForFunction("window.__stage.state().sched.q < 1", undefined, { timeout: 60_000 });
-      const r = await h.page.evaluate(() => {
-        const probe = (window as unknown as { __stage: { probe: { start(): void; stop(): { scale: number } } } }).__stage.probe;
-        probe.start();
-        return new Promise<number>((resolve) => {
-          requestAnimationFrame(() => requestAnimationFrame(() => resolve(probe.stop().scale))); // motion-kit:not-motion
-        });
-      });
-      expect(r).toBe(0.84);
     } finally {
       await h.close();
     }

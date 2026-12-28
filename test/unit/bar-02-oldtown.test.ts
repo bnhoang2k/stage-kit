@@ -61,7 +61,7 @@ describe("the old town (?look=real)", () => {
 
   it("stays clear of the camera, and of the letter until it lands", () => {
     const pic = (): object => ({ color: new THREE.Texture(), normal: new THREE.Texture(), rough: new THREE.Texture() });
-    const s = new Set3(THREE as never, 0, [0, 0, 1], undefined, { front: pic(), back: pic() } as never);
+    const s = new Set3(THREE as never, 0, [0, 0, 1], { front: pic(), back: pic() } as never);
     s.real = true;
     const eye: THREE.Vector3[] = [];
     const paper: THREE.Vector3[] = [];

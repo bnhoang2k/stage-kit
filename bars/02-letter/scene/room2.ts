@@ -92,7 +92,7 @@ function codeDesk(THREE: typeof T, pics: Pictures, kit: Kit): { g: T.Group; bulb
 
 /** real: `?look=real`: the same desk and lamp in a room someone lives in (dress). */
 export function makeRoom2(THREE: typeof T, pics: Pictures, kit: Kit, real = false): { s: Set3; at(t: number): void } {
-  const s = new Set3(THREE, 0x05070b, real ? [0x44567e, 0x4a2c18, 0.24] : [0x2a3350, 0x120a06, 0.3], undefined, pics.paper, real);
+  const s = new Set3(THREE, 0x05070b, real ? [0x44567e, 0x4a2c18, 0.24] : [0x2a3350, 0x120a06, 0.3], pics.paper, real);
   const x0 = HOUSE.x0 + 0.4;
   const x1 = HOUSE.x1 - 0.4;
   const zf = HOUSE.z0 + 0.4; // the front wall's inner face
@@ -219,8 +219,11 @@ function dress(THREE: typeof T, s: Set3, desk: ReturnType<typeof codeDesk>, l: {
   const leg = wood(THREE, "desk2y", { grain: "y", board: 0, dark, light: [0.17, 0.103, 0.054], wear: 0.7, gloss: 0.5 }, at);
   const floor = wood(THREE, "floor2", { grain: "z", board: 0.135, length: 2.1, dark: [0.05, 0.028, 0.015], light: [0.185, 0.112, 0.06], wear: 1, gloss: 0.54 }, [DOOR.x, SILL, DOOR.z]);
   const lime = wall(THREE, "room2", [0.4, 0.33, 0.24], { min: [x0, SILL, DOOR.z], max: [x1, SILL + 7, zb] }, 0.62);
+  // The crew sees the door from inside: tarred planks, not one pale sheet.
+  const planks = wood(THREE, "door2", { grain: "y", board: 0.17, dark: [0.035, 0.022, 0.013], light: [0.13, 0.082, 0.046], wear: 0.8, gloss: 0.5 }, [DOOR.x, SILL, DOOR.z]);
   s.scene.traverse((o) => {
     const m = o as T.Mesh;
+    if (m.isMesh && Array.isArray(m.material) && m.material[4]?.name === "DoorPaint") m.material = m.material.map((q, i) => (i === 4 ? planks : q));
     if (!m.isMesh || Array.isArray(m.material)) return;
     const name = m.material.name;
     if (m.material === l.night) m.material = outside(THREE);

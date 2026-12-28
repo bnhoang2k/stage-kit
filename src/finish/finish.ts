@@ -1,15 +1,16 @@
 import * as THREE from "three";
-import type { Box, Cutout, Finish, Grade, GrainDepth } from "../types.js";
-import { BOX_VERT, createQuad } from "../stage/composite.js";
+import type { Cutout, Finish, Grade, GrainDepth } from "../types.js";
+import { BOX_VERT, createQuad, intersect } from "../stage/composite.js";
 import { TENT_GLSL, createBloom, levelWeights } from "./bloom.js";
 import type { BloomView } from "./bloom.js";
 import { GRAIN_GLSL, LUMA_GLSL } from "./grain.js";
+import { LIGHT_GLSL } from "./light.js";
 import { PLAIN_GRADE } from "./stock.js";
 import { TONE_GLSL, TONE_ID } from "./tone.js";
 
 /**
  * Steps 2 to 4 of the finishing pass, per view over the part of its box on screen. The frame holds premultiplied
- * linear light; this un-premultiplies, adds the bloom, applies exposure and the tone curve, encodes to sRGB, then
+ * linear light; this un-premultiplies, adds the bloom, applies exposure, the grade's `light` step and the tone curve, encodes to sRGB, then
  * grades (contrast, saturation, lift and gain, vignette) and premultiplies again (as three's OutputPass does). Grain, dither and the white snap come last, on the stored value.
  *
  * The encode sits right after the tone curve, not after grain: grain takes its luma after the sRGB encode,
@@ -25,6 +26,8 @@ const FILM_FRAG = /* glsl */ `
   uniform float uBloomGain; // strength over the view's total level weight; 0 for no bloom
   uniform vec4 uView;       // the view's whole box, CSS px, for the vignette
   uniform float uExposure;
+  uniform float uLightOn;   // 0 at the light defaults, so those pixels skip the step and cannot move
+  uniform vec3 uLight;      // contrast, saturation, split
   uniform int uTone;
   uniform float uContrast;
   uniform float uSaturation;
@@ -41,6 +44,7 @@ const FILM_FRAG = /* glsl */ `
   uniform vec3 uDepthGrain;
   uniform vec2 uDepthTexel;
   ${LUMA_GLSL}
+  ${LIGHT_GLSL}
   ${TONE_GLSL}
   ${TENT_GLSL}
   ${GRAIN_GLSL}
@@ -56,7 +60,9 @@ const FILM_FRAG = /* glsl */ `
     float a = clamp(f.a, 0.0, 1.0);
     vec3 c = a > 0.0 ? f.rgb / a : vec3(0.0);
     if (uBloomGain > 0.0) c += uBloomGain * skTent9(uBloom, uv, uBloomTexel);
-    c = skTone(c * uExposure, uTone);
+    c *= uExposure;
+    if (uLightOn > 0.5) c = skLight(c, uLight);
+    c = skTone(c, uTone);
     c = skEncodeSRGB(c);
     c = (c - 0.5) * uContrast + 0.5;
     c = mix(vec3(dot(c, SK_LUMA)), c, uSaturation);
@@ -105,14 +111,6 @@ export type FinishPass = {
   dispose(): void;
 };
 
-function intersect(a: Box, b: Box): Box {
-  const x0 = Math.max(a.x, b.x);
-  const y0 = Math.max(a.y, b.y);
-  const x1 = Math.min(a.x + a.w, b.x + b.w);
-  const y1 = Math.min(a.y + a.h, b.y + b.h);
-  return { x: x0, y: y0, w: Math.max(0, x1 - x0), h: Math.max(0, y1 - y0) };
-}
-
 /** The finishing pass. With `float` off no bloom pyramid is made. */
 export function createFinish(renderer: THREE.WebGLRenderer, opts: { float: boolean }): FinishPass {
   const quad = createQuad();
@@ -129,6 +127,8 @@ export function createFinish(renderer: THREE.WebGLRenderer, opts: { float: boole
     uBloomGain: { value: 0 },
     uView: { value: new THREE.Vector4() },
     uExposure: { value: 1 },
+    uLightOn: { value: 0 },
+    uLight: { value: new THREE.Vector3(1, 1, 0) },
     uTone: { value: 0 },
     uContrast: { value: 1 },
     uSaturation: { value: 1 },
@@ -187,6 +187,9 @@ export function createFinish(renderer: THREE.WebGLRenderer, opts: { float: boole
         (fu["uBloomGain"] as THREE.IUniform).value = blooms ? g.bloom.strength / total : 0;
         (fu["uView"]?.value as THREE.Vector4).set(v.cutout.box.x, v.cutout.box.y, v.cutout.box.w, v.cutout.box.h);
         (fu["uExposure"] as THREE.IUniform).value = g.exposure;
+        const { contrast, saturation, split } = g.light;
+        (fu["uLightOn"] as THREE.IUniform).value = contrast !== 1 || saturation !== 1 || split !== 0 ? 1 : 0;
+        (fu["uLight"]?.value as THREE.Vector3).set(contrast, saturation, split);
         (fu["uTone"] as THREE.IUniform).value = TONE_ID[g.tone];
         (fu["uContrast"] as THREE.IUniform).value = g.contrast;
         (fu["uSaturation"] as THREE.IUniform).value = g.saturation;

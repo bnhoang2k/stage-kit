@@ -10,5 +10,5 @@
   "lettering": "DejaVu Sans Bold (Bitstream Vera licence, free to embed in a picture), squeezed to 80%, baked into the picture; no font loads at runtime",
   "layout": "top half: the street name plate, black on off-white enamel inside a black rule; bottom left (0-31 x 64-127): a white patch the plain prop pieces sample; bottom right: the painted numbers 7, 9, 11 and 8 in 56 px cells from x 32 (scene/props.ts PLATE_UV)",
   "licence": "CC0 (made for this bar)",
-  "used_by": "scene/props.ts makeProps (the Plate surface): the name plate on house 125's corner, the house number by its door, the bins' painted numbers, and the plain pieces (shoes, scraper, the plate's edge)"
+  "used_by": "scene/kitlane.ts: the name plate on house 125's corner and its edge. scene/props.ts makeProps (the Plate surface): the house number by its door, the bins' painted numbers, and the plain pieces (shoes, scraper)"
 }

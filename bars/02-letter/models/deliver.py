@@ -7,14 +7,12 @@ import struct
 from pathlib import Path
 
 GROUPS = {  # pack: {group node: prefix of the kit part names it gathers}
-    "hall": {"Casing": "casing_", "Jamb": "jamb_", "Stop": "stop_", "Baseboard": "baseboard_",
-             "Hinges": "hinge_"},
     "study": {},
     "window": {"SashLower": "lower_", "SashUpper": "upper_"},
     "things": {},
 }
 NAMES = {  # kit node: page node, where the plain rule (CamelCase of the part) is not wanted
-    "Doorway/base_wall": "Wall", "Window/base_wall": "WindowWall", "Lamp/base": "LampBase", "Desk/top": "DeskTop",
+    "Window/base_wall": "WindowWall", "Lamp/base": "LampBase", "Desk/top": "DeskTop",
 }
 
 

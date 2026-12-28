@@ -84,9 +84,6 @@ function parseCue(raw: unknown, beatId: string, seen: Set<string>): Cue {
   if (!hasDur || !hasEase) throw new CueSheetError(id, "dur and ease go together");
   const dur = timing(id, "dur", raw["dur"]);
   const ease = raw["ease"];
-  if (typeof ease === "string" && FEEL_WORD.test(ease)) {
-    throw new CueSheetError(id, "ease holds a feel word (" + JSON.stringify(ease) + "); name a curve");
-  }
   if (typeof ease !== "string" || !Object.hasOwn(EASES, ease)) {
     throw new CueSheetError(id, "unknown ease " + JSON.stringify(ease));
   }
@@ -132,6 +129,7 @@ export function parseCueSheet(json: unknown): CueSheet {
   if (typeof scene !== "string" || scene === "") throw new CueSheetError("(sheet)", "missing scene name");
   const beats = json["beats"];
   if (!Array.isArray(beats)) throw new CueSheetError(scene, "beats must be an array");
+  if (beats.length === 0) throw new CueSheetError(scene, "a cue sheet needs at least one beat");
   const seen = new Set<string>();
   const earlier = new Set<string>();
   const out: Beat[] = [];

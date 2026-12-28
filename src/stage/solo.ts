@@ -5,12 +5,12 @@ export function readSolo(search: string): string | null {
 }
 
 /**
- * The solo page: the window shows the scene's placeholder and the canvas, nothing else. Every other child of the body is hidden, the
+ * The solo page: the window shows the scene's placeholder and the canvas (which stands outside the body), nothing else. Every other child of the body is hidden, the
  * placeholder is fixed to the whole window, and the page cannot scroll.
  */
 const SOLO_CSS = [
   "html,body{margin:0!important;padding:0!important;height:100%!important;overflow:hidden!important}",
-  "body>*:not(canvas):not([data-stage-solo]){display:none!important}",
+  "body>*:not([data-stage-solo]){display:none!important}",
   "[data-stage-solo]{position:fixed!important;inset:0!important;display:block!important;width:100%!important;height:100%!important;margin:0!important;padding:0!important;border:0!important;border-radius:0!important;transform:none!important;opacity:1!important;clip-path:none!important;overflow:visible!important}",
 ].join("");
 

@@ -9,7 +9,7 @@ export type Scheduler = {
    * The decisions for one frame. `order` (optional) is the order to decide in and to break priority ties in: the ids it names first, in its order,
    * then every other participant in registration order. The stage passes its views in document order, so no tie depends on when a view registered.
    */
-  frame(input: { visible: Set<string>; far: Set<string>; hidden: boolean; reduced: boolean; order?: readonly string[] }): Decision[];
+  frame(input: { visible: Set<string>; far: Set<string>; hidden: boolean; order?: readonly string[] }): Decision[];
   admits(kind: "build" | "engine", id: string): boolean;
   /** True when a hold whose conditions are all true names `id` now. The stage steps a page player only while its id is not held. */
   isHeld(id: string): boolean;

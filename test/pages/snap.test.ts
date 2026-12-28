@@ -1,48 +1,30 @@
-import path from "node:path";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { closeBrowser, openPage } from "../../src/checks/harness.ts";
-import { serve } from "../../src/checks/serve.ts";
+import { describe, expect, it } from "vitest";
 import { waitFrames } from "../../src/checks/check.ts";
+import type { PageHandle } from "../../src/checks/harness.ts";
+import { onCanvas, openReady, serveRepo } from "./rig.ts";
 
-const ROOT = path.resolve(import.meta.dirname, "../..");
 const PAGE = "test/pages/fixtures/snap.html";
-let server: Awaited<ReturnType<typeof serve>>;
+const server = serveRepo();
 
-beforeAll(async () => {
-  server = await serve(ROOT);
-});
-afterAll(async () => {
-  await closeBrowser();
-  await server.close();
-});
+/** The red values inside the view's box on the canvas, row by row. */
+const boxReds = async (h: PageHandle): Promise<number[][]> => {
+  const rows = await onCanvas<number[][]>(h, "px.redsIn(gl, canvas, box)");
+  expect(rows.length, "the box has rows to read").toBeGreaterThan(50);
+  return rows;
+};
 
 describe("a view's target lands texel for pixel", () => {
   // The view's left side is at 40.5 CSS px. Its scene is white on the left half and black on the right, split on a whole texel.
   // Drawn texel for pixel, every canvas pixel on the row is white or black. Resampled half a pixel off, the split turns into a grey column.
   it("a box on a fractional pixel is drawn from its target without resampling", async () => {
-    const h = await openPage(`${server.url}/${PAGE}?stage-test&headless`, { viewport: { width: 960, height: 540 } });
+    const h = await openReady(`${server.url}/${PAGE}?stage-test&headless`, { ready: "window.__stage !== undefined", viewport: { width: 960, height: 540 }, frames: 3 });
     try {
-      await h.page.waitForFunction("window.__stage !== undefined", undefined, { timeout: 15_000, polling: 100 });
-      await waitFrames(h, 3);
-      const row = await h.page.evaluate(() => {
-        const b = (window as unknown as { __stage: { state(): { views: { box: { x: number; y: number; w: number; h: number } }[] } } }).__stage.state().views[0]!.box;
-        const canvas = document.querySelector("canvas") as HTMLCanvasElement;
-        const gl = canvas.getContext("webgl2") as WebGL2RenderingContext;
-        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-        const r = canvas.getBoundingClientRect();
-        const sx = canvas.width / r.width;
-        const x0 = Math.ceil((b.x - r.left) * sx) + 2;
-        const x1 = Math.floor((b.x + b.w - r.left) * sx) - 2;
-        const y = canvas.height - 1 - Math.floor((b.y + b.h / 2 - r.top) * (canvas.height / r.height));
-        const out = new Uint8Array(4 * (x1 - x0));
-        gl.readPixels(x0, y, x1 - x0, 1, gl.RGBA, gl.UNSIGNED_BYTE, out);
-        const red = Array.from(out.filter((_, i) => i % 4 === 0));
-        return { bx: b.x, white: red.filter((v) => v >= 250).length, black: red.filter((v) => v <= 5).length, grey: red.filter((v) => v > 5 && v < 250) };
-      });
-      expect(row.bx).toBe(40.5);
-      expect(row.white).toBeGreaterThan(150);
-      expect(row.black).toBeGreaterThan(150);
-      expect(row.grey, "no resampled (grey) pixel at the split").toEqual([]);
+      expect(await onCanvas<number>(h, "box.x")).toBe(40.5);
+      for (const row of await boxReds(h)) {
+        expect(row.filter((v) => v >= 250).length).toBeGreaterThan(150);
+        expect(row.filter((v) => v <= 5).length).toBeGreaterThan(150);
+        expect(row.filter((v) => v > 5 && v < 250), "no resampled (grey) pixel at the split").toEqual([]);
+      }
     } finally {
       await h.close();
     }
@@ -51,15 +33,14 @@ describe("a view's target lands texel for pixel", () => {
   // picture was stretched by up to a pixel: grey at the split, more of it toward the right. 960 x 540 at 1.5 divides evenly and is the control.
   for (const [width, height, ratio] of [[960, 540, 1.5], [961, 541, 1.5], [1537, 731, 1.25], [1745, 900, 1.1]] as const) {
     it(`no pixel is resampled at ${width} x ${height}, ratio ${ratio}`, async () => {
-      const h = await openPage(`${server.url}/${PAGE}?stage-test&headless`, { viewport: { width, height }, deviceScaleFactor: ratio });
+      const h = await openReady(`${server.url}/${PAGE}?stage-test&headless`, { ready: "window.__stage !== undefined", viewport: { width, height }, deviceScaleFactor: ratio });
       try {
-        await h.page.waitForFunction("window.__stage !== undefined", undefined, { timeout: 15_000, polling: 100 });
         await h.page.evaluate((left) => {
           const el = document.getElementById("view") as HTMLElement;
           Object.assign(el.style, { width: "200px", height: "100px", marginLeft: `${left}px` });
         }, width - 220);
         await waitFrames(h, 3);
-        const reds = await boxReds(h);
+        const reds = (await boxReds(h)).flat();
         expect(reds.filter((v) => v >= 250).length).toBeGreaterThan(1000);
         expect(reds.filter((v) => v <= 5).length).toBeGreaterThan(1000);
         // The scene's own split may fall inside one texel when the target is an odd number of px wide: that is one column, not a resample.
@@ -73,9 +54,8 @@ describe("a view's target lands texel for pixel", () => {
   // A box at x 40.6, 400.3 px wide covers whole pixels 41 to 441 once snapped: 400. `ceil(400.3)` would make the target 401 wide, one texel
   // more than the pixels it lands on, so the picture would be drawn a column narrower than it was made.
   it("a view's target is the box's snapped pixel extent, not its rounded-up size", async () => {
-    const h = await openPage(`${server.url}/${PAGE}?stage-test&headless`, { viewport: { width: 960, height: 540 } });
+    const h = await openReady(`${server.url}/${PAGE}?stage-test&headless`, { ready: "window.__stage !== undefined", viewport: { width: 960, height: 540 } });
     try {
-      await h.page.waitForFunction("window.__stage !== undefined", undefined, { timeout: 15_000, polling: 100 });
       await h.page.evaluate(() => {
         const el = document.getElementById("view") as HTMLElement;
         el.style.marginLeft = "40.6px";
@@ -105,9 +85,8 @@ describe("a view's target lands texel for pixel", () => {
     // a grid of tops and heights
     const cases: { top: number; height: number }[] = [];
     for (let top = 30; top < 31; top += 0.1) for (let height = 200; height < 201; height += 0.1) cases.push({ top, height });
-    const h = await openPage(`${server.url}/${PAGE}?stage-test&headless`, { viewport: { width: 960, height: 540 }, deviceScaleFactor: PR });
+    const h = await openReady(`${server.url}/${PAGE}?stage-test&headless`, { ready: "window.__stage !== undefined", viewport: { width: 960, height: 540 }, deviceScaleFactor: PR });
     try {
-      await h.page.waitForFunction("window.__stage !== undefined", undefined, { timeout: 15_000, polling: 100 });
       const mismatches: string[] = [];
       const lead = await h.page.evaluate(() => -document.querySelector("canvas")!.getBoundingClientRect().top);
       expect(Math.abs(lead * PR - Math.round(lead * PR)), `the canvas starts a whole number of pixels above the window (${lead} px)`).toBeLessThan(0.01);
@@ -136,36 +115,15 @@ describe("a view's target lands texel for pixel", () => {
   }, 120_000);
 });
 
-/** Every red value inside the view's box on the canvas (a margin of 2 px kept clear of the box's sides). */
-async function boxReds(h: Awaited<ReturnType<typeof openPage>>): Promise<number[]> {
-  return h.page.evaluate(() => {
-    const b = (window as unknown as { __stage: { state(): { views: { box: { x: number; y: number; w: number; h: number } }[] } } }).__stage.state().views[0]!.box;
-    const canvas = document.querySelector("canvas") as HTMLCanvasElement;
-    const gl = canvas.getContext("webgl2") as WebGL2RenderingContext;
-    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-    const r = canvas.getBoundingClientRect();
-    const s = canvas.width / r.width;
-    const x0 = Math.ceil((b.x - r.left) * s) + 2;
-    const x1 = Math.floor((b.x + b.w - r.left) * s) - 2;
-    const yTop = Math.ceil((b.y - r.top) * s) + 2;
-    const yBot = Math.floor((b.y + b.h - r.top) * s) - 2;
-    const out = new Uint8Array(4 * (x1 - x0) * (yBot - yTop));
-    gl.readPixels(x0, canvas.height - yBot, x1 - x0, yBot - yTop, gl.RGBA, gl.UNSIGNED_BYTE, out);
-    return Array.from(out.filter((_, i) => i % 4 === 0));
-  });
-}
-
 describe("a view may ask for no multisampling (samples: 0)", () => {
   // The same diagonal edge twice: on the stage's default (multisampled where float targets allow) its edge pixels blend white and black; with
   // `samples: 0` every pixel is one of the two source colours. The first case shows the read can see a blend.
   it("a samples-0 view's edge pixels hold only the two source colours; the default view's blend", async () => {
     const counts: Record<string, { grey: number; white: number; black: number; samples: number }> = {};
     for (const pick of ["diagonal", "diagonal-msaa"]) {
-      const h = await openPage(`${server.url}/${PAGE}?stage-test&headless&scene=${pick}`, { viewport: { width: 960, height: 540 } });
+      const h = await openReady(`${server.url}/${PAGE}?stage-test&headless&scene=${pick}`, { ready: "window.__stage !== undefined", viewport: { width: 460, height: 260 }, frames: 3 });
       try {
-        await h.page.waitForFunction("window.__stage !== undefined", undefined, { timeout: 15_000, polling: 100 });
-        await waitFrames(h, 3);
-        const reds = await boxReds(h);
+        const reds = (await boxReds(h)).flat();
         const samples = await h.page.evaluate(() => (window as unknown as { __stage: { state(): { caps: { samples: number } } } }).__stage.state().caps.samples);
         counts[pick] = { grey: reds.filter((v) => v > 5 && v < 250).length, white: reds.filter((v) => v >= 250).length, black: reds.filter((v) => v <= 5).length, samples };
       } finally {
@@ -182,9 +140,8 @@ describe("a view may ask for no multisampling (samples: 0)", () => {
   // ratio) is stretched over its whole box. A `texelBox` that took every target texel for pixel would draw this box x 2 target at 2/3 of the
   // box at ratio 3, and its right and bottom inner corners would read empty.
   it("a target at a lower ratio than the frame's fills its whole box: the inner corners read it, just outside reads nothing", async () => {
-    const h = await openPage(`${server.url}/test/pages/fixtures/stretch.html`, { viewport: { width: 400, height: 300 } });
+    const h = await openReady(`${server.url}/test/pages/fixtures/stretch.html`, { ready: "window.__stretch !== undefined", viewport: { width: 400, height: 300 } });
     try {
-      await h.page.waitForFunction("window.__stretch !== undefined", undefined, { timeout: 15_000, polling: 100 });
       const got = await h.page.evaluate(() => {
         const f = (window as unknown as { __stretch: { box: { x: number; y: number; w: number; h: number }; pr: number; low: { w: number; h: number }; px(x: number, y: number): number[] } }).__stretch;
         const b = f.box;

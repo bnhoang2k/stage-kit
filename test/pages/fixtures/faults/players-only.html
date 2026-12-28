@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>fault page: players only</title>
+<style>
+  html { background: rgb(32, 58, 90); }
+  body { margin: 0; height: 3000px; background: transparent; }
+</style>
+</head>
+<body>
+<script type="module">
+  // A page with a page player and no view. The fault: the logged press (the stage value "go") starts a timer of the page's own.
+  import { boot } from "/dist/test/pages/fixtures/faults/base.js";
+  const stage = boot("clean");
+  stage.player({ scene: "film", beats: [{ id: "only", drive: "time", cues: [{ id: "roll", role: "lead", start: 0, dur: 0.2, ease: "linear", motion: "nothing", rel: "none", src: "test fixture" }] }] });
+  stage.onValue("go", (v) => void (v === "on" && setInterval(() => undefined, 1000)));
+</script>
+</body>
+</html>

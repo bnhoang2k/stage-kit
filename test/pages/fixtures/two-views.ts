@@ -1,6 +1,7 @@
 // Fixture for the stage tests: two solid-colour scenes, each with a corner lit at 4.0.
 // Query flags: ?hold (a declared hold on view a, set by the flag freeze), ?clip (also bind the clipped third view), ?stage-test (the stage hook), ?headless (keep the drawing buffer),
 // ?script=<answers> (view a's update answers by its update count, comma-separated: n none, s same, r rest; none after the list; reset puts the count back to 0),
+// ?rests (each scene answers same once its beat has ended, so the page comes to rest; without it no scene ever says so, and the stage draws every frame),
 // ?nofloat (hide the float colour buffer extensions), ?fail=<id> (that scene's create throws). `log.renders` counts each scene's renders.
 // ?maxratio=<id>:<n> (that scene declares `maxRatio: n`); `log.ratio` keeps each scene's last `ctx.pixelRatio()`, read in render.
 // ?resample=<id> (that scene declares `resample: true`: its view target is 8-bit, single-sample and depthless on a float stage).
@@ -64,7 +65,8 @@ function solid(id: string, hex: string): SceneDef {
           // Renderer state a scene sees at the start of each update (frames 1 to 6 of view a).
           if (id === "a" && log.autoClear.length < 6) log.autoClear.push(ctx.renderer.autoClear);
           const word = script[calls++];
-          return word === "s" ? { same: true } : word === "r" ? { rest: true } : undefined;
+          if (word === "s" || (q.has("rests") && (s.p.at(-1) ?? 0) >= 1)) return { same: true };
+          return word === "r" ? { rest: true } : undefined;
         },
         render(target: T.WebGLRenderTarget) {
           log.renders[id] = (log.renders[id] ?? 0) + 1;

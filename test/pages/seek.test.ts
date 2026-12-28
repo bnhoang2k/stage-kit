@@ -1,27 +1,19 @@
-import { execFile } from "node:child_process";
+import { execFile, execFileSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { closeBrowser, openPage } from "../../src/checks/harness.ts";
+import { beforeAll, describe, expect, it } from "vitest";
+import { openPage } from "../../src/checks/harness.ts";
 import type { PageHandle } from "../../src/checks/harness.ts";
 import { seekMoments } from "../../src/checks/seek-twice.ts";
-import type { GateCtx } from "../../src/checks/check.ts";
-import { serve } from "../../src/checks/serve.ts";
-import { PUMP } from "./pump.ts";
+import { readState } from "../../src/checks/check.ts";
+import type { GateCtx, GateState } from "../../src/checks/check.ts";
+import { PUMP, play } from "./pump.ts";
+import { ROOT, openReady, serveRepo } from "./rig.ts";
 
-const ROOT = path.resolve(import.meta.dirname, "../..");
-let server: Awaited<ReturnType<typeof serve>>;
-
-beforeAll(async () => {
-  server = await serve(ROOT);
-});
-afterAll(async () => {
-  await closeBrowser();
-  await server.close();
-});
+const server = serveRepo();
 
 const PAGE = "/test/pages/fixtures/seek.html";
 const VIEWPORT = { width: 1280, height: 720 };
@@ -31,11 +23,8 @@ type View = { id: string; beat: number; p: number[]; box: { x: number; y: number
 type State = { t: number; views: View[]; actors: { id: string; on: boolean; allowed: boolean }[]; hygiene: unknown[] } & Record<string, unknown>;
 type SeekState = { values: Record<string, number>; events: Record<string, number>; units: Record<string, string>; objects: Record<string, { box: number[]; moves: string[] }> };
 
-async function open(query: string): Promise<PageHandle> {
-  const h = await openPage(`${server.url}${PAGE}?${query}`, { viewport: VIEWPORT });
-  await h.page.waitForFunction("window.__fx !== undefined", undefined, { timeout: 15_000 });
-  return h;
-}
+const open = (query: string, initScripts: string[] = []): Promise<PageHandle> =>
+  openReady(`${server.url}${PAGE}?${query}`, { ready: "window.__fx !== undefined", viewport: VIEWPORT, initScripts });
 
 /** A log with a pointer move, a pointer leave and a back of the live view's beat clock: every kind a page feeds the stage but scroll. */
 const LOG: InputEvent[] = [
@@ -172,7 +161,7 @@ describe("seek", () => {
     }
   });
 
-  it("seek is instant: seek(20000) returns in under 1 s and draws exactly one frame", async () => {
+  it("seek does not live through the time it covers: seek(20000) updates on every step and draws exactly one frame", async () => {
     const h = await open("stage-test&headless");
     try {
       const r = await h.page.evaluate(() => {
@@ -184,7 +173,8 @@ describe("seek", () => {
         const ms = performance.now() - t0; // not motion
         return { ms, updates: w.__fx.log.updates - before.u, renders: w.__fx.log.renders - before.r };
       });
-      expect(r.ms).toBeLessThan(1000);
+      // A guard against a hang only: how long 1,200 updates take is the machine's speed. The two counts are the proof.
+      expect(r.ms).toBeLessThan(10_000);
       expect(r.renders).toBe(1);
       // The scene still updated on every step: 20 s is 1200 whole steps of 1/60 s.
       expect(r.updates).toBe(1200);
@@ -242,12 +232,14 @@ describe("seek", () => {
   it("the loaded log stays apart from the replayed record: input(LOG); seek(2000); seek(4200) still replays the 3.0 s event", async () => {
     const h = await open("stage-test&headless");
     try {
+      /** The times of the log's events. The page plays until the first seek, and on a busy machine it notes a slow frame ("gap") of its own. */
+      const times = async (): Promise<number[]> => (await h.stage<InputEvent[]>("log")).filter((e) => !("kind" in e && e.kind === "gap")).map((e) => e.t);
       await h.stage("input", LOG);
       await h.stage("seek", 2000);
       // The 2.0 s event starts no step before 2000 ms ends, so that seek does not replay it.
-      expect((await h.stage<InputEvent[]>("log")).map((e) => e.t)).toEqual([1.5]);
+      expect(await times()).toEqual([1.5]);
       await h.stage("seek", 4200);
-      expect((await h.stage<InputEvent[]>("log")).map((e) => e.t)).toEqual([1.5, 2.0, 3.0]);
+      expect(await times()).toEqual([1.5, 2.0, 3.0]);
     } finally {
       await h.close();
     }
@@ -414,13 +406,15 @@ describe("seek", () => {
   });
 
   it("records pointer events under ?stage-test and clears the log on a seek", async () => {
-    const h = await open("stage-test&headless");
+    // The page's frames come from the test: a frame that a busy machine draws late would put a `gap` of its own in the log.
+    const h = await open("stage-test&headless", [PUMP]);
     try {
+      await play(h, 0.1);
       await h.page.mouse.move(100, 100);
       await h.page.mouse.move(150, 120);
       const log = await h.stage<{ view?: string }[]>("log");
       expect(log.filter((e) => e.view === "live").length).toBeGreaterThanOrEqual(1);
-      // A seek clears the log and rebuilds it from the events it replays. The events came after 10 ms, so none are replayed.
+      // A seek clears the log and rebuilds it from the events it replays. The events came at 100 ms, after the 10 ms it goes to, so none are replayed.
       await h.stage("seek", 10);
       expect(await h.stage<unknown[]>("log")).toEqual([]);
     } finally {
@@ -436,11 +430,8 @@ const FLAG_PAGE = "/test/pages/fixtures/flag-open.html";
 const OPEN: InputEvent[] = [{ t: 0.5, kind: "flag", name: "open", v: true }];
 type FlagView = View & { cut: { opacity: number } | null; drawn: boolean };
 
-async function openFlag(query: string, initScripts: string[] = []): Promise<PageHandle> {
-  const h = await openPage(`${server.url}${FLAG_PAGE}?${query}`, { viewport: VIEWPORT, initScripts });
-  await h.page.waitForFunction("window.__fx !== undefined", undefined, { timeout: 15_000 });
-  return h;
-}
+const openFlag = (query: string, initScripts: string[] = []): Promise<PageHandle> =>
+  openReady(`${server.url}${FLAG_PAGE}?${query}`, { ready: "window.__fx !== undefined", viewport: VIEWPORT, initScripts });
 
 const opacityOf = (h: PageHandle): Promise<string> => h.page.evaluate("window.__fx.opacity()");
 const flagView = async (h: PageHandle): Promise<FlagView> => (await h.stage<State>("state")).views[0] as FlagView;
@@ -474,11 +465,11 @@ describe("a stall: the gap the page clock's cap cut off (PlayerHooks.step's gapM
       await h.page.waitForTimeout(200);
       const at = await stall(h, 600);
       await h.page.waitForTimeout(200);
-      const live = await hooked(h);
-      const logged = await gaps(h);
+      // One task for both: between two reads a busy machine's own slow frame can log a gap more.
+      const { heard, log } = await h.page.evaluate<{ heard: number; log: { kind?: string; ms?: number }[] }>("({ heard: window.__fx.hooked.gap, log: window.__stage.log() })");
       expect(await gapAt(h, at), "the cut-off of the 600 ms frame, less the 50 ms the page clock took").toBeGreaterThan(400);
-      const sum = logged.reduce((s, e) => s + e.ms, 0);
-      expect(live.gap, "the player heard every logged gap").toBeCloseTo(sum, 6);
+      const sum = log.reduce((s, e) => s + (e.kind === "gap" ? (e.ms as number) : 0), 0);
+      expect(heard, "the player heard every logged gap").toBeCloseTo(sum, 6);
     } finally {
       await h.close();
     }
@@ -626,10 +617,9 @@ describe("page CSS on the page clock", () => {
   // length. Before, live play cut time by the frame and a seek by 1/60 s, so an input landed up to a step apart in the two.
   for (const [name, gaps] of [["144 Hz", [1000 / 144]], ["uneven", [7, 23, 16, 31, 9, 44, 12]]] as const) {
     it(`live play under hold on ${name} frames lands exactly where a seek of its own log lands`, async () => {
-      const live = await openPage(`${server.url}${PAGE}?stage-test&headless&still`, { viewport: VIEWPORT, initScripts: [PUMP] });
+      const live = await openReady(`${server.url}${PAGE}?stage-test&headless&still`, { ready: "window.__fx !== undefined", viewport: VIEWPORT, initScripts: [PUMP] });
       const fresh = await open("stage-test&headless&still");
       try {
-        await live.page.waitForFunction("window.__fx !== undefined", undefined, { timeout: 15_000 });
         const r = await live.page.evaluate((ms) => {
           type W = { __pump(ms: number): void; __stage: { hold(on: boolean): void; feed(e: unknown[]): void; log(): unknown[]; state(): { t: number; views: { beat: number; p: number[] }[] } } };
           const w = window as unknown as W;
@@ -911,9 +901,8 @@ describe("React commits inside each step", () => {
 
   it("a seek lands a React-rendered fade where live play had it, mid-fade", async () => {
     let seeked = Number.NaN;
-    const h = await openPage(`${server.url}${REACT_PAGE}?stage-test&headless`, { viewport: VIEWPORT });
+    const h = await openReady(`${server.url}${REACT_PAGE}?stage-test&headless`, { ready: "window.__fx !== undefined", viewport: VIEWPORT });
     try {
-      await h.page.waitForFunction("window.__fx !== undefined", undefined, { timeout: 15_000 });
       await h.stage("input", OPEN);
       // 0.25 s after the flag, inside the 0.5 s fade: a commit some steps late would show here, and an end-state read would not.
       await h.stage("seek", 750);
@@ -921,9 +910,8 @@ describe("React commits inside each step", () => {
     } finally {
       await h.close();
     }
-    const live = await openPage(`${server.url}${REACT_PAGE}?stage-test&headless`, { viewport: VIEWPORT, initScripts: [PUMP] });
+    const live = await openReady(`${server.url}${REACT_PAGE}?stage-test&headless`, { ready: "window.__fx !== undefined", viewport: VIEWPORT, initScripts: [PUMP] });
     try {
-      await live.page.waitForFunction("window.__fx !== undefined", undefined, { timeout: 15_000 });
       type W = { __pump(ms: number): void; __stage: { state(): { t: number } }; __fx: { stage: { setFlag(n: string, v: boolean): void }; opacity(id: string): string | null } };
       await live.page.evaluate(() => {
         const w = window as unknown as W;
@@ -976,10 +964,19 @@ describe("?seek: motion-kit's fixed clock", () => {
 
 // ---- motion-kit's gate on a stage page ----
 
-/** motion-kit's built CLI: the file `MOTION_KIT_CLI` names, or a motion-kit checkout beside this repo, built. */
+/** The folder of the main checkout: this one, or in a git worktree the one it was made from, since motion-kit sits beside that. */
+function mainCheckout(): string {
+  try {
+    return path.dirname(execFileSync("git", ["rev-parse", "--path-format=absolute", "--git-common-dir"], { cwd: ROOT, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim());
+  } catch {
+    return ROOT; // Not a git checkout (an unpacked copy).
+  }
+}
+
+/** motion-kit's built CLI: the file `MOTION_KIT_CLI` names, or a motion-kit checkout beside this repo's main checkout, built. */
 function motionKitCli(): string | undefined {
   const fromEnv = process.env["MOTION_KIT_CLI"];
-  const beside = path.join(ROOT, "..", "motion-kit", "dist", "src", "cli", "motion-kit.js");
+  const beside = path.join(mainCheckout(), "..", "motion-kit", "dist", "src", "cli", "motion-kit.js");
   for (const cli of [fromEnv, beside]) if (cli && existsSync(cli)) return cli;
   return undefined;
 }
@@ -988,9 +985,9 @@ const cli = motionKitCli();
 
 describe("motion-kit gate", () => {
   // The gate opens a page from file://. Module scripts do not load from there, so the test builds the page into one classic script
-  // (and three into another) with the bundler vitest already carries. The motion-kit CLI is optional: without it the case is skipped.
-  const gateName = "runs on a stage page: passed or partial, with no noHook and no audit failure";
-  it.skipIf(cli === undefined)(cli === undefined ? `${gateName} (skipped: no motion-kit CLI; set MOTION_KIT_CLI or build motion-kit beside this repo)` : gateName, async () => {
+  // (and three into another) with the bundler vitest already carries. The motion-kit CLI is optional: without it the case does not run.
+  it("runs on a stage page: passed or partial, with no noHook and no audit failure", async ({ skip }) => {
+    if (cli === undefined) return skip("no motion-kit CLI: set MOTION_KIT_CLI or build motion-kit beside this repo");
     const dir = await mkdtemp(path.join(os.tmpdir(), "stage-kit-gate-"));
     try {
       const { bundle } = await import("./fixtures/gate-bundle.ts");
@@ -1028,7 +1025,16 @@ describe("the seek checks' moments and a clock beat", () => {
   });
 
   it("without --log, a clock beat's midpoint and end are not moments either", async () => {
-    const ctx = (query: string) => ({ seekMs: null, log: null, wants: () => true, open: () => open(query) }) as unknown as GateCtx;
+    // The gate reads a page's state once, at load, and hands it to its checks.
+    const atLoad = async (query: string): Promise<GateState> => {
+      const h = await open(query);
+      try {
+        return await readState(h);
+      } finally {
+        await h.close();
+      }
+    };
+    const ctx = (query: string) => ({ seekMs: null, log: null, atLoad: () => atLoad(query) }) as unknown as GateCtx;
     const plain = await seekMoments(ctx("stage-test&headless"));
     const withClock = await seekMoments(ctx("stage-test&headless&clock"));
     expect(withClock).toEqual(plain);

@@ -20,12 +20,28 @@ import type { BrookMirrorU } from "./coastlook.js";
 type V = [number, number, number];
 const f = (v: number): string => (Number.isInteger(v) ? v.toFixed(1) : v.toFixed(5));
 
-/** The real look's day: a clear low morning out of the culvert, a gold evening over the sea, and a rose and blue dusk at the door. */
+/** The real look's day: the sun is already on the sea's side as the boat comes out, so the arch and the boat are lit; then a gold evening ahead over
+ * the sea, and a rose and blue dusk at the door. */
 export const REAL_DAY: readonly CoastLight[] = [
-  { zen: 0x2f5488, hor: 0x9db6cb, glow: 0x4a3626, sun: [0.62, 0.42, 0.36], sunCol: 0xffd9ae, sunI: 3.4, sky: 0xa9bfdc, ground: 0x3a3a28, hemiI: 0.9, fog: 0xa8bac8, near: 22, far: 230, lamps: 0 },
+  { zen: 0x4a6f9c, hor: 0xd8c39a, glow: 0x9a5c26, sun: [-0.5, 0.25, -0.75], sunCol: 0xffc684, sunI: 4.6, sky: 0xa9bfdc, ground: 0x3a3a28, hemiI: 1.0, fog: 0xc9b896, near: 22, far: 230, lamps: 0 },
   { zen: 0x2a4a72, hor: 0xb47a4c, glow: 0xe86c22, sun: [-0.28, 0.085, -1], sunCol: 0xffb170, sunI: 2.9, sky: 0xb0a6b0, ground: 0x3a2c22, hemiI: 0.7, fog: 0x9c7458, near: 26, far: 230, lamps: 0.6 },
   { zen: 0x16233f, hor: 0x8a5560, glow: 0x8a3a1c, sun: [-0.3, -0.035, -1], sunCol: 0xffa070, sunI: 0.1, sky: 0x66789e, ground: 0x1c1a1e, hemiI: 0.8, fog: 0x4a4258, near: 24, far: 190, lamps: 2.4 },
 ];
+
+/** How much livelier the real look's water is than HEIGHT_GLSL and WATER_GLSL alone: the swell, the ripples, the wake. */
+const LIVELY = { swell: 1.5, ripple: 1.9, lee: 1.15, wake: 2.2, reach: 0.4 } as const;
+/** The water's shader with that in it. */
+const lively = (g: string): string =>
+  g
+    .replace("\nreturn h;}", `\ng*=${LIVELY.swell};{vec2 d=(q-uSurge.xy)*vec2(.28,1.);float e=uSurge.z*exp(-dot(d,d)/uSurge.w);h=h*${LIVELY.swell}+e;g-=2.*d*vec2(.28,1.)/uSurge.w*e;}return h;}`)
+    .replace("float rcSwell(", "uniform vec4 uSurge;\nfloat rcSwell(")
+    .replace("float l=1.05,amp=.03;", `float l=1.05,amp=${(0.03 * LIVELY.ripple).toFixed(4)};`)
+    .replace("float wind=mix(.32,1.,rough)", `float wind=mix(${LIVELY.lee},1.,rough)`)
+    .replace("(.16*e*sn*", `(${(0.16 * LIVELY.wake).toFixed(3)}*e*sn*`)
+    .replace("float sn=sin((bh+.5*cc)*24.);", "float sn=sin((bh+.5*cc)*13.)*(1.-smoothstep(.01,.04,pf));")
+    .replace("float w=.03+.06*bh;", "float w=.05+.09*bh;")
+    .replace("*exp(-bh*.8);float sn", `*exp(-bh*${LIVELY.reach});float sn`)
+    .replace("G+=uRb.w*.05*smoothstep(1.1,2.3,m)", "G+=uRb.w*.05*(.4+.9*rcN(q*9.+uT))*smoothstep(1.1,2.3,m)");
 
 const NOISE = /* glsl */ `
 float rcH(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
@@ -112,7 +128,7 @@ const terms = REAL_WAVES.map(([a, l, dx, dz, ph]) => {
 export function realSeaHeight(x: number, z: number, t: number): number {
   let h = 0;
   for (const q of terms) h += q.a * Math.sin((q.dx * x + q.dz * z) * q.k - q.w * t + q.ph);
-  return h;
+  return h * LIVELY.swell;
 }
 /** The letter on the real swell: as coast.ts onSwell, with these waves; it tips with the water under its own length. */
 export function onRealSwell(p: T.Vector3, q: T.Quaternion, time: number, k: number, THREE: typeof T): number {
@@ -279,6 +295,8 @@ export function realWater(THREE: typeof T, height: { tex: T.Texture; rect: T.Vec
     uRbS: { value: new THREE.Vector4() },
     uAmbW: { value: new THREE.Color() },
     uSunW: { value: new THREE.Color() },
+    /** The crew's wave that sets the boat on the step: its place, height and width. */
+    uSurge: { value: new THREE.Vector4(0, 0, 0, 1) },
     uGk: { value: new THREE.Vector4(1, 0, 0, 0) },
     uKbH: { value: height.tex },
     uKbHR: { value: height.rect },
@@ -288,11 +306,11 @@ export function realWater(THREE: typeof T, height: { tex: T.Texture; rect: T.Vec
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, u, mirror, sky);
     s.vertexShader = s.vertexShader
-      .replace("#include <common>", "#include <common>\nvarying vec3 vRW;uniform float uT;" + HEIGHT_GLSL)
+      .replace("#include <common>", "#include <common>\nvarying vec3 vRW;uniform float uT;" + lively(HEIGHT_GLSL))
       .replace("#include <begin_vertex>", "#include <begin_vertex>\n{vec4 w=modelMatrix*vec4(transformed,1.);vec2 g;float r=length(position.xz)*.045;transformed.y+=rcSwell(w.xz,uT,r,g)*rcSea(w.z)+rcTongue(w.xz);vRW=(modelMatrix*vec4(transformed,1.)).xyz;}");
     s.fragmentShader = s.fragmentShader
       .replace("#include <common>", "#include <common>\n" + SKY_DECL)
-      .replace("void main() {", NOISE + SKY_GLSL + HEIGHT_GLSL + WATER_GLSL + `void main() {\nif(uKbReflK.z>.5||(vRW.z>${f(OUTLET[2])}&&(vRW.z>${f(OUTLET[2] + IN_PIPE.to)}||abs(vRW.x-(${f(LANE_X)}))>${f(PIPE_R)})))discard;`)
+      .replace("void main() {", NOISE + SKY_GLSL + lively(HEIGHT_GLSL + WATER_GLSL) + `void main() {\nif(uKbReflK.z>.5||(vRW.z>${f(OUTLET[2])}&&(vRW.z>${f(OUTLET[2] + IN_PIPE.to)}||abs(vRW.x-(${f(LANE_X)}))>${f(PIPE_R)})))discard;`)
       .replace("#include <opaque_fragment>", "outgoingLight=rcWater(vRW);\n#include <opaque_fragment>");
   };
   m.customProgramCacheKey = () => "bar02|realwater";
@@ -305,7 +323,7 @@ export function realWater(THREE: typeof T, height: { tex: T.Texture; rect: T.Vec
     update(camera, t, time, k, day) {
       mesh.position.set(camera.position.x, SEA_Y, camera.position.z);
       u.uT.value = time;
-      const l = lateLetter(t);
+      const l = lateLetter(t, true);
       const a = lateLetter(t - 0.05).p;
       const b = lateLetter(t + 0.05).p;
       const w = realAfloat(t, l.p[0], l.p[1], l.p[2], k);
@@ -313,6 +331,7 @@ export function realWater(THREE: typeof T, height: { tex: T.Texture; rect: T.Vec
       u.uRb.value.set(l.p[0], l.p[2], 0, l.p[2] < OUTLET[2] + 4 ? w.on : 0);
       u.uRbF.value.set((REAL_FOOT[0] + (REAL_FOOT[2] - REAL_FOOT[0]) * boat) * k, (REAL_FOOT[1] + (REAL_FOOT[3] - REAL_FOOT[1]) * boat) * k, k, 0);
       u.uRbS.value.set(Math.sin(l.r[1]), Math.cos(l.r[1]), Math.min(Math.hypot(b[0] - a[0], b[2] - a[2]) / 0.1 / 3, 1), 0);
+      u.uSurge.value.set(4.9, l.p[2] - 0.1, t > 35 && t < 36.8 ? Math.max(lateLetter(Math.min(t, 35.85)).p[1] - SEA_Y, 0) * (1 - Math.max(0, Math.min((t - 35.85) / 0.8, 1))) : 0, 0.9);
       u.uAmbW.value.copy(day.amb);
       u.uSunW.value.copy(day.sun);
     },

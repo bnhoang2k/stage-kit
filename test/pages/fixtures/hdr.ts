@@ -6,7 +6,7 @@
 // - ?pair: view "a" (300 x 300 at 100, 100) with the spot 20 x 20 at box (280, 150), 10 px from its right edge, and
 //   view "b" (300 x 300 at 400, 100) beside it, the ground only. They share the edge at page x 400.
 // Query flags: ?stage-test (the stage hook), ?headless (keep the drawing buffer), ?nofloat (8-bit targets), ?pair, ?plain (view "hdr"
-// has finish "plain").
+// has finish "plain"), ?colour (view "hdr" also gets an opaque coloured patch, linear (0.4, 0.2, 0.1), at box (300, 350)).
 // `__fx.fx.grade` is laid over the default grade of every view each frame; `__fx.fx.light` is the spot's light.
 import * as THREE from "three";
 import "./no-float.js";
@@ -21,7 +21,7 @@ const q = new URLSearchParams(location.search);
 const fx = { grade: {} as GradeInput, light: LIGHT, target: null as THREE.WebGLRenderTarget | null };
 
 /** A flat rectangle in box px: centre, size, linear grey, z, opacity. */
-type Rect = { cx: number; cy: number; w: number; h: number; v: number; z?: number; opacity?: number; spot?: boolean };
+type Rect = { cx: number; cy: number; w: number; h: number; v: number; z?: number; opacity?: number; spot?: boolean; rgb?: [number, number, number] };
 
 function scene(id: string, box: { w: number; h: number }, rects: Rect[], finish: Finish = "film"): SceneDef {
   return {
@@ -37,7 +37,7 @@ function scene(id: string, box: { w: number; h: number }, rects: Rect[], finish:
       for (const r of rects) {
         const opacity = r.opacity ?? 1;
         const m = new THREE.MeshBasicMaterial({ transparent: opacity < 1, opacity });
-        m.color.setRGB(r.v, r.v, r.v);
+        m.color.setRGB(...(r.rgb ?? [r.v, r.v, r.v]));
         if (r.spot) spots.push(m);
         const mesh = new THREE.Mesh(new THREE.PlaneGeometry((r.w / box.w) * 2, (r.h / box.h) * 2), m);
         mesh.position.set((r.cx / box.w) * 2 - 1, 1 - (r.cy / box.h) * 2, r.z ?? 0);
@@ -88,6 +88,8 @@ if (q.has("pair")) {
       { cx: 80, cy: 150, w: 60, h: 60, v: 0.18, z: 0.1 },
       { cx: 150, cy: 350, w: 60, h: 60, v: 0.5, z: 0.1 },
       { cx: 450, cy: 350, w: 60, h: 60, v: 0.5, z: 0.1, opacity: 0.5 },
+      // Only on request, so the other tests keep their empty strip between the two patches.
+      ...(q.has("colour") ? [{ cx: 300, cy: 350, w: 60, h: 60, v: 0, z: 0.1, rgb: [0.4, 0.2, 0.1] as [number, number, number] }] : []),
     ], q.has("plain") ? "plain" : "film"),
   );
   stage.view(place("r", 800, 450, 200, 200), scene("raw", { w: 200, h: 200 }, [{ cx: 100, cy: 100, w: 200, h: 200, v: 0.25 }], "bypass"));

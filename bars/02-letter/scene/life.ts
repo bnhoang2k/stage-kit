@@ -10,7 +10,6 @@ import { GROUND, UPM, lifePlan, type LifeAt, type LifePlan } from "./lifeplan.js
 import type { HouseAt } from "./houses.js";
 import { KIT_NEAR_Z } from "./kitlane.js";
 import type { Pictures } from "./surfaces.js";
-export { lampField } from "./night.js";
 
 export type Life = { group: T.Group; plan: LifePlan; update(time: number, camera: T.Camera): void };
 type V = [number, number, number];

@@ -122,8 +122,8 @@ export const LEVEL_GLSL = table("aqLevel", waterLevel, END_Z + 0.5, LEVEL_Z[1] -
 /** Where the letter touches the water at road time t: x, keel height, z, its heading (yaw), its pitch, how far it is a boat (0 the flat
  * sheet, 1 the boat), and how far it is on the water at all (0 in the air or on the doorstep). */
 export type OnWater = { x: number; y: number; z: number; yaw: number; pitch: number; boat: number; on: number };
-export function boatOnWater(t: number): OnWater {
-  const l = lateLetter(t);
+export function boatOnWater(t: number, real = false): OnWater {
+  const l = lateLetter(t, real);
   const on = ease(t, 17.65, 18.05) * (1 - ease(t, 30.4, 30.7));
   const boat = l.fold.form === "boat" ? l.fold.k : 0;
   return { x: l.p[0], y: l.p[1], z: l.p[2], yaw: l.r[1], pitch: l.r[0], boat, on };
@@ -208,8 +208,10 @@ export const REAL_FOOT: readonly [number, number, number, number] = [0.25, 0.32,
 export function realAfloat(t: number, x: number, y: number, z: number, k: number): { y: number; level: number; on: number; draught: number } {
   const on = ease(t, 17.55, 17.9) * (1 - ease(t, 35.0, 35.75));
   const level = z >= OUTLET[2] ? waterLevel(z) : SEA_Y + brookLift(x, z);
-  const l = lateLetter(t).fold;
-  const draught = REAL_DRAUGHT * 0.5 * k * (l.form === "boat" ? ease(l.k, 0.2, 1) : 0);
+  const l = lateLetter(t, true).fold;
+  // In the pipe the camera looks down into the hull: it rides higher, so no water stands in it.
+  const deep = 1 - 0.85 * ease(t, 20.8, 21.6) * (1 - ease(t, 24.9, 25));
+  const draught = REAL_DRAUGHT * 0.5 * deep * k * (l.form === "boat" ? ease(l.k, 0.2, 1) : 0);
   const bob = 0.012 * k * Math.sin(t * 3.1);
   return { y: y + (level - draught + 0.003 * k + bob * 0.3 - y) * on, level, on, draught };
 }
@@ -223,8 +225,8 @@ type Vec4Like = { set(x: number, y: number, z: number, w: number): unknown };
 /** The letter into a water surface's uniforms (coded.ts aqHump, aqWake) at road time t: uBoat x, keel y, z, on the water; uBoatR its
  * heading, pitch, how far it is a boat, and its speed over the water (units a second). `lift`: how far the swell lifts it now (the
  * coast: seaHeight times boatSwell), so the water's rise round it follows it up and down. */
-export function aimWater(u: { uBoat: { value: Vec4Like }; uBoatR: { value: Vec4Like } }, t: number, lift = 0): void {
-  const b = boatOnWater(t);
+export function aimWater(u: { uBoat: { value: Vec4Like }; uBoatR: { value: Vec4Like } }, t: number, lift = 0, real = false): void {
+  const b = boatOnWater(t, real);
   const a = lateLetter(t - 0.05).p;
   const c = lateLetter(t + 0.05).p;
   u.uBoat.value.set(b.x, b.y + lift, b.z, b.on);

@@ -88,8 +88,8 @@ export type FilmRun = {
   dispose(): void;
 };
 
-/** How long the video may take to show its first frame before the page goes on without it, ms. A silent decode failure would otherwise leave a blank box for good. */
-const START_LIMIT_MS = 8000;
+/** How long the video may take to show its first frame before the page goes on without it, ms of frames on screen (a hidden tab counts none). A silent decode failure would otherwise leave a blank box for good. */
+const START_LIMIT_MS = 8000; // motion-kit:not-motion
 /** `HTMLMediaElement.HAVE_FUTURE_DATA`: enough data to play on. Fewer, while playing, is a stall. */
 const HAVE_FUTURE_DATA = 3;
 /** The run counts as at its end this close to it, seconds: a hand-back there would show the last frame and nothing more. */
@@ -182,8 +182,8 @@ export function createFilmRun(el: HTMLElement, opts: FilmOpts, host: FilmHost): 
   let revealed = false;
   let gone = false;
   const watch = createFrameWatch();
-  /** The first frame's timestamp (ms), for the start limit. */
-  let startedAt: number | null = null;
+  /** The frame time spent with no picture, ms, for the start limit. Null until the first tick, whose length is from before the film. */
+  let waited: number | null = null;
   /** The view is parked now (the last tick's reading). */
   let parkedNow = false;
   /** The run's length, seconds, read once at the swap (null: no run), so a live frame's `over` allocates nothing. */
@@ -329,11 +329,14 @@ export function createFilmRun(el: HTMLElement, opts: FilmOpts, host: FilmHost): 
     holds: () => (state === "video" || state === "video-final") && warming === null,
     warmAt: () => warming,
     resting: () => !gone && state !== "live" && (ended || (pausedByPark && revealed)),
-    tick(now, real, spanned) {
+    tick(_now, real, spanned) {
       if (gone) return;
       if (state === "live") {
-        host.frame(real, true);
-        if (skipSample) skipSample = false;
+        // A view whose scene failed draws nothing from now on, so the video takes its box back. A frame that drew asks nothing of the view.
+        if (!host.frame(real, true) && host.view()?.mode === "failed") {
+          host.log("the film view failed while live: the video takes over again");
+          slow();
+        } else if (skipSample) skipSample = false;
         else if (!spanned && !over() && watch.sample(real * 1000)) slow();
         return;
       }
@@ -341,8 +344,8 @@ export function createFilmRun(el: HTMLElement, opts: FilmOpts, host: FilmHost): 
       const at = vid.time();
       host.clock.follow(at);
       park(view);
-      startedAt ??= now;
-      if (!revealed && !ended && now - startedAt > START_LIMIT_MS) return off("the video showed no picture in time");
+      waited = waited === null ? 0 : waited + (spanned ? 0 : real * 1000);
+      if (!revealed && !ended && waited > START_LIMIT_MS) return off("the video showed no picture in time");
       if (state === "video" && host.live && warmDone && !vid.stalled() && view?.ready && view.mode === "update" && host.pendingDone()) {
         swap(at);
         return;

@@ -3,7 +3,7 @@ import type { InputEvent } from "../stage/input-log.js";
 import type { PageHandle } from "./harness.js";
 import { FRAME_WAIT_MS, NoFrameError, exercised, loadLog, reach, readState } from "./check.js";
 import type { GateWindow } from "./page-driver.js";
-import { noMoments, seekMoments, thinned } from "./seek-twice.js";
+import { filmMoments, inOrder, noMoments, seekMoments, thinned } from "./seek-twice.js";
 
 /**
  * What the page shows, as one string per element: its tag, id and class, its `style` attribute, its `data-*` values and its own text. The computed
@@ -42,6 +42,18 @@ export const UNFED_SRC = `(t, log) => {
   return log.some((e) => e.t > start + EPS);
 }`;
 
+/**
+ * The latest quarter point of a hand-off live play goes to, ms. Live play runs in real time, so a film of 46 s would add 35 s and more to every run. The
+ * quarter points past this are printed as untested. No measure behind it: long enough for a cut between two scenes, too short for a film.
+ */
+const LIVE_PLAY_MS = 5_000;
+
+/**
+ * How far past its moment a snapshot stands at least, ms. The moments are the middle and the end of a beat, where a page changes its text ("shown" from
+ * half on). Live play and a seek add up their steps in another order, so on the moment itself one can be a rounding short of it and the other not.
+ */
+const PAST_MS = 1;
+
 /** How many frames in a row a snapshot waits for such an input to pass. A page that makes one on every frame is compared all the same. */
 const UNFED_FRAMES = 30;
 
@@ -72,7 +84,7 @@ const NUMBER_TOLERANCE = 1e-6;
 const NUM = /-?\d+(?:\.\d+)?(?:e-?\d+)?/g;
 
 /** True when two element strings are the same text and their numbers are within `NUMBER_TOLERANCE` (relative above 1). */
-export function sameContent(a: string, b: string): boolean {
+function sameContent(a: string, b: string): boolean {
   if (a === b) return true;
   const sa = a.split(NUM);
   const sb = b.split(NUM);
@@ -84,9 +96,10 @@ export function sameContent(a: string, b: string): boolean {
 
 /**
  * Passes when the page's content after `seek(ms)` equals its content after live play to the same page time, at the midpoint and the end of every
- * beat the cue sheets play on their own. One live page is played once, and a snapshot is taken at the first frame at or after each moment, plus
- * one at the first frame; a frame whose last inputs a seek would drop is passed over for the next (`UNFED_SRC`). A fresh page then seeks to each snapshot's own page time. The content is read by `SNAPSHOT_SRC`. Content that is the
- * same in every live snapshot means nothing on the page follows the clock, so the check is `n/a`.
+ * beat the cue sheets play on their own, and at the quarter points of each hand-off that runs from load, up to `LIVE_PLAY_MS`. One live page is played
+ * once, and a snapshot is taken at the first frame past each moment (`PAST_MS`), plus one at the first frame; a frame whose last inputs a seek would drop is
+ * passed over for the next (`UNFED_SRC`). A fresh page then seeks to each snapshot's own page time. The content is read by `SNAPSHOT_SRC`. Content that
+ * is the same in every live snapshot means nothing on the page follows the clock, so the check is `n/a`.
  *
  * With `--log`, the live page first reaches what the log needs (`reach`), then plays the log through the `feed` hook, each event at its own time
  * after the loop's first frame, and the moments move by the same offset. A snapshot is taken before that frame's events are fed (a seek drops an
@@ -107,6 +120,9 @@ export const check: Check = {
       if (e instanceof NoFrameError) throw new NoFrameError("the first page, finding the moments: it loads the log and seeks to its end");
       throw e;
     }
+    const film = await filmMoments(ctx);
+    moments = inOrder([...moments, ...film.filter((ms) => ms <= LIVE_PLAY_MS)]);
+    const far = film.filter((ms) => ms > LIVE_PLAY_MS);
     if (moments.length === 0) return noMoments(ctx);
     const live = await ctx.open();
     let lives: Live[];
@@ -118,7 +134,7 @@ export const check: Check = {
       const log = ctx.log;
       if (log) await phase(live, "the live page, reaching what the log needs", () => reach(live, log));
       const r = await live.page.evaluate(
-        ({ src, unfedSrc, moments, limit, feed, unfedFrames }) =>
+        ({ src, unfedSrc, moments, past, limit, feed, unfedFrames }) =>
           new Promise<{ out: Live[]; timedOut: boolean }>((resolve) => {
             type Original = { requestAnimationFrame(cb: FrameRequestCallback): number };
             type Ev = { t: number };
@@ -143,7 +159,7 @@ export const check: Check = {
                 lastAt = performance.now();
                 if (t0 === null) t0 = s.t;
                 const base = t0;
-                const targets = [base * 1000, ...moments.map((m) => base * 1000 + m)];
+                const targets = [base * 1000, ...moments.map((m) => base * 1000 + m + past)];
                 // The stage's frame has run before this callback, so the content and `t` are of one frame.
                 const due = (): boolean => out.length < targets.length && s.t * 1000 >= (targets[out.length] as number);
                 if (due() && waited < unfedFrames && unfed(s.t, w.__stage.log())) waited++;
@@ -159,12 +175,13 @@ export const check: Check = {
             };
             raf(tick);
           }),
-        { src: SNAPSHOT_SRC, unfedSrc: UNFED_SRC, unfedFrames: UNFED_FRAMES, moments, limit: FRAME_WAIT_MS, feed: ctx.log ? [...ctx.log].sort((a, b) => a.t - b.t) : null },
+        { src: SNAPSHOT_SRC, unfedSrc: UNFED_SRC, unfedFrames: UNFED_FRAMES, moments, past: PAST_MS, limit: FRAME_WAIT_MS, feed: ctx.log ? [...ctx.log].sort((a, b) => a.t - b.t) : null },
       );
       if (r.timedOut) {
         await phase(live, `the live page, playing to moment ${r.out.length + 1} of ${moments.length + 1}`, () => Promise.reject(new NoFrameError()));
       }
-      lives = r.out;
+      // One frame can be the first after two moments: the page plays on before the check looks, and a frame can be slow. It is compared once.
+      lives = r.out.filter((l, i) => l.t !== r.out[i - 1]?.t);
       // The inputs the live run logged (the fed log, and those the page made itself: a section starting when it comes into view), so the seeked
       // page replays the same inputs at the same page times. With the clock held for pending work, a page's own input lands at another page time
       // than in a page that never held.
@@ -204,6 +221,6 @@ export const check: Check = {
       await seeked.close();
     }
     // With --all the run reached every moment, so the views it exercised were tested, failures or not (the gate's `views:` line reads them).
-    return { failures, tested: [...tested], untested: thinned(ctx) };
+    return { failures, tested: [...tested], untested: [...thinned(ctx), ...(far.length > 0 ? [`the page at ${far.map((ms) => `${ms / 1000} s`).join(", ")}, in a hand-off longer than live play waits for (--seek-ms names one)`] : [])] };
   },
 };

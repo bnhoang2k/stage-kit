@@ -1,10 +1,11 @@
 // Builds the seek fixture into two classic scripts that load from file://, which is where motion-kit's gate opens a page:
-// `three.js` (three, as the global THREE) and `page.js` (the stage and the fixture, with its comments kept, because the gate's
-// audit reads `// motion-kit:clock` markers from the script text). The bundler is the one vitest carries; it is found through
+// `three.js` (three, as the global THREE) and `page.js` (the stage and the fixture, with its clock markers put back, because the
+// gate's audit reads `// motion-kit:clock` from the script text). The bundler is the one vitest carries; it is found through
 // vitest, so the repo adds no dependency for a test.
 import { realpathSync } from "node:fs";
+import { writeFile } from "node:fs/promises";
 import path from "node:path";
-import { createRequire } from "node:module";
+import { createRequire, SourceMap, type SourceMapPayload } from "node:module";
 import { pathToFileURL } from "node:url";
 
 type Build = (config: Record<string, unknown>) => Promise<unknown>;
@@ -15,25 +16,53 @@ export async function loadBuild(root: string): Promise<Build> {
   return ((await import(pathToFileURL(vite).href)) as { build: Build }).build;
 }
 
+const MARKER = /\/\/ (motion-kit:(?:clock|not-motion))\b/;
+
+/**
+ * Puts each `// motion-kit:` marker back on the bundled line its code went to. The bundler drops comments or moves them to another line, and the
+ * audit reads a marker on the code's own line only. A line gets the marker only when all of its mapped code comes from lines that carry one, so
+ * code the bundler joins to a marked line is never marked by accident.
+ */
+export function restoreMarkers(code: string, map: SourceMapPayload): string {
+  const sources = new Map(map.sources.map((name, i) => [name, (map.sourcesContent[i] ?? "").split("\n")]));
+  const lookup = new SourceMap(map);
+  const out = code.split("\n").map((text, line) => {
+    let marker: string | undefined;
+    for (let col = 0; col < text.length; col++) {
+      if (/\s/.test(text[col] as string)) continue;
+      const at = lookup.findEntry(line, col);
+      // Before a line's first mapping, the lookup answers with an earlier line's: that text is the bundler's own.
+      if (!("originalLine" in at) || at.generatedLine !== line) continue;
+      const own = MARKER.exec(sources.get(at.originalSource)?.[at.originalLine] ?? "")?.[1];
+      if (!own) return text;
+      marker ??= own;
+    }
+    return marker ? `${text} // ${marker}` : text;
+  });
+  return out.join("\n");
+}
+
 /** Writes `three.js` and `page.js` into `outDir`. `root` is the repo root, built (`pnpm build`) so `dist/` holds the fixture. */
 export async function bundle(root: string, outDir: string): Promise<void> {
   const build = await loadBuild(root);
-  // The bundler drops ordinary comments, but keeps one that starts with `//!`. The audit reads its markers from the script text, so each
-  // marker is turned into one of those before the bundler sees the file.
-  const keepMarkers = { name: "keep-motion-kit-markers", transform: (code: string) => ({ code: code.replace(/\/\/ (motion-kit:(?:clock|not-motion))/g, "//! $1"), map: null }) };
-  const base = { configFile: false, plugins: [keepMarkers], logLevel: "silent", root, build: { emptyOutDir: false, minify: false, outDir, copyPublicDir: false } };
+  const base = { configFile: false, logLevel: "silent", root, build: { emptyOutDir: false, minify: false, outDir, copyPublicDir: false } };
   await build({
     ...base,
     build: { ...base.build, lib: { entry: path.join(root, "node_modules/three/build/three.module.js"), formats: ["iife"], name: "THREE", fileName: () => "three.js" } },
   });
-  await build({
+  const built = (await build({
     ...base,
     build: {
       ...base.build,
+      write: false,
+      sourcemap: "hidden",
       lib: { entry: path.join(root, "dist/test/pages/fixtures/seek.js"), formats: ["iife"], name: "StagePage", fileName: () => "page.js" },
       rollupOptions: { external: ["three"], output: { globals: { three: "THREE" } } },
     },
-  });
+  })) as { output: { fileName: string; code?: string; map?: SourceMapPayload | null }[] }[];
+  const page = built[0]?.output.find((o) => o.fileName === "page.js");
+  if (!page?.code || !page.map) throw new Error("gate-bundle: the bundler gave no page.js with a source map");
+  await writeFile(path.join(outDir, "page.js"), restoreMarkers(page.code, page.map));
 }
 
 /**

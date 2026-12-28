@@ -1,18 +1,8 @@
-import path from "node:path";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { closeBrowser, openPage } from "../../src/checks/harness.ts";
-import { serve } from "../../src/checks/serve.ts";
+import { describe, expect, it } from "vitest";
+import { openPage } from "../../src/checks/harness.ts";
+import { serveRepo } from "./rig.ts";
 
-const ROOT = path.resolve(import.meta.dirname, "../..");
-let server: Awaited<ReturnType<typeof serve>>;
-
-beforeAll(async () => {
-  server = await serve(ROOT);
-});
-afterAll(async () => {
-  await closeBrowser();
-  await server.close();
-});
+const server = serveRepo();
 
 type State = { margin: number; canvas: { w: number; h: number } };
 

@@ -75,8 +75,6 @@ describe("the kit coast's slots and pictures", () => {
         expect(side.metres, s.file).toBe(s.metres);
       }
     }
-    // The three new swatches are there, each with its height picture beside it.
-    for (const n of ["rubble", "slate", "stone"]) expect(existsSync(new URL("surfaces/" + n + "_height.png", BAR)), n).toBe(true);
   });
   it("the ground scan has its files and a sidecar that names its source and says CC0", () => {
     for (const f of Object.values(COAST_GROUND.files)) expect(statSync(new URL("surfaces/scan/" + f, BAR)).size, f).toBeGreaterThan(1000);
@@ -91,16 +89,9 @@ describe("the kit coast's slots and pictures", () => {
   });
 });
 
-describe("the look switch", () => {
-  it("only the sun break and the real look carry the kit coast, and only the sun break its grade", () => {
-    const coast = ["kit-sun", "real"];
-    for (const [name, p] of Object.entries(LOOKS)) {
-      expect(!!p.kitCoast, name).toBe(coast.includes(name));
-      expect(!!p.coastGrade, name).toBe(name === "kit-sun");
-    }
-  });
+describe("the sun break's grade", () => {
   it("the grade is whole up to its fade, none from its end (the sunset keeps its light), and linear between", () => {
-    const g = LOOKS["kit-sun"].coastGrade! as CoastGrade;
+    const g = LOOKS["kit-sun"].kitSun!.coastGrade as CoastGrade;
     expect(g.fade[1]).toBeLessThanOrEqual(30);
     expect(gradeShare(g, 25)).toBe(1);
     expect(gradeShare(g, g.fade[0])).toBe(1);
@@ -338,7 +329,7 @@ describe("the page's material rules", () => {
     const sky = new THREE.ShaderMaterial({ fragmentShader: "void main(){ vec3 c = vec3(1.); gl_FragColor = vec4(c, 1.0); }" });
     for (const m of [lit, gap, sky]) scene.add(new THREE.Mesh(new THREE.PlaneGeometry(), m));
     const gapKey = gap.customProgramCacheKey();
-    const g = LOOKS["kit-sun"].coastGrade! as CoastGrade;
+    const g = LOOKS["kit-sun"].kitSun!.coastGrade as CoastGrade;
     const u = gradeCoast(THREE, scene, g);
     expect(u.uKcK.value).toBe(1);
     expect(gap.customProgramCacheKey()).toBe(gapKey);

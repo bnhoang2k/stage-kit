@@ -1,5 +1,4 @@
 import type { Check, GateState } from "./check.js";
-import { readState } from "./check.js";
 
 type Sched = GateState["scheduler"];
 
@@ -18,22 +17,25 @@ function applies(s: Sched, hold: Sched["holds"][number]): boolean {
 export const check: Check = {
   name: "scheduler",
   subject: "page",
-  async run(ctx) {
+  watch() {
     const failures = new Set<string>();
-    await ctx.walk(async (h) => {
-      const s = (await readState(h)).scheduler;
-      // What ran: the views whose update the stage really called, and the actors the scheduler allowed (an actor's update is the page's own code).
-      const actors = new Set(s.participants.filter((p) => p.kind === "actor").map((p) => p.id));
-      const updating = new Set([...s.ran, ...s.decisions.filter((d) => d.mode === "update" && actors.has(d.id)).map((d) => d.id)]);
-      const heavy = s.participants.filter((p) => p.cost === "heavy" && updating.has(p.id));
-      if (heavy.length > s.maxHeavy) {
-        failures.add(`scheduler: ${heavy.length} heavy participants updated in one frame (${heavy.map((p) => p.id).join(", ")}); maxHeavy is ${s.maxHeavy}`);
-      }
-      for (const hold of s.holds) {
-        if (!applies(s, hold)) continue;
-        for (const id of hold.hold) if (updating.has(id)) failures.add(`scheduler: "${id}" updated while a hold names it`);
-      }
-    });
-    return { failures: [...failures] };
+    let any = false;
+    return {
+      visit({ state: { scheduler: s } }) {
+        any ||= s.participants.length > 0;
+        // What ran: the views whose update the stage really called, and the actors the scheduler allowed (an actor's update is the page's own code).
+        const actors = new Set(s.participants.filter((p) => p.kind === "actor").map((p) => p.id));
+        const updating = new Set([...s.ran, ...s.decisions.filter((d) => d.mode === "update" && actors.has(d.id)).map((d) => d.id)]);
+        const heavy = s.participants.filter((p) => p.cost === "heavy" && updating.has(p.id));
+        if (!(heavy.length <= s.maxHeavy)) {
+          failures.add(`scheduler: ${heavy.length} heavy participants updated in one frame (${heavy.map((p) => p.id).join(", ")}); maxHeavy is ${s.maxHeavy}`);
+        }
+        for (const hold of s.holds) {
+          if (!applies(s, hold)) continue;
+          for (const id of hold.hold) if (updating.has(id)) failures.add(`scheduler: "${id}" updated while a hold names it`);
+        }
+      },
+      found: () => ({ failures: [...failures], ...(!any && { na: "the page gives its scheduler nothing to run" }) }),
+    };
   },
 };

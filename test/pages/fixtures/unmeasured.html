@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>a page that hides something from the gate</title>
+<style>
+  /* The page root keeps the page background. body and every ancestor of a placeholder stay transparent. */
+  html { background: rgb(32, 58, 90); }
+  body { margin: 0; height: 1800px; background: transparent; }
+  .ph { position: absolute; width: 120px; height: 90px; }
+  #a { left: 50px; top: 100px; }
+  #b { left: 50px; top: 1000px; }
+</style>
+</head>
+<body>
+<div id="a" class="ph"></div>
+<div id="b" class="ph"></div>
+<p id="cap">caption</p>
+<script type="module" src="/dist/test/pages/fixtures/unmeasured.js"></script>
+</body>
+</html>

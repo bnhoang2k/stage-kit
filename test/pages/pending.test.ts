@@ -1,23 +1,12 @@
-import path from "node:path";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { closeBrowser, openPage } from "../../src/checks/harness.ts";
+import { describe, expect, it } from "vitest";
 import type { PageHandle } from "../../src/checks/harness.ts";
-import { serve } from "../../src/checks/serve.ts";
 import { runGate } from "../../src/checks/gate.ts";
+import { ROOT, onCanvas, openReady, serveRepo } from "./rig.ts";
 
 // The pending barrier (Stage.pending): a seek, or a log the gate feeds, holds the page clock while registered async work is pending.
 // Fixture: test/pages/fixtures/pending.ts (a logged flag makes a view whose build waits on a wall-clock timer).
 
-const ROOT = path.resolve(import.meta.dirname, "../..");
-let server: Awaited<ReturnType<typeof serve>>;
-
-beforeAll(async () => {
-  server = await serve(ROOT);
-});
-afterAll(async () => {
-  await closeBrowser();
-  await server.close();
-});
+const server = serveRepo();
 
 const PAGE = "/test/pages/fixtures/pending.html";
 const LOG = [{ t: 0.5, kind: "flag", name: "open", v: true }];
@@ -26,24 +15,12 @@ const AT = 1200;
 
 type State = { t: number; views: { id: string; drawn: boolean; mode: string; p: number[] }[]; pending: { count: number; labels: string[]; late: string[] } };
 
-async function open(query: string): Promise<PageHandle> {
-  const h = await openPage(`${server.url}${PAGE}?stage-test&headless${query}`, { viewport: { width: 640, height: 480 } });
-  await h.page.waitForFunction("window.__fx !== undefined", undefined, { timeout: 15_000 });
-  return h;
-}
+const open = (query: string): Promise<PageHandle> =>
+  openReady(`${server.url}${PAGE}?stage-test&headless${query}`, { ready: "window.__fx !== undefined", viewport: { width: 640, height: 480 } });
 
-/** FNV-1a over the view's target, or "none" while it has no target. */
-const targetHash = (h: PageHandle, id: string): Promise<string> =>
-  h.page.evaluate((at) => {
-    const t = (window as unknown as { __stage: { target(i: string): { data: Float32Array } | null } }).__stage.target(at);
-    if (!t) return "none";
-    let x = 0x811c9dc5;
-    for (const b of new Uint8Array(t.data.buffer, t.data.byteOffset, t.data.byteLength)) {
-      x ^= b;
-      x = Math.imul(x, 0x01000193);
-    }
-    return (x >>> 0).toString(16);
-  }, id);
+/** A hash of the view's target, or null while it has none. */
+const targetHash = (h: PageHandle, id: string): Promise<number | null> =>
+  onCanvas(h, `(() => { const t = window.__stage.target(${JSON.stringify(id)}); return t && px.hashOf(t.data); })()`);
 
 describe("pending barrier", () => {
   for (const [name, query] of [
@@ -51,7 +28,7 @@ describe("pending barrier", () => {
     ["work the page registers with stage.pending", "&page"],
   ] as const) {
     it(`seek-twice: ${name} that a logged input starts lands at the same page-clock moment in two fresh seeks`, async () => {
-      const out: { views: string; target: string; state: State }[] = [];
+      const out: { views: string; target: number | null; state: State }[] = [];
       for (const live of [150, 900]) {
         const h = await open(query);
         try {
@@ -68,7 +45,7 @@ describe("pending barrier", () => {
       const [a, b] = out as [(typeof out)[0], (typeof out)[0]];
       // The seek held for the build: the view is up and drawn at the seeked moment, with a target, in both pages.
       expect(a.state.views.map((v) => [v.id, v.drawn])).toEqual([["late", true]]);
-      expect(a.target).not.toBe("none");
+      expect(a.target).not.toBeNull();
       expect(a.state.t).toBeCloseTo(AT / 1000, 9);
       expect(a.state.pending).toEqual({ count: 0, labels: [], late: [] });
       // And the same in both.
@@ -101,7 +78,7 @@ describe("pending barrier", () => {
       expect(s.actors.find((a) => a.id === "top")?.on, "the top's actor after the seek").toBe(false);
       const v = s.views.find((x) => x.id === "late");
       expect(v?.mode, "the view after the seek").toBe("update");
-      expect(await targetHash(h, "late"), "the view's target after the seek").not.toBe("none");
+      expect(await targetHash(h, "late"), "the view's target after the seek").not.toBeNull();
     } finally {
       await h.close();
     }
@@ -124,7 +101,7 @@ describe("pending barrier", () => {
       const s = await h.stage<State & { actors: { id: string; on: boolean }[] }>("state");
       expect(await h.page.evaluate(() => scrollY), "the window after the seek: the replay's last fed scroll").toBe(1500);
       expect(s.views.find((x) => x.id === "late")?.mode, "the view after the seek").toBe("update");
-      expect(await targetHash(h, "late"), "the view's target after the seek").not.toBe("none");
+      expect(await targetHash(h, "late"), "the view's target after the seek").not.toBeNull();
     } finally {
       await h.close();
     }

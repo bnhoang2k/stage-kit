@@ -1,4 +1,4 @@
-// The kit coast's sky and brook (?look=kit-sun only; kit coast). With no such look nothing here runs.
+// The kit coast's sky and brook (?look=kit-sun). `real`, the page with no ?look=, takes only the mirror pass from here (brookMirror, keepShadows, matchFormat).
 //
 // The sky. The code's dome (coast.ts sky) is a sphere of radius 118 round the world's origin, and its shader reads the direction of
 // each point from that centre, not from the eye. The coast's cameras stand about 10 units under the centre and 50 units off it, so the
@@ -33,10 +33,6 @@ export const KIT_SKY = {
   mie: [0.012, 8, 0.03, 64],
   sun: { r: 0.0145, soft: 0.14, limb: 0.4, halo: [0.22, 0.7, 0.035, 5] },
 } as const;
-/** How far up the sky's gradient a view at elevation sine e is: 0 at (and under) the horizon, toward 1 at the zenith. The shader's rule. */
-export const skyShare = (e: number): number => 1 - Math.exp(-Math.max(e, 0) * KIT_SKY.zenith);
-/** How much of the haze's colour the sky takes at elevation sine e: hazeK at the horizon, thinning upward. The shader's rule. */
-export const hazeShare = (e: number): number => KIT_SKY.hazeK * Math.exp(-Math.max(e, 0) * KIT_SKY.haze);
 
 const f = (v: number): string => (Number.isInteger(v) ? v.toFixed(1) : String(v));
 const S = KIT_SKY;
@@ -58,7 +54,7 @@ void main(){ vec3 d=normalize(vW-cameraPosition);float e=d.y,up=max(e,0.);
   gl_FragColor = vec4(c, 1.0); }`;
 
 export type KitSky = {
-  /** Each frame, after the code coast's: the dome to the camera, the sun's colour and strength from the code's disc (its material's
+  /** Each frame, after coast.ts's: the dome to the camera, the sun's colour and strength from the code's disc (its material's
    * colour, 0 when it hides it under the horizon), and the code's disc hidden. */
   update(camera: T.Object3D, disc: T.Mesh): void;
   /** The sun's disc and halo off (the brook's mirror pass: the water's own glint draws the sun on it). */
@@ -108,18 +104,6 @@ export const KIT_BROOK = {
   deep: [-64, -74],
   ripple: { scale: 14, height: 0.002 },
 } as const;
-const smooth = (a: number, b: number, x: number): number => {
-  const t = Math.min(Math.max((x - a) / (b - a), 0), 1);
-  return t * t * (3 - 2 * t);
-};
-/** The flow's speed at z (units a second): fast out of the outlet (dz from it), slow along the brook, quick again toward the mouth. The shader's rule. */
-export function brookSpeed(z: number, outletZ: number): number {
-  const F = KIT_BROOK.flow;
-  const dz = Math.max(outletZ - z, 0);
-  const q = 1 - smooth(F.quicken[1], F.quicken[0], z);
-  const s = F.outlet + (F.along - F.outlet) * smooth(0, 10, dz);
-  return s + (F.mouth - s) * q;
-}
 
 const B = KIT_BROOK;
 const v3 = (v: readonly number[]): string => "vec3(" + v.map(f).join(",") + ")";
@@ -232,6 +216,22 @@ export function brookUnderLook(m: T.MeshStandardMaterial, height: { tex: T.Textu
   m.needsUpdate = true;
 }
 
+/**
+ * A place's shadow maps, drawn by its mirror pass already, are kept for the picture that follows: the same light over the same things. Without it
+ * every map was drawn twice a frame while water was in sight. Returns what puts the lights back.
+ */
+export function keepShadows(scene: T.Object3D): () => void {
+  const held: T.DirectionalLight[] = [];
+  scene.traverseVisible((o) => {
+    const l = o as T.DirectionalLight;
+    if (l.isLight && l.castShadow && l.shadow?.map && l.shadow.autoUpdate) held.push(l);
+  });
+  for (const l of held) l.shadow.autoUpdate = false;
+  return () => {
+    for (const l of held) l.shadow.autoUpdate = true;
+  };
+}
+
 /** Gives a mirror's target the buffers of the target the frame draws into: its sample count, and a stencil beside the depth or none. */
 export function matchFormat(rt: T.WebGLRenderTarget, frame: T.WebGLRenderTarget | null): void {
   const samples = frame?.samples ?? 0;
@@ -306,8 +306,8 @@ export function brookMirror(THREE: typeof T, s: Set3, u: BrookMirrorU, hide: rea
     during(true, r);
     u.uKbReflK.value.z = 1;
     // The brook is still drawn here (it discards every pixel), so its own picture is unbound while it is drawn into: a target read and
-    // written at once is an error the graphics driver warns of (at 22 to 31 s). Under `real` only, so
-    // that the other looks run exactly the code they had.
+    // written at once is an error the graphics driver warns of (at 22 to 31 s). Under `real` only:
+    // `kit-sun` has a film that holds its pixels.
     if (s.real) u.uKbRefl.value = null;
     r.setRenderTarget(rt);
     r.clear(true, true, true);

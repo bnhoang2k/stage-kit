@@ -91,5 +91,5 @@
   },
   "cells_uv": "scene/props.ts ATLAS: u0, v0, du, dv (three flips the picture on load, so v = 1 - row / 512). The tufts' cells are cut to the plant (3 px over its top, 2 px each side of its widest leaf, centred on its foot), so a tuft's height in the scene is the plant's",
   "alpha": "coverage: the shader keeps it with alpha to coverage and scales alpha up by 0.22 a mip level (scene/coded.ts propMaterial, cards), so a far tuft keeps its body instead of thinning to nothing",
-  "used_by": "scene/props.ts makeProps (the Weeds surface): 39 tufts as crossed pairs (4 triangles each) and 27 flat leaves and scraps"
+  "used_by": "scene/props.ts makeProps (the Weeds surface): 31 tufts as crossed pairs (4 triangles each) and 27 flat leaves and scraps"
 }

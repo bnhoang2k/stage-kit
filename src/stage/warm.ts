@@ -1,7 +1,6 @@
 // Warm-up and the parking distances. Warm-up draws a scene before its first visible frame, so every shader it needs is compiled ahead
 // and the first frame does not stall. The stage runs it when a view comes within one screen of what the canvas draws: the window plus
 // the riding canvas's margin above and below it (the drawn band). Parking measures from the same band.
-import type * as THREE from "three";
 import { createBeatClock } from "../clock/beat-clock.js";
 import type { BeatClock } from "../clock/beat-clock.js";
 import type { Box, CueSheet } from "../types.js";
@@ -38,10 +37,8 @@ export const isNear = (box: Box, winH: number, margin = 0): boolean => gapFromWi
 /** What `warm` needs from the stage. The stage implements it; this file touches no stage state itself. */
 export type WarmView = {
   sheet: CueSheet;
-  /** The shadow-map types the stage has seen scenes use so far. Empty when none: the scene then draws once with the stage's own. */
-  shadows(): readonly THREE.ShadowMapType[];
-  /** One update and one draw into a scratch target, with `clock`'s values and the shadow-map type set. Null keeps the stage's own. */
-  draw(clock: BeatClock, shadow: THREE.ShadowMapType | null): void;
+  /** One update and one draw into a scratch target, with `clock`'s values. */
+  draw(clock: BeatClock): void;
   /** One draw per probe point of the entry transition the view declared. [] when it declared none. */
   arrivingDraws(probes: readonly number[]): (() => void)[];
   /** One draw per moment the scene listed (`SceneInstance.warm`). [] when it listed none. */
@@ -71,17 +68,14 @@ export function clockAt(sheet: CueSheet, beat: number, at: number): BeatClock {
 }
 
 /**
- * Draws the view once at each beat's start and middle, with each shadow-map type seen, then the moments it
- * listed, then its arriving hand-offs at the probe points. Between draws it waits one frame, and longer while `admitted()` is false. It stops quietly when `live()` turns false.
+ * Draws the view once at each beat's start and middle, then the moments it listed, then its arriving hand-offs at the probe points. Between draws it waits one frame, and longer while `admitted()` is false. It stops quietly when `live()` turns false.
  */
 export async function warm(view: WarmView): Promise<void> {
   const draws: (() => void)[] = [];
-  const shadows = view.shadows();
-  const types: (THREE.ShadowMapType | null)[] = shadows.length > 0 ? [...shadows] : [null];
   view.sheet.beats.forEach((_, beat) => {
     for (const at of WARM_BEAT_AT) {
       const clock = clockAt(view.sheet, beat, at);
-      for (const type of types) draws.push(() => view.draw(clock, type));
+      draws.push(() => view.draw(clock));
     }
   });
   draws.push(...view.momentDraws(), ...view.arrivingDraws(WARM_PROBES));

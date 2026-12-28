@@ -6,6 +6,7 @@ import { createStage } from "../../../src/index.js";
 import type { InputEvent } from "../../../src/index.js";
 import { liveScene } from "./live-scene.js";
 import type { LiveLog, LiveMotion } from "./live-scene.js";
+import { hashOf, readAll } from "./pixels.js";
 
 const q = new URLSearchParams(location.search);
 
@@ -73,24 +74,8 @@ stage.bind(tcap, "film", "slide", (el, v) => {
 
 const canvas = stage.renderer.domElement;
 
-/** The whole drawing buffer, as bytes. */
-function pixels(): Uint8Array {
-  const gl = stage.renderer.getContext();
-  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-  const out = new Uint8Array(canvas.width * canvas.height * 4);
-  gl.readPixels(0, 0, canvas.width, canvas.height, gl.RGBA, gl.UNSIGNED_BYTE, out);
-  return out;
-}
-
-/** FNV-1a over the drawing buffer: equal hashes mean equal pixels. */
-function hash(): string {
-  let h = 0x811c9dc5;
-  for (const b of pixels()) {
-    h ^= b;
-    h = Math.imul(h, 0x01000193);
-  }
-  return (h >>> 0).toString(16);
-}
+const pixels = (): Uint8Array => readAll(stage.renderer.getContext(), canvas);
+const hash = (): string => hashOf(pixels()).toString(16);
 
 const snaps = new Map<string, Uint8Array>();
 /** Keeps the drawing buffer under a name. */

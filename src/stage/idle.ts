@@ -29,6 +29,12 @@ export type WakeWatch = {
  */
 export const SCROLL_SETTLE = 0.25;
 
+/**
+ * How many live frames in a row must find the page quiet before the stage sleeps. A frame reads the page before what it runs has written to it: what
+ * `StageOptions.commit` puts on the page lands after the frame, and `drop` takes it for the frame's own. The second frame reads what the first left.
+ */
+export const QUIET_FRAMES = 2;
+
 /** Window and document events that may move or restyle a placeholder. Capture, so a scroll inside any element and a non-bubbling `load` count. */
 const EVENTS = ["scroll", "resize", "transitionrun", "transitionend", "transitioncancel", "animationstart", "animationend", "animationcancel", "load", "pointerover", "pointerout", "focusin", "focusout"] as const;
 

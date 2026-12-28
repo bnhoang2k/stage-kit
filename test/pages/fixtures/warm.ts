@@ -65,6 +65,8 @@ const fx = {
   /** The state of `lit` at its first live render. */
   firstLive: null as { counter: number; y: number } | null,
   warmUpdates: {} as Record<string, number>,
+  /** ?slow: each live update of `anchor`: its frame's rAF timestamp, so two of them are apart by the length the governor reads, and its render scale. */
+  scales: [] as { at: number; q: number }[],
   /** What the side scenes of `ho` were asked: the boxes they were sized to, and how many resets. */
   ho: { resizes: [] as { w: number; h: number }[], resets: 0 },
   /** The calls the scene of `other` got. */
@@ -97,6 +99,7 @@ function plain(id: string, hex: string, bypass: boolean): SceneDef {
           if (s.dt < 1e-3) fx.warmUpdates[id] = (fx.warmUpdates[id] ?? 0) + 1;
           if (stillMode && (window as unknown as { __still?: boolean }).__still === true) return { same: true };
           if (id === "anchor" && slowMs > 0) {
+            if (s.dt >= 1e-3) fx.scales.push({ at: frames.last, q: s.q });
             const until = performance.now() + slowMs; // motion-kit:not-motion
             while (performance.now() < until) {
               // A slow frame, on purpose.

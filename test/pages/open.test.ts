@@ -1,24 +1,14 @@
-import path from "node:path";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { closeBrowser, openPage } from "../../src/checks/harness.ts";
+import { describe, expect, it } from "vitest";
 import type { PageHandle } from "../../src/checks/harness.ts";
-import { serve } from "../../src/checks/serve.ts";
 import { runGate } from "../../src/checks/gate.ts";
 import type { InputEvent } from "../../src/stage/input-log.ts";
+import { PUMP, play } from "./pump.ts";
+import { ROOT, onCanvas, openReady, serveRepo } from "./rig.ts";
 
 // The logged open: a section that opens on a DOM click (fixtures/open.ts) sets a stage flag, and its open's work runs in the flag's listener. A
 // seek of a fresh page with the live run's log opens it again, so the view's beats, the page's open state and the pixels match the live run.
 
-const ROOT = path.resolve(import.meta.dirname, "../..");
-let server: Awaited<ReturnType<typeof serve>>;
-
-beforeAll(async () => {
-  server = await serve(ROOT);
-});
-afterAll(async () => {
-  await closeBrowser();
-  await server.close();
-});
+const server = serveRepo();
 
 type Ev = { t: number; kind?: string; name?: string; v?: boolean; owner?: string; y?: number; beat?: number; value?: string; ms?: number };
 
@@ -31,13 +21,20 @@ function viewerInputs(log: readonly Ev[]): Ev[] {
   for (const g of log.filter((e) => e.kind === "gap")) expect(g.ms, "a logged stall carries its cut-off").toBeGreaterThan(0);
   return log.filter((e) => e.kind !== "scroll" && e.kind !== "gap");
 }
-type Taken = { t: number; beat: number; p: number[]; state: string; label: string; hash: string; app: string };
+type Taken = { t: number; beat: number; p: number[]; state: string; label: string; hash: number; app: string };
 
-async function open(extra = ""): Promise<PageHandle> {
-  const h = await openPage(`${server.url}/test/pages/fixtures/open.html?stage-test&headless${extra}`, { viewport: { width: 1280, height: 720 } });
-  await h.page.waitForFunction("window.__fx !== undefined", undefined, { timeout: 15_000 });
-  return h;
-}
+const open = (extra = "", initScripts: string[] = []): Promise<PageHandle> =>
+  openReady(`${server.url}/test/pages/fixtures/open.html?stage-test&headless${extra}`, { ready: "window.__fx !== undefined", viewport: { width: 1280, height: 720 }, initScripts });
+
+/** Scrolls the page to the section, and lets the scroll's event reach the stage before its next frame. */
+const reach = (h: PageHandle): Promise<void> =>
+  h.page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        window.addEventListener("scroll", () => resolve(), { once: true });
+        window.scrollTo(0, 1000);
+      }),
+  );
 
 /** Waits until the stage's page clock has moved `s` seconds past now. */
 async function waitPage(h: PageHandle, s: number): Promise<void> {
@@ -45,33 +42,17 @@ async function waitPage(h: PageHandle, s: number): Promise<void> {
   await h.page.waitForFunction((end) => (window as unknown as { __stage: { state(): { t: number } } }).__stage.state().t >= end, t0 + s, { timeout: 15_000, polling: 16 });
 }
 
-/** The view's clock, the section's open state, the label, and a hash of the drawing buffer (FNV-1a). */
-function take(h: PageHandle): Promise<Taken> {
-  return h.page.evaluate(() => {
-    type St = { t: number; views: { id: string; beat: number; p: number[] }[] };
-    const s = (window as unknown as { __stage: { state(): St } }).__stage.state();
-    const v = s.views.find((x) => x.id === "sec") as St["views"][number];
-    const canvas = document.querySelector("canvas") as HTMLCanvasElement;
-    const gl = canvas.getContext("webgl2") as WebGL2RenderingContext;
-    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-    const bytes = new Uint8Array(canvas.width * canvas.height * 4);
-    gl.readPixels(0, 0, canvas.width, canvas.height, gl.RGBA, gl.UNSIGNED_BYTE, bytes);
-    let x = 0x811c9dc5;
-    for (const b of bytes) {
-      x ^= b;
-      x = Math.imul(x, 0x01000193);
-    }
-    return {
-      t: s.t,
-      beat: v.beat,
-      p: [...v.p],
-      state: (document.getElementById("sec") as HTMLElement).dataset["state"] ?? "",
-      label: (document.getElementById("label") as HTMLElement).textContent ?? "",
-      app: (document.getElementById("sec") as HTMLElement).dataset["app"] ?? "",
-      hash: (x >>> 0).toString(16),
-    };
-  });
-}
+/** The view's clock, the section's open state, the label, and a hash of the drawing buffer. */
+const take = (h: PageHandle): Promise<Taken> =>
+  onCanvas(
+    h,
+    `(() => {
+      const s = window.__stage.state();
+      const v = s.views.find((x) => x.id === "sec");
+      const { state = "", app = "" } = document.getElementById("sec").dataset;
+      return { t: s.t, beat: v.beat, p: [...v.p], state, label: document.getElementById("label").textContent ?? "", app, hash: px.hashOf(px.readAll(gl, canvas)) };
+    })()`,
+  );
 
 const click = (h: PageHandle, id: string): Promise<void> => h.page.evaluate((i) => (document.getElementById(i) as HTMLElement).click(), id);
 
@@ -134,19 +115,24 @@ describe("a click-opened view is a logged stage input", () => {
 
 describe("a direct pick and a named value are logged stage inputs", () => {
   it("a go cuts with no catch-up, a value reaches its listener, and a seek with the log makes both again", async () => {
-    const live = await open();
+    // The page's frames come from the test (pump.ts), so the pick and the go fall in the same moment of the beat however busy the machine is.
+    const live = await open("", [PUMP]);
     let log: Ev[];
     let ref: Taken;
     let cut: Taken;
     try {
-      await live.page.evaluate(() => window.scrollTo(0, 1000));
-      await waitPage(live, 0.2);
+      await reach(live);
+      await play(live, 0.2);
       await click(live, "opener");
-      await waitPage(live, 0.6); // landed, armed into beat 1, mid-way through it
+      await play(live, 0.6); // landed, armed into beat 1, mid-way through it
+      const mid = await take(live);
+      expect(mid.beat).toBe(1);
+      expect(mid.p[1]).toBeGreaterThan(0);
+      expect(mid.p[1]).toBeLessThan(1);
       await live.page.evaluate(() => (window as unknown as { __fx: { pick(a: string): void } }).__fx.pick("b"));
       await live.page.evaluate(() => (window as unknown as { __fx: { jump(b: number): void } }).__fx.jump(3));
       cut = await take(live);
-      await waitPage(live, 0.8);
+      await play(live, 0.8);
       ref = await take(live);
       log = await live.stage<Ev[]>("log");
     } finally {
@@ -202,17 +188,17 @@ describe("the gate's --log and its views guard", () => {
   }, 120_000);
 
   it("--log: with a live run's log, the four replay checks test the lazily mounted, click-opened view and pass", async () => {
-    const live = await open("&lazy");
+    const live = await open("&lazy", [PUMP]);
     let log: InputEvent[];
     try {
-      await live.page.evaluate(() => window.scrollTo(0, 1000));
-      await waitPage(live, 0.3);
+      await reach(live);
+      await play(live, 0.3);
       await click(live, "opener");
-      await waitPage(live, 1.2);
+      await play(live, 1.2);
       await click(live, "next");
-      await waitPage(live, 0.8);
+      await play(live, 0.8);
       await click(live, "next");
-      await waitPage(live, 0.8);
+      await play(live, 0.8);
       log = await live.stage<InputEvent[]>("log");
     } finally {
       await live.close();

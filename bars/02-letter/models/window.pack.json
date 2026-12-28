@@ -15,7 +15,7 @@
         {
           "id": "w01",
           "text": "A plastered wall section with the window opening cut through it",
-          "source": "A modelling choice. The thickness is the hall wall's 4-9/16 in. min_thickness is the thickness.",
+          "source": "A modelling choice. The thickness is a stock jamb's 4-9/16 in (REPORT.md). min_thickness is the thickness.",
           "min_thickness": 0.11588749999999999
         },
         {
@@ -41,8 +41,8 @@
         },
         {
           "id": "w05",
-          "text": "Casing: two legs in the hall's profile and a flat head",
-          "source": "2-1/4 in wide with a 3/16 in reveal, as the hall's (see hall_build.py). The head is a modelling choice. Nailed, so bonded. min_thickness is the thin inner edge.",
+          "text": "Casing: two moulded legs and a flat head",
+          "source": "2-1/4 in wide with a 3/16 in reveal, a stock casing (REPORT.md). The head is a modelling choice. Nailed, so bonded. min_thickness is the thin inner edge.",
           "min_thickness": 0.009000000000000001,
           "held": "bonded"
         },

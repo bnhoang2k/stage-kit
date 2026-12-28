@@ -3,7 +3,8 @@ import * as THREE from "three";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { LANDING_ROOF, laneFaces, townLayout } from "../../bars/02-letter/scene/houses.ts";
-import { buildLife, lampField } from "../../bars/02-letter/scene/life.ts";
+import { buildLife } from "../../bars/02-letter/scene/life.ts";
+import { lampMap } from "../../bars/02-letter/scene/night.ts";
 import { GROUND, UPM, lifePlan, type LifeAt } from "../../bars/02-letter/scene/lifeplan.ts";
 import { SIGN_UV } from "../../bars/02-letter/scene/lifesigns.ts";
 import { END_Z, LANE_PLAN, LANE_X, OUTLET, WATER_Y } from "../../bars/02-letter/scene/route.ts";
@@ -125,7 +126,9 @@ describe("the street's life", () => {
   });
 
   it("the night's lamplight stands in the streets and never inside a house", () => {
-    const f = lampField(plan);
+    // The picture the page reads: its alpha is the light of all the lamps in sight, times 0.2.
+    const px = lampMap(THREE, plan).map.image.data as unknown as Uint16Array;
+    const f = Float64Array.from({ length: px.length / 4 }, (_, i) => THREE.DataUtils.fromHalfFloat(px[i * 4 + 3]!) / 0.2);
     expect(f.every((v) => Number.isFinite(v) && v >= 0)).toBe(true);
     const at = (x: number, z: number): number => f[Math.floor(((z + 62) / 58) * 512) * 256 + Math.floor(((x + 14) / 28) * 256)]!;
     for (const h of plan.feet.filter((q) => Math.abs(q.x) < 11 && q.z > -58)) expect(at(h.x, h.z)).toBe(0);

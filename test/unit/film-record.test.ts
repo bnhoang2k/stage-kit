@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { FILM_VF, KEYFRAME_S, encodeArgs, frameMs, resumeFrame, warmList } from "../../src/cli/film-record.ts";
+import { FILM_VF, KEYFRAME_S, encodeArgs, filmRecord, frameMs, resumeFrame, warmList } from "../../src/cli/film-record.ts";
+import { gridSteps } from "../../src/stage/seek.ts";
 
 describe("warmList", () => {
   it("is the times at which the program count first rises", () => {
@@ -54,6 +55,18 @@ describe("frame times", () => {
     expect(frameMs(1)).toBeCloseTo(33.3333333, 6);
     expect(Number.isInteger(frameMs(1))).toBe(false);
     expect(frameMs(1379)).toBeCloseTo(45966.6667, 3);
+  });
+
+  it.each([20, 30, 60])("at %i frames a second, frame k is at k / fps seconds, on the page's 1/60 s step grid, and every frame of a take is inside it", (fps) => {
+    expect(frameMs(fps, fps)).toBe(1000);
+    expect(frameMs((46 * fps) - 1, fps)).toBeLessThan(46_000);
+    expect(frameMs((46 * fps) - 1, fps)).toBeCloseTo(46_000 - 1000 / fps, 6);
+    // `stepTo` goes on from its last step only on a whole step; off the grid every frame would replay from 0.
+    for (const k of [1, 2, 7, 1379]) expect(gridSteps(frameMs(k, fps))).toBe((k * 60) / fps);
+  });
+
+  it.each([24, 25, 45, 120, 29.97])("--fps %f does not divide 60 and is refused, before anything is written", async (fps) => {
+    await expect(filmRecord({ root: "/nowhere", page: "bars/b/index.html", fps })).rejects.toThrow(`film: --fps ${fps} does not divide 60`);
   });
 
   it("resumes at the first missing frame", () => {

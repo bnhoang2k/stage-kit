@@ -1,26 +1,22 @@
 import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { closeBrowser, openPage } from "../../src/checks/harness.ts";
+import { describe, expect, it } from "vitest";
+import { openPage } from "../../src/checks/harness.ts";
 import { limitsFor } from "../../src/probe/sampler.ts";
 import { createProbeServer, headersFromVercel } from "../../src/probe/server.ts";
-import type { ProbeServer } from "../../src/probe/server.ts";
+import { FIELDS, serveProbe } from "./probe-rig.ts";
+import { CLOCK } from "./pump.ts";
 
-const ROOT = path.resolve(import.meta.dirname, "../..");
-let server: ProbeServer;
-let outDir: string;
-const FIELDS = ["p50", "p95", "dropShare", "frames", "longTasks", "renderer", "dpr", "scale", "device", "page", "at", "limits", "longTaskSource", "mode", "views"];
+const server = serveProbe();
 
-beforeAll(async () => {
-  outDir = await mkdtemp(path.join(os.tmpdir(), "stage-kit-probe-"));
-  server = await createProbeServer({ root: ROOT, port: 0, host: "127.0.0.1", outDir });
-});
-afterAll(async () => {
-  await closeBrowser();
-  await server.close();
-  await rm(outDir, { recursive: true, force: true });
-});
+/** The hand's side of the page: a scroll of its own, and every scroll that the page asks for. */
+const HAND = `(() => {
+  const real = window.scrollTo.bind(window);
+  const asked = [];
+  window.__hand = { to: (y) => real(0, y), asked };
+  window.scrollTo = (...a) => { asked.push(a); real(...a); };
+})();`;
 
 async function walk(query: string, page = "two-views.html"): Promise<void> {
   const h = await openPage(`${server.url}/test/pages/fixtures/${page}?${query}`, { viewport: { width: 1280, height: 800 } });
@@ -35,10 +31,10 @@ async function walk(query: string, page = "two-views.html"): Promise<void> {
 describe("the probe", () => {
   it("walks the two-view fixture and writes one result with every field", async () => {
     await walk("stage-test&probe&device=Test%20Phone");
-    const files = await readdir(outDir);
+    const files = await readdir(server.outDir);
     expect(files).toHaveLength(1);
     expect(files[0]).toMatch(/^\d{4}-\d{2}-\d{2}-test-phone-two-views\.json$/);
-    const r = JSON.parse(await readFile(path.join(outDir, files[0]!), "utf8")) as Record<string, unknown>;
+    const r = JSON.parse(await readFile(path.join(server.outDir, files[0]!), "utf8")) as Record<string, unknown>;
     for (const f of FIELDS) expect(r, f).toHaveProperty(f);
     expect(r["frames"]).toBeGreaterThan(0);
     expect(r["page"]).toBe("two-views");
@@ -59,9 +55,9 @@ describe("the probe", () => {
   it("waits for a stage created after an await, then walks both views", async () => {
     // The root and the relative page path are the ones the CLI uses: the repo root, the page by its path under it.
     await walk("stage-test&probe&device=Late", "late-stage.html");
-    const file = (await readdir(outDir)).find((f) => f.includes("-late-"));
+    const file = (await readdir(server.outDir)).find((f) => f.includes("-late-"));
     expect(file).toBeDefined();
-    const r = JSON.parse(await readFile(path.join(outDir, file!), "utf8")) as Record<string, unknown>;
+    const r = JSON.parse(await readFile(path.join(server.outDir, file!), "utf8")) as Record<string, unknown>;
     expect(r["mode"]).toBe("views");
     expect(r["views"]).toEqual(["a", "b"]);
     expect(r["page"]).toBe("late-stage");
@@ -101,14 +97,14 @@ describe("the probe", () => {
     expect((await post({ ...good, longTaskSource: "observer" })).status).toBe(400);
     const ok = await post({ ...good, mode: "scroll", longTaskSource: "frame-gap", limits: ["client says nothing"] });
     expect(ok.status).toBe(200);
-    const file = (await readdir(outDir)).find((f) => f.includes("-direct-"));
-    const r = JSON.parse(await readFile(path.join(outDir, file!), "utf8")) as { limits: string[] };
+    const file = (await readdir(server.outDir)).find((f) => f.includes("-direct-"));
+    const r = JSON.parse(await readFile(path.join(server.outDir, file!), "utf8")) as { limits: string[] };
     expect(r.limits).toEqual(limitsFor("frame-gap"));
   });
 
   it("never overwrites: a second result gets -2", async () => {
     await walk("stage-test&probe&device=Test%20Phone");
-    const files = (await readdir(outDir)).filter((f) => f.includes("-test-phone-"));
+    const files = (await readdir(server.outDir)).filter((f) => f.includes("-test-phone-"));
     expect(files).toHaveLength(2);
     expect(files.some((f) => /-two-views\.json$/.test(f))).toBe(true);
     expect(files.some((f) => /-two-views-2\.json$/.test(f))).toBe(true);
@@ -116,10 +112,10 @@ describe("the probe", () => {
 
   it("probes a page with no stage by scrolling it", async () => {
     await walk("probe&device=Plain");
-    const files = await readdir(outDir);
+    const files = await readdir(server.outDir);
     const plain = files.find((f) => f.includes("-plain-"));
     expect(plain).toBeDefined();
-    const r = JSON.parse(await readFile(path.join(outDir, plain!), "utf8")) as { frames: number; mode: string; maxScrollStep: number };
+    const r = JSON.parse(await readFile(path.join(server.outDir, plain!), "utf8")) as { frames: number; mode: string; maxScrollStep: number };
     expect(r.frames).toBeGreaterThan(0);
     expect(r.mode).toBe("scroll");
     // Scroll mode keeps the step: the walk's own pace, one 800 px window over 60 frames (walk.ts SCROLL_FRAMES_PER_SCREEN).
@@ -127,39 +123,44 @@ describe("the probe", () => {
   });
 
   it("hand mode: the page does not scroll itself, and the result's maxScrollStep is the largest step the hand made", async () => {
-    // The test stands in for the hand: one absolute scroll position per frame, round a fixed cycle. Its steps are 10, 25, 90, 40, 40, 90, 25, 10.
+    // The test stands in for the hand: one absolute scroll position per frame, round a fixed cycle. Its steps are 10, 25, 90, 40, 40, 90, 25, 10. It
+    // gives the page its frames and its clock too, 1/60 s each, so the number of frames in the walk's 10 s is known on every machine. The window is narrow,
+    // as each of the 600 is drawn.
     let stageMargin = -1;
-    const h = await openPage(`${server.url}/test/pages/fixtures/two-views.html?stage-test&probe&hand&device=Hand`, { viewport: { width: 1280, height: 800 } });
+    const h = await openPage(`${server.url}/test/pages/fixtures/two-views.html?stage-test&probe&hand&device=Hand`, { viewport: { width: 320, height: 800 }, initScripts: [CLOCK, HAND] });
     try {
-      await h.page.evaluate(() => {
+      const scrolls = await h.page.evaluate(async () => {
+        const w = window as unknown as { __hand: { to(y: number): void; asked: unknown[] }; __pump(ms: number): void; __probeDone?: unknown; __probeError?: string };
         const cycle = [0, 10, 35, 125, 165, 125, 35, 10];
-        let i = 0;
-        const tick = (): void => {
-          window.scrollTo(0, cycle[i % cycle.length] as number);
-          i++;
-          if ((window as unknown as { __probeDone?: unknown }).__probeDone === undefined) requestAnimationFrame(tick); // motion-kit:not-motion
-        };
-        requestAnimationFrame(tick); // motion-kit:not-motion
+        // 1,000 frames are more than the walk's 600 and its start; the wait lets the walk go on between two frames, and post its result.
+        for (let k = 1; k <= 1000 && w.__probeDone === undefined && w.__probeError === undefined; k++) {
+          w.__hand.to(cycle[k % cycle.length] as number);
+          w.__pump((k * 1000) / 60);
+          await new Promise((r) => setTimeout(r));
+        }
+        return w.__hand.asked;
       });
-      // The walk samples for SAMPLE_MS (10 s) of page time.
-      await h.page.waitForFunction("window.__probeDone !== undefined || window.__probeError !== undefined", undefined, { timeout: 60_000 });
+      await h.page.waitForFunction("window.__probeDone !== undefined || window.__probeError !== undefined", undefined, { timeout: 10_000, polling: 50 });
       expect(await h.page.evaluate("window.__probeError")).toBeUndefined();
+      // The walk goes to the page's top before it samples, and leaves the page alone from then on.
+      expect(scrolls).toEqual([[0, 0]]);
       stageMargin = (await h.stage<{ margin: number }>("state")).margin;
     } finally {
       await h.close();
     }
-    const file = (await readdir(outDir)).find((f) => f.endsWith("-hand-two-views.json"));
+    const file = (await readdir(server.outDir)).find((f) => f.endsWith("-hand-two-views.json"));
     expect(file).toBeDefined();
-    const r = JSON.parse(await readFile(path.join(outDir, file!), "utf8")) as Record<string, unknown>;
+    const r = JSON.parse(await readFile(path.join(server.outDir, file!), "utf8")) as Record<string, unknown>;
     expect(r["mode"]).toBe("hand");
     expect(r["maxScrollStep"]).toBe(90);
     expect(r["views"]).toEqual([]);
-    // About 10 s of frames: at 60 Hz that is about 600, so more than 300 is a run that sampled, not one that stopped early.
-    expect(r["frames"]).toBeGreaterThan(300);
+    // 10 s of 1/60 s frames is 600 of them, and the first one only starts the count. One more or less is how the clock's fractions add up.
+    expect(Math.abs((r["frames"] as number) - 599)).toBeLessThanOrEqual(1);
+    expect(r["p50"]).toBeCloseTo(1000 / 60, 1);
     // The result records the margin the stage ran with (the stage default here), whatever its value.
     expect(r["margin"]).toBe(stageMargin);
     expect(r["heights"]).toEqual({ start: expect.objectContaining({ innerHeight: 800 }), end: expect.objectContaining({ innerHeight: 800 }) });
-  }, 90_000);
+  });
 
   it("does not inject the walk without ?probe", async () => {
     const html = await (await fetch(`${server.url}/test/pages/fixtures/two-views.html?stage-test`)).text();

@@ -16,6 +16,7 @@ import {
 } from "../../src/checks/film.ts";
 import type { FreezeObs, Gap, Sample, SeamMeasurement, Tick, VideoFrame } from "../../src/checks/film.ts";
 import { CHECKS, OPT_IN_CHECKS } from "../../src/checks/gate.ts";
+import { speedVerdict } from "../../src/checks/lens-speed.ts";
 
 // The pass/fail rule of each film check, on recorded fixtures. The browser parts only measure; see src/checks/film.ts.
 
@@ -23,7 +24,8 @@ describe("the film checks are opt-in", () => {
   it("the default list has none of them and the opt-in list has all four", () => {
     const film = ["film-seam", "film-freeze", "film-handback", "film-stale"];
     expect(CHECKS.map((c) => c.name).filter((n) => film.includes(n))).toEqual([]);
-    expect(OPT_IN_CHECKS.map((c) => c.name)).toEqual(film);
+    // The one opt-in check that is no film check is last (test/unit/lens-speed.test.ts).
+    expect(OPT_IN_CHECKS.map((c) => c.name)).toEqual([...film, "lens-speed"]);
   });
 });
 
@@ -45,11 +47,11 @@ describe("worstTenthMean", () => {
     expect(worstTenthMean(hist)).toBeCloseTo(37.5, 10);
   });
 
-  it("is 0 for identical pictures and for none", () => {
+  it("is 0 for identical pictures, and no number for none", () => {
     const hist = new Array<number>(766).fill(0);
     hist[0] = 1000;
     expect(worstTenthMean(hist)).toBe(0);
-    expect(worstTenthMean(new Array<number>(766).fill(0))).toBe(0);
+    expect(worstTenthMean(new Array<number>(766).fill(0))).toBeNaN();
   });
 });
 
@@ -271,5 +273,35 @@ describe("staleVerdict", () => {
     expect(staleVerdict({ ...ok, liveDrew: false })[0]).toMatch(/drew nothing live/);
     expect(staleVerdict({ ...ok, messages: [] })[0]).toMatch(/no console message says the film is off as stale/);
     expect(staleVerdict({ ...ok, messages: ["stage-kit: film off: ?headless"] })).toHaveLength(1);
+  });
+});
+
+// A comparison with NaN is false, so a rule written the wrong way round lets a value nobody measured pass.
+describe("a value that is no number", () => {
+  const freeze: FreezeObs = { gaps: [{ at: 10, gap: 20, phase: "video" }], skips: [{ at: 10, skipped: 1 }], pictures: { video: 30, live: 2000 }, offAt: 46_000, firstPictureMs: 300, takeMs: 46_000 };
+  const seam: SeamMeasurement = { look: "take", t: 2, wantedFrame: 60, shownFrame: 60, worstTenth: 5, offset: [0, 0, 0] };
+
+  /** Each copy of `value` with one of its numbers made NaN, by the path to that number. */
+  function broken<T>(value: T, at = ""): [string, T][] {
+    if (typeof value === "number") return [[at, NaN as T]];
+    if (typeof value !== "object" || value === null) return [];
+    return Object.entries(value).flatMap(([k, v]) => broken(v, `${at}.${k}`).map(([path, x]): [string, T] => [path, (Array.isArray(value) ? value.map((y, i) => (String(i) === k ? x : y)) : { ...value, [k]: x }) as T]));
+  }
+  /** Where something is on a line of text, not what is judged. */
+  const placed = (path: string): boolean => /\.(?:at|t|offset\.\d)$/.test(path);
+
+  it("fails film-freeze, film-seam and lens-speed, whichever number it is", () => {
+    expect([freezeVerdict(freeze), seamVerdict([seam], SEAM_LIMIT), speedVerdict([{ at: "x", ms: 1 }], 4)]).toEqual([[], [], []]);
+    const passed = [
+      ...broken(freeze).filter(([, o]) => freezeVerdict(o).length === 0),
+      ...broken(seam).filter(([, m]) => seamVerdict([m], SEAM_LIMIT).length === 0),
+      ...broken({ at: "x", ms: 1 }).filter(([, t]) => speedVerdict([t], 4).length === 0),
+    ];
+    expect(passed.map(([path]) => path).filter((p) => !placed(p))).toEqual([]);
+    expect(broken(freeze).map(([path]) => path)).toContain(".pictures.live");
+  });
+
+  it("fails film-seam when no moment was measured", () => {
+    expect(seamVerdict([], SEAM_LIMIT)).toEqual(["film-seam: no moment was measured"]);
   });
 });

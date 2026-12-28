@@ -4,8 +4,9 @@
       uv run --project <model-kit checkout> python -B build.py redbud
     (and again with `sweetgum`)
 
-One pack per species, because a pack is grown from one species rules file. Each pack lives in
-its own folder (`redbud/`, `sweetgum/`) with its `.pack.json`, `.glb` and `scene/`.
+One pack per species, because a pack is grown from one species rules file. The build writes
+out/<species>/ (the scene folder the gate reads, the pack and the kit's .glb; not in git), and
+copies the `.pack.json` and `.glb` into the species' own folder (`redbud/`, `sweetgum/`).
 
 The grower is used as it is: the species files are the kit's own (bars 02-redbud and 04-sweetgum),
 read from the installed model-kit, not copied or changed. Each tree is grown full (the source the
@@ -91,6 +92,8 @@ SPECIES = {
 
 def build(species: str) -> None:
     sp = SPECIES[species]
+    bar = HERE / "out" / species
+    bar.mkdir(parents=True, exist_ok=True)
     folder = HERE / species
     folder.mkdir(exist_ok=True)
     pack = f"coast_{species}"
@@ -134,9 +137,11 @@ def build(species: str) -> None:
             (scene / RULES_DIR).mkdir()
             shutil.copyfile(rules_path, scene / RULES_DIR / rules_path.name)
 
-        install_bar(folder, pack, tmp=tmp, script=GROW_BUILD, style=STYLE, args=args,
+        install_bar(bar, pack, tmp=tmp, script=GROW_BUILD, style=STYLE, args=args,
                     sources=[Path(__file__).resolve()], timeout=TIMEOUT,
                     add_to_scene=add_to_scene)
+    for name in (f"{pack}.pack.json", f"{pack}.glb"):
+        shutil.copyfile(bar / name, folder / name)
 
 
 if __name__ == "__main__":

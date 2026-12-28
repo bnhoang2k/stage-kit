@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import { mkdir, open } from "node:fs/promises";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import path from "node:path";
@@ -25,7 +25,13 @@ export type ProbeServer = { url: string; port: number; close(): Promise<void> };
 const WALK_PREFIX = "/__stage-kit/";
 const WALK_TAG = `<script type="module" src="${WALK_PREFIX}walk.js"></script>`;
 
-/** The most a result may weigh. A result is a few hundred bytes. */
+/**
+ * Play mode's first script, ahead of the page's own: a page module that throws before the stage has a view runs before the walk, which is a
+ * module too. It keeps the page's errors and the stage's reports in `window.__probeErrors`, so the result can say what went wrong.
+ */
+const ERRORS_TAG = `<script>(() => { const said = (window.__probeErrors = []); addEventListener("error", (e) => said.push(e.message || "did not load: " + (e.target?.src || e.target?.href)), true); addEventListener("unhandledrejection", (e) => said.push(String(e.reason?.message || e.reason))); const log = console.error.bind(console); console.error = (...a) => { const line = a.map(String).join(" "); if (line.startsWith("stage-kit: ")) said.push(line); log(...a); }; })();</script>`;
+
+/** The most a result may weigh. Most are a few hundred bytes. A play result has a time per frame: 180 s at 120 frames a second is under 200 kB. */
 const MAX_BODY = 1_000_000;
 
 /** The built probe folder: `dist/src/probe` under the package root, found by walking up to package.json. */
@@ -125,10 +131,20 @@ function readBody(req: IncomingMessage): Promise<string> {
 
 const FIELDS = ["p50", "p95", "dropShare", "frames", "longTasks", "renderer", "dpr", "scale", "device", "page", "at"];
 
+/** A result file's text: indented, with a play run's frame times on one line, not one line for each frame. */
+function fileText(result: Record<string, unknown>): string {
+  const text = JSON.stringify(result, null, 2) + "\n";
+  const frameMs = result["frameMs"];
+  return Array.isArray(frameMs) ? text.replace(/"frameMs": \[[^\]]*\]/, () => `"frameMs": ${JSON.stringify(frameMs)}`) : text;
+}
+
+const isFile = (file: string): boolean => statSync(file, { throwIfNoEntry: false })?.isFile() === true;
+
 /** Serves `root` and accepts `POST /probe`. A page requested with `?probe` gets the walk script injected. */
 export async function createProbeServer(opts: ProbeServerOpts): Promise<ProbeServer> {
   const probeDir = builtProbeDir();
   const outDir = path.resolve(opts.outDir);
+  if (opts.walk !== undefined && !isFile(path.resolve(opts.walk))) throw new Error(`probe: --walk ${opts.walk} is not a file`);
 
   async function post(req: IncomingMessage, res: ServerResponse): Promise<void> {
     try {
@@ -144,12 +160,13 @@ export async function createProbeServer(opts: ProbeServerOpts): Promise<ProbeSer
         res.writeHead(400).end("longTaskSource must be observer or frame-gap");
         return;
       }
-      if (result["mode"] !== "views" && result["mode"] !== "scroll" && result["mode"] !== "hand") {
-        res.writeHead(400).end("mode must be views, scroll or hand");
+      if (result["mode"] !== "views" && result["mode"] !== "scroll" && result["mode"] !== "hand" && result["mode"] !== "play") {
+        res.writeHead(400).end("mode must be views, scroll, hand or play");
         return;
       }
-      // A views walk scrolls by jumps from view to view, so its largest scroll step says nothing about a flick: it is left out of the file.
-      if (result["mode"] === "views") delete result["maxScrollStep"];
+      // A views walk scrolls by jumps from view to view and a play walk never scrolls, so their largest scroll step says nothing about a flick:
+      // it is left out of the file.
+      if (result["mode"] === "views" || result["mode"] === "play") delete result["maxScrollStep"];
       // caps is optional (scroll-mode results omit it); when present it must be { float: boolean, samples: whole number >= 0 }.
       if ("caps" in result) {
         const c = result["caps"] as Record<string, unknown> | null;
@@ -163,8 +180,9 @@ export async function createProbeServer(opts: ProbeServerOpts): Promise<ProbeSer
       const variant = variantTag(url.searchParams.get("variant") ?? "");
       await mkdir(outDir, { recursive: true });
       // The limits come from the server, never from the page.
-      const saved = { ...result, limits: limitsFor(source as LongTaskSource), device, ...(variant && { variant }), userAgent: req.headers["user-agent"] ?? "" };
-      const file = await writeNew(outDir, resultStem(today(), device, page, variant), JSON.stringify(saved, null, 2) + "\n");
+      const limits = limitsFor(source as LongTaskSource, result["mode"] === "play");
+      const saved = { ...result, limits, device, ...(variant && { variant }), userAgent: req.headers["user-agent"] ?? "" };
+      const file = await writeNew(outDir, resultStem(today(), device, page, variant), fileText(saved));
       res.writeHead(200, { "Content-Type": "application/json" }).end(JSON.stringify({ file: path.relative(process.cwd(), file) }));
       opts.onResult?.(file, saved);
     } catch (e) {
@@ -184,7 +202,8 @@ export async function createProbeServer(opts: ProbeServerOpts): Promise<ProbeSer
       if (pathname.startsWith(WALK_PREFIX)) {
         const name = path.basename(pathname);
         const file = name === "walk.js" && opts.walk ? path.resolve(opts.walk) : path.join(probeDir, name);
-        if (!name.endsWith(".js") || !existsSync(file)) {
+        // A folder here would throw after the answer had begun.
+        if (!name.endsWith(".js") || !isFile(file)) {
           res.writeHead(404).end("not found");
           return true;
         }
@@ -195,8 +214,12 @@ export async function createProbeServer(opts: ProbeServerOpts): Promise<ProbeSer
     },
     transformHtml(html, url) {
       if (!url.searchParams.has("probe")) return html;
-      const at = html.lastIndexOf("</body>");
-      return at < 0 ? html + WALK_TAG : html.slice(0, at) + WALK_TAG + html.slice(at);
+      // The errors script goes first in the head, or after the doctype of a page with no head tag, which must stay first.
+      const head = /<head(\s[^>]*)?>/i.exec(html) ?? /<!doctype[^>]*>/i.exec(html);
+      const top = head ? head.index + head[0].length : 0;
+      const page = url.searchParams.has("play") ? html.slice(0, top) + ERRORS_TAG + html.slice(top) : html;
+      const at = page.lastIndexOf("</body>");
+      return at < 0 ? page + WALK_TAG : page.slice(0, at) + WALK_TAG + page.slice(at);
     },
   });
   return { url: s.url, port: s.port, close: s.close };

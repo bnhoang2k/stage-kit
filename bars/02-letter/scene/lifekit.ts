@@ -482,18 +482,6 @@ function postbox(k: Kit): void {
   k.cyl(0.012, 0.012, 0.02, [0.11, 0.66, 0.232], { c: 0xa08a50, r: 0.4, m: 0.8 }, [Math.PI / 2, 0, 0], 8);
 }
 
-/** Iron railings along x, w long, spear-headed on a low stone. */
-function railings(k: Kit, w: number): void {
-  k.box([w, 0.12, 0.16], [0, 0.06, 0], stone(0x9d9484));
-  for (const y of [0.24, 0.95]) k.box([w, 0.035, 0.012], [0, y, 0], iron(0x1f2322));
-  const n = Math.round(w / 0.125);
-  for (let i = 0; i < n; i++) {
-    const x = ((i + 0.5) / n - 0.5) * w;
-    k.bar([[x, 0.12, 0], [x, 1.04, 0]], 0.009, iron(0x1f2322), 5, false);
-    k.cyl(0.018, 0.001, 0.08, [x, 1.08, 0], iron(0x1f2322), [0, 0, 0], 5);
-  }
-}
-
 /** A street lamp on a column (h tall) or, with no column, a lantern on its wall bracket. Its glass glows. */
 function lanternHead(k: Kit, y: number, z: number, g: number): void {
   k.in([0, y, z], [0, 0, 0], () => {
@@ -759,8 +747,8 @@ function washing(k: Kit, w: number): void {
 /** What a piece of the plan is. */
 export type LifeKind =
   | "shop" | "awning" | "sign" | "bicycle" | "crate" | "fruit" | "crates" | "barrel" | "sack" | "pot" | "trough" | "chair" | "chairs" | "table" | "cart" | "bollard" | "aboard"
-  | "postbox" | "railings" | "lamp" | "wallLamp" | "boat" | "shed" | "butt" | "van" | "tree" | "festoon" | "washing" | "ivy" | "weed" | "drift" | "poster" | "ring" | "ladder" | "lifebuoy"
-  | "bucket" | "broom" | "bottles" | "basket" | "cable" | "cover" | "grate" | "handrail" | "meter" | "mat" | "plank" | "bush" | "rope";
+  | "postbox" | "lamp" | "wallLamp" | "boat" | "shed" | "butt" | "van" | "tree" | "festoon" | "washing" | "ivy" | "weed" | "drift" | "poster" | "ring" | "ladder" | "lifebuoy"
+  | "bucket" | "broom" | "bottles" | "basket" | "cable" | "cover" | "grate" | "meter" | "mat" | "plank" | "bush" | "rope";
 /** The parts a piece needs beyond its kind: a width or length, a height, a colour, a sign, a shop. */
 export type LifeArgs = { w?: number; h?: number; c?: number; c2?: number; sign?: SignName; shop?: Shop; n?: number; g?: number };
 
@@ -799,7 +787,6 @@ export function draw(k: Kit, kind: LifeKind, a: LifeArgs): void {
     case "bollard": return bollard(k, a.w ?? 0);
     case "aboard": return aboard(k, a.sign!);
     case "postbox": return postbox(k);
-    case "railings": return railings(k, w);
     case "lamp": return lampPost(k, h, a.g ?? 0);
     case "wallLamp": return wallLamp(k, a.g ?? 0);
     case "boat": return rowboat(k);
@@ -874,9 +861,6 @@ export function draw(k: Kit, kind: LifeKind, a: LifeArgs): void {
     case "grate":
       k.box([0.44, 0.02, 0.34], [0, 0, 0], iron(0x3c3936));
       return k.card(0.38, 0.28, [0, 0.0115, 0], print("grate", 0, 0.5), [-Math.PI / 2, 0, 0]);
-    case "handrail":
-      for (const z of [0.1, 0.55]) k.bar([[0, 0, z], [0, 0.95, z]], 0.018, iron(), 7, false);
-      return k.bar([[0, 1.05, 0.0], [0, 1.03, 0.1], [0, 0.96, 0.55], [0, 0.93, 0.64], [0, 0.86, 0.66]], 0.02, iron(), 7);
     case "meter":
       k.box([0.36, 0.46, 0.14], [0, 0, 0.07], paint(0x9a978a, 0.55), [0, 0, 0], 0.015);
       k.box([0.3, 0.4, 0.012], [0, 0, 0.145], paint(0x8b887c, 0.55));

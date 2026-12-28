@@ -1,5 +1,6 @@
 import type { Sampler } from "../probe/sampler.js";
 import type { InputEvent } from "./input-log.js";
+import type { LensTime } from "./gpu-timer.js";
 
 /** What motion-kit's `window.__state()` returns (REFERENCE.md "The objects a page reports"). */
 export type SeekState = {
@@ -41,6 +42,10 @@ export type HookHost = {
   bound(): Element[];
   /** The bound elements whose CSS transitions and animations run on the page clock (every bound one but the `bindAnimations` roots). */
   clocked(): Element[];
+  /** Turns the graphics card's timer for the lenses on or off. False when the browser has none, or draws in software. */
+  lensTiming(on: boolean): boolean;
+  /** Each lens draw's time on the graphics card, with its view, since the timing went on or the last call. */
+  lensTimes(): Promise<LensTime[]>;
   /** The view's target as last drawn, before the finishing pass, or null while it has none. */
   target(id: string): { w: number; h: number; float: boolean; data: Float32Array } | null;
 };
@@ -100,6 +105,15 @@ const stageHooks = (host: HookHost) => ({
   handoffStill: (id: string, p: number, reverse = false, solo: 0 | 1 | null = null) => host.handoffStill(id, p, reverse, solo),
   /** The view's target before the finishing pass: `{ w, h, float, data }`, RGBA per pixel from the bottom row up. The gate's `hdr-headroom`, `scrub-symmetry` and `reduced-collapse` read it. */
   target: (id: string) => host.target(id),
+  /** On: each draw of a lens (`createLens`) is timed on the graphics card. False when the browser has no timer for it, or draws in software. Off throws away times not read. */
+  lensTiming: (on: boolean) => host.lensTiming(on),
+  /**
+   * Each lens draw's time on the graphics card as `{ view, ms }`, `view` the one whose lens it was, in the order they were drawn, since the timing
+   * went on or the last call. It waits for the card. A lens drawn inside another lens's `join` has no time of its own: the outer one's holds it.
+   * While the timing is on the card finishes its other work before and after each lens, so a time holds the lens alone, and the page runs slower.
+   * A draw whose time the driver marks as wrong, one that threw and one lost with the context are left out.
+   */
+  lensTimes: () => host.lensTimes(),
   /** The elements the stage writes to through page bindings. The gate's `page-seek` reads their computed style; every other element's CSS is the page's own. */
   bound: () => host.bound(),
   /** The bound elements whose CSS runs on the page clock. Seek-twice reads their animations after a seek and fails one that still runs on its own clock. */

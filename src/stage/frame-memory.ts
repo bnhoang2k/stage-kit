@@ -1,8 +1,9 @@
 import type { Box } from "../types.js";
 
 /**
- * Everything one frame leaves for the next. The stage holds it in one object and reads it nowhere else, so a seek that replaces the object starts
- * as a page that has run no frame. A new value a frame carries over goes here, never in a variable of its own beside it: then no reset can miss it.
+ * Everything one frame leaves for the next to read. The stage holds it in one object, so a seek that replaces the object starts as a page that has
+ * run no frame. A new value a frame carries over goes here, never in a variable of its own beside it: then no reset can miss it. What a frame keeps
+ * outside it (the page's reach, the owed warm-up, the scheduler's decisions, a view's mode, which scenes ran) each frame writes before it reads.
  */
 export type FrameMemory = {
   /** The frame index: the grain's and the dither's seed. */
@@ -28,6 +29,10 @@ export type FrameMemory = {
   owed: number;
   /** A view moved in the last frame drawn: its scene answered neither `same` nor `rest`, or a hand-off ran. */
   moved: boolean;
+  /** Frames are running slow (`s.slow`, slow.ts). While it is true the stage does not sleep: the still picture draws once more without it. */
+  slow: boolean;
+  /** Live frames in a row, up to the last one, that found the page quiet. The stage sleeps at `QUIET_FRAMES`. */
+  quiet: number;
 };
 
 /** What one frame of a view leaves for its next. */
@@ -61,6 +66,8 @@ export const freshFrameMemory = (scrollY: number): FrameMemory => ({
   frameGap: 0,
   owed: 0,
   moved: false,
+  slow: false,
+  quiet: 0,
 });
 
 /** The memory of a view no frame has seen. */

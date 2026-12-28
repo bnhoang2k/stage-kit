@@ -8,25 +8,18 @@
 //
 // The page's `?look=` picks the look a check tests (none: `take`); `film-seam` with no `?look=` tests every look that has a film.
 
-import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
+import { FILM_EL, FILM_SCALE, FILM_WINDOW, NO_FILM_BOX, frameMs, seamMoments } from "../film/recording.js";
 import type { Check, Finding, GateCtx } from "./check.js";
 import { openPage, PLAYWRIGHT_MISSING } from "./harness.js";
 import type { PageHandle } from "./harness.js";
 
-/** The film's box, where the recorder plays the take and the stage puts the video (`DEFAULT_EL` in src/cli/film-record.ts). */
-const FILM_EL = "#letter";
-/** The recorder's window and device scale (`WINDOW`, `DEVICE_SCALE` in src/cli/film-record.ts): the box is then 1920 x 1200 device pixels, the size of the video, so a video pixel is a screen pixel. */
-const WINDOW = { width: 1096, height: 900 };
-const DEVICE_SCALE = 1920 / 1064;
 /** The video's own sources, in the page's order and with the page's type strings (bars/02-letter/scene/film.ts `filmSources`). */
 const SOURCE_TYPES = [
   { ext: "av1", type: "video/mp4; codecs=av01.0.08M.08" },
   { ext: "h264", type: "video/mp4; codecs=avc1.640028" },
 ] as const;
-
-/** The seek time of video frame `k`, in ms, as the recorder made it (`frameMs` in src/cli/film-record.ts). */
-const frameMs = (k: number): number => (k * 100) / 3;
 
 // ---- the look a check tests ----
 
@@ -40,11 +33,6 @@ export function filmLooks(pageFile: string): string[] {
     .sort();
 }
 
-/** The look the page's address names (`?look=`), or `take`: the page with no look. */
-export function lookOf(url: string): string {
-  return new URL(url).searchParams.get("look") ?? "take";
-}
-
 /** `url` with its look and `extra` flags set: `take` has no `look` parameter. */
 function lookUrl(url: string, look: string, extra = ""): string {
   const u = new URL(url);
@@ -55,7 +43,12 @@ function lookUrl(url: string, look: string, extra = ""): string {
 }
 
 type Sidecar = { take: number; fps: number; warm: number[]; code: string };
-const readSidecar = (pageFile: string, look: string): Sidecar => JSON.parse(readFileSync(path.join(path.dirname(pageFile), "film", `${look}.json`), "utf8")) as Sidecar;
+function readSidecar(pageFile: string, look: string): Sidecar {
+  const side = JSON.parse(readFileSync(path.join(path.dirname(pageFile), "film", `${look}.json`), "utf8")) as Sidecar;
+  // Every moment and bound of the film checks comes from these two: without them each comparison would be with no number.
+  for (const key of ["take", "fps"] as const) if (!(Number.isFinite(side[key]) && side[key] > 0)) throw new Error(`film/${look}.json: ${key} is ${String(side[key])}, not a number above 0`);
+  return side;
+}
 
 /** The film's looks a check tests, or the `n/a` line that says why there are none. `all`: with no `?look=` on the page, every look; else the page's look only. */
 function pickLooks(ctx: GateCtx, all: boolean): { looks: string[] } | { na: string } {
@@ -79,9 +72,6 @@ function pickLooks(ctx: GateCtx, all: boolean): { looks: string[] } | { na: stri
  * the mean colour offset of every moment is under 0.8 of 255 in each channel. For scale, the planted fault of one video frame late reads 32.08 at 24 s.
  */
 export const SEAM_LIMIT = 16.17;
-/** The moments the seam is measured at, in seconds. */
-export const SEAM_MOMENTS = [2, 16.5, 24, 30, 40];
-
 export type SeamMeasurement = {
   look: string;
   /** The moment, seconds. */
@@ -98,11 +88,11 @@ export type SeamMeasurement = {
 /**
  * The mean absolute difference over the worst 10% of pixels, on a 0..255 scale. `hist[s]` is how many pixels have a summed absolute difference of `s`
  * over R, G and B (0..765); a pixel's difference is `s / 3`. It takes the pixels from the largest difference down until a tenth of all are counted
- * (the last bin only in part) and averages them. A box with no pixels gives 0.
+ * (the last bin only in part) and averages them. A box with no pixels gives NaN: nothing was compared.
  */
 export function worstTenthMean(hist: readonly number[]): number {
   const total = hist.reduce((a, b) => a + b, 0);
-  if (total === 0) return 0;
+  if (total === 0) return NaN;
   let need = total * 0.1;
   let sum = 0;
   const want = need;
@@ -116,10 +106,11 @@ export function worstTenthMean(hist: readonly number[]): number {
 
 /** The failures of a seam run: a moment over the limit, and a measurement that was not of the frame asked for (so a harness slip cannot pass). */
 export function seamVerdict(ms: readonly SeamMeasurement[], limit: number): string[] {
+  if (ms.length === 0) return ["film-seam: no moment was measured"];
   const out: string[] = [];
   for (const m of ms) {
     if (m.shownFrame !== m.wantedFrame) out.push(`film-seam: ${m.look} at ${m.t} s: the browser showed video frame ${m.shownFrame}, not frame ${m.wantedFrame}, so the measure compared the wrong picture`);
-    else if (m.worstTenth > limit) out.push(`film-seam: ${m.look} at ${m.t} s: the video and live differ by ${m.worstTenth.toFixed(2)} of 255 at their worst tenth, over the limit ${limit.toFixed(2)}`);
+    else if (!(m.worstTenth <= limit)) out.push(`film-seam: ${m.look} at ${m.t} s: the video and live differ by ${m.worstTenth.toFixed(2)} of 255 at their worst tenth, over the limit ${limit.toFixed(2)}`);
   }
   return out;
 }
@@ -179,23 +170,29 @@ function addVideoInPage([sel, base, look, sources]: [string, string, string, rea
   });
 }
 
-/** In the page: shows the frame at `time` and says which frame the browser presented (its `mediaTime`), or null when no frame callback came. The video is then visible over the live canvas. */
-function showFrameInPage([time]: [number]): Promise<number | null> {
-  return new Promise((resolve, reject) => {
-    const v = (window as unknown as { __filmVideo: HTMLVideoElement }).__filmVideo;
-    v.style.opacity = "1";
-    let done = false;
-    const finish = (mediaTime: number | null): void => {
-      if (!done) {
-        done = true;
-        resolve(mediaTime);
-      }
-    };
-    v.requestVideoFrameCallback((_now, meta) => finish(meta.mediaTime));
-    v.addEventListener("seeked", () => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(() => finish(null), 400))), { once: true });
-    v.addEventListener("error", () => reject(new Error("the video failed to seek")), { once: true });
-    v.currentTime = time;
-  });
+/**
+ * In the page: shows the frame at `time` and says which frame the browser presented (its `mediaTime`), or null when no frame callback came. The video is
+ * then visible over the live canvas.
+ * It seeks twice, first to a time just before. A video that was not on screen has nowhere to put its first new frame: the browser reports that frame and
+ * goes on showing the one before it, for good. The second frame finds the video on screen.
+ */
+async function showFrameInPage([time]: [number]): Promise<number | null> {
+  const v = (window as unknown as { __filmVideo: HTMLVideoElement }).__filmVideo;
+  const drawn = (): Promise<void> => new Promise((then) => requestAnimationFrame(() => requestAnimationFrame(() => then()))); // motion-kit:not-motion
+  const seek = (to: number): Promise<number | null> =>
+    new Promise((resolve, reject) => {
+      v.requestVideoFrameCallback((_now, meta) => resolve(meta.mediaTime));
+      v.addEventListener("seeked", () => void drawn().then(() => setTimeout(() => resolve(null), 400)), { once: true }); // motion-kit:not-motion
+      v.addEventListener("error", () => reject(new Error("the video failed to seek")), { once: true });
+      v.currentTime = to;
+    });
+  v.style.opacity = "1";
+  await drawn();
+  await seek(Math.max(0, time - 0.2));
+  await drawn();
+  const shown = await seek(time);
+  await drawn();
+  return shown;
 }
 
 type Box = { x: number; y: number; width: number; height: number };
@@ -203,30 +200,30 @@ type Box = { x: number; y: number; width: number; height: number };
 /**
  * Measures the seam of one look: at each moment the video's frame, as the browser shows it in the film's box, against live's frame at the same
  * time (the page's own `seek`, in `?seek&stage-test&headless`, in the same window, graphics card and device scale). One page serves both: the video
- * is put over the box for the video's picture and hidden for live's. `frameShift` is the planted fault (the video frame that many after the one asked for).
- * `saveDir`: where to write each pair of pictures (a diagnostic).
+ * is put over the box for the video's picture and hidden for live's. `frameShift` shows the video that many frames late (the planted fault of this check's test).
  */
 export async function measureSeam(
   url: string,
   look: string,
   pageFile: string,
-  moments: readonly number[] = SEAM_MOMENTS,
-  opts: { frameShift?: number; saveDir?: string; track?: Track } = {},
+  moments?: readonly number[],
+  opts: { frameShift?: number; track?: Track } = {},
 ): Promise<SeamMeasurement[]> {
   const side = readSidecar(pageFile, look);
-  const h = await openPage(lookUrl(url, look, "seek&stage-test&headless"), { viewport: WINDOW, deviceScaleFactor: DEVICE_SCALE, hardwareGl: true });
+  const h = await openPage(lookUrl(url, look, "seek&stage-test&headless"), { viewport: FILM_WINDOW, deviceScaleFactor: FILM_SCALE, hardwareGl: true });
   const untrack = (opts.track ?? noTrack)(() => h.close());
   try {
     await h.page.waitForFunction("window.__stage !== undefined && window.__stage.state().views.length > 0 && window.__stage.state().pending.count === 0", undefined, { timeout: 120_000, polling: 100 });
+    if (!(await h.page.evaluate((sel) => document.querySelector(sel) !== null, FILM_EL))) throw new Error(NO_FILM_BOX);
     await h.page.evaluate(addVideoInPage, [FILM_EL, h.page.url(), look, SOURCE_TYPES] as [string, string, string, readonly { ext: string; type: string }[]]);
     const box = (await h.page.evaluate((sel) => {
       const r = document.querySelector(sel)?.getBoundingClientRect();
       return r ? { x: Math.round(r.x), y: Math.round(r.y), width: Math.round(r.width), height: Math.round(r.height) } : null;
     }, FILM_EL)) as Box | null;
-    if (!box) throw new Error(`the page has no element ${FILM_EL}`);
+    if (!box) throw new Error(NO_FILM_BOX);
     const out: SeamMeasurement[] = [];
     let first = true;
-    for (const t of [...moments].sort((a, b) => a - b)) {
+    for (const t of [...(moments ?? seamMoments(side.take))].sort((a, b) => a - b)) {
       const k = Math.round(t * side.fps);
       const wantedFrame = k + (opts.frameShift ?? 0);
       // Live first: the video hidden, the page's own clock at the frame's time (the recorder's own times, unrounded).
@@ -234,7 +231,7 @@ export async function measureSeam(
         const v = (window as unknown as { __filmVideo: HTMLVideoElement }).__filmVideo;
         v.style.opacity = "0";
       });
-      await h.stage(first ? "seek" : "stepTo", frameMs(k));
+      await h.stage(first ? "seek" : "stepTo", frameMs(k, side.fps));
       first = false;
       const live = await h.page.screenshot({ type: "png", clip: box, timeout: 100_000 });
       // A quarter frame past the frame's own time, so the seek lands on this frame and not the one before it (a time on the edge may round either way).
@@ -245,10 +242,6 @@ export async function measureSeam(
       const d = await h.page.evaluate(diffInPage, [video.toString("base64"), live.toString("base64")] as [string, string]);
       if (d.error) throw new Error(d.error);
       out.push({ look, t, wantedFrame, shownFrame, worstTenth: worstTenthMean(d.hist), offset: d.offset.map((x) => Math.round(x * 100) / 100) as [number, number, number] });
-      if (opts.saveDir) {
-        writeFileSync(path.join(opts.saveDir, `${look}-${t}-video.png`), video);
-        writeFileSync(path.join(opts.saveDir, `${look}-${t}-live.png`), live);
-      }
     }
     return out;
   } finally {
@@ -264,7 +257,7 @@ export const filmSeam: Check = {
     const pick = pickLooks(ctx, true);
     if ("na" in pick) return { failures: [], na: pick.na };
     const all: SeamMeasurement[] = [];
-    for (const look of pick.looks) all.push(...(await measureSeam(ctx.url(), look, ctx.pageFile, ctx.seekMs !== null ? [ctx.seekMs / 1000] : SEAM_MOMENTS, { track: ctx.track })));
+    for (const look of pick.looks) all.push(...(await measureSeam(ctx.url(), look, ctx.pageFile, ctx.seekMs !== null ? [ctx.seekMs / 1000] : undefined, { track: ctx.track })));
     if (all.length === 0) return { failures: ["film-seam: no moment was measured"] };
     const worst = Math.max(...all.map((m) => m.worstTenth));
     return { failures: seamVerdict(all, SEAM_LIMIT), warnings: [`film-seam: worst tenth ${worst.toFixed(2)} of 255 over ${all.length} moments (limit ${SEAM_LIMIT.toFixed(2)})`] };
@@ -431,20 +424,20 @@ export type FreezeObs = {
 /** The failures of a freeze run: too few pictures to have measured anything, a film that went off, a gap over the limit (the last gap and the swap's included), a video that skipped frames, a slow first picture. */
 export function freezeVerdict(o: FreezeObs, limit = FREEZE_LIMIT_MS): string[] {
   const out: string[] = [];
-  if (o.pictures.video < MIN_VIDEO_PICTURES) out.push(`film-freeze: the video showed ${o.pictures.video} pictures (at least ${MIN_VIDEO_PICTURES} are needed), so nothing was measured of it`);
-  if (o.pictures.live > 0 && o.pictures.live < MIN_LIVE_PICTURES) out.push(`film-freeze: live showed ${o.pictures.live} pictures (at least ${MIN_LIVE_PICTURES} are needed), so nothing was measured of it`);
-  if (o.offAt !== null && o.offAt < o.takeMs) out.push(`film-freeze: the film went off at ${(o.offAt / 1000).toFixed(2)} s of the film (its video was removed before the take's end at ${(o.takeMs / 1000).toFixed(0)} s)`);
-  const over = o.gaps.filter((g) => g.gap > limit);
+  if (!(o.pictures.video >= MIN_VIDEO_PICTURES)) out.push(`film-freeze: the video showed ${o.pictures.video} pictures (at least ${MIN_VIDEO_PICTURES} are needed), so nothing was measured of it`);
+  if (o.pictures.live !== 0 && !(o.pictures.live >= MIN_LIVE_PICTURES)) out.push(`film-freeze: live showed ${o.pictures.live} pictures (at least ${MIN_LIVE_PICTURES} are needed), so nothing was measured of it`);
+  if (o.offAt !== null && !(o.offAt >= o.takeMs)) out.push(`film-freeze: the film went off at ${(o.offAt / 1000).toFixed(2)} s of the film (its video was removed before the take's end at ${(o.takeMs / 1000).toFixed(0)} s)`);
+  const over = o.gaps.filter((g) => !(g.gap <= limit));
   if (over.length > 0) {
     const worst = over.reduce((a, b) => (b.gap > a.gap ? b : a));
     out.push(`film-freeze: ${over.length} gap${over.length === 1 ? "" : "s"} over ${limit} ms between pictures shown; the worst is ${worst.gap.toFixed(0)} ms at ${(worst.at / 1000).toFixed(2)} s of the film (${worst.phase})`);
   }
-  const skips = o.skips.filter((s) => s.skipped >= SKIP_LIMIT);
+  const skips = o.skips.filter((s) => !(s.skipped < SKIP_LIMIT));
   if (skips.length > 0) {
     const worst = skips.reduce((a, b) => (b.skipped > a.skipped ? b : a));
     out.push(`film-freeze: the video skipped ${SKIP_LIMIT} or more frames (${Math.round(SKIP_LIMIT * (1000 / 30))} ms or more) in ${skips.length} place${skips.length === 1 ? "" : "s"}; the worst is ${worst.skipped} frames at ${(worst.at / 1000).toFixed(2)} s of the film`);
   }
-  if (o.firstPictureMs > FIRST_PICTURE_LIMIT_MS) out.push(`film-freeze: the first picture came ${(o.firstPictureMs / 1000).toFixed(2)} s after the load (the film starts within ${FIRST_PICTURE_LIMIT_MS / 1000} s)`);
+  if (!(o.firstPictureMs <= FIRST_PICTURE_LIMIT_MS)) out.push(`film-freeze: the first picture came ${(o.firstPictureMs / 1000).toFixed(2)} s after the load (the film starts within ${FIRST_PICTURE_LIMIT_MS / 1000} s)`);
   return out;
 }
 
@@ -474,16 +467,15 @@ async function launchVisible(capOff: boolean): Promise<import("playwright").Brow
  * `capOff` false (the check's verdict): a normal window, the frame rate capped to the display's, as a viewer has it. `capOff` true (the check's warning): the
  * cap off, so a gap is what a frame cost; it also makes the warm-up behind the video draw back to back. Measured on a desktop GPU with bar 02's take: cap off,
  * the video shows gaps of 158 to 292 ms while the scene warms behind it.
- * `initScripts`: extra page scripts (the planted faults of the tests of this check). `track`: the gate's hook, so a check past its bound closes this window.
+ * `track`: the gate's hook, so a check past its bound closes this window.
  */
-export async function measureFreeze(url: string, look: string, pageFile: string, opts: { capOff?: boolean; initScripts?: string[]; track?: Track } = {}): Promise<FreezeRun> {
+export async function measureFreeze(url: string, look: string, pageFile: string, opts: { capOff?: boolean; track?: Track } = {}): Promise<FreezeRun> {
   const side = readSidecar(pageFile, look);
   const browser = await launchVisible(opts.capOff ?? false);
   const untrack = (opts.track ?? noTrack)(() => browser.close());
   try {
     const context = await browser.newContext({ viewport: null });
     await context.addInitScript(REC_INIT);
-    for (const s of opts.initScripts ?? []) await context.addInitScript(s);
     const page = await context.newPage();
     // The display's refresh rate: the animation frames of a blank page for half a second (meaningless with the cap off).
     await page.goto("about:blank");
@@ -640,7 +632,7 @@ export function handbackVerdict(o: HandbackObs): string[] {
  */
 export async function measureHandback(url: string, look: string, pageFile: string, rate = HANDBACK_RATE, track: Track = noTrack): Promise<HandbackObs> {
   const side = readSidecar(pageFile, look);
-  const h = await openPage(lookUrl(url, look), { viewport: WINDOW, hardwareGl: true, initScripts: [REC_INIT] });
+  const h = await openPage(lookUrl(url, look), { viewport: FILM_WINDOW, hardwareGl: true, initScripts: [REC_INIT] });
   const untrack = track(() => h.close());
   try {
     const cdp = await h.page.context().newCDPSession(h.page);
@@ -729,9 +721,9 @@ async function watchVideo(h: PageHandle, ms: number, stopWhenShown: boolean): Pr
   return { shown, left };
 }
 
-/** Plays bar `look` with its `film/code.json` answered as it is (the control) and answered with another code (the stale run). */
+/** Plays bar `look` as it is (the control), then with its `film/code.json` answered with another code (the stale run). */
 export async function measureStale(url: string, look: string, track: Track = noTrack): Promise<StaleObs> {
-  const h = await openPage(lookUrl(url, look), { viewport: WINDOW, hardwareGl: true });
+  const h = await openPage(lookUrl(url, look), { viewport: FILM_WINDOW, hardwareGl: true });
   const untrack = track(() => h.close());
   try {
     const context = h.page.context();
@@ -739,13 +731,9 @@ export async function measureStale(url: string, look: string, track: Track = noT
     h.page.on("console", (m) => {
       if (/film/i.test(m.text())) messages.push(m.text());
     });
-    // The control: the same route, answered as the page's own file does.
-    await context.route("**/film/code.json", (route) => route.continue());
-    await h.page.reload({ waitUntil: "load" });
     const control = await watchVideo(h, 20_000, true);
     messages.length = 0;
     // The stale run: the checksum the page builds now differs from the one in the video's sidecar.
-    await context.unroute("**/film/code.json");
     await context.route("**/film/code.json", (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ code: "a-take-code-that-is-not-the-recorded-one" }) }));
     await h.page.reload({ waitUntil: "load" });
     // The film reads its sidecar at once and ends in the first seconds: watch the video for six.

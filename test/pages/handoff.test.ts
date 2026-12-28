@@ -1,19 +1,9 @@
-import path from "node:path";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { closeBrowser, openPage } from "../../src/checks/harness.ts";
+import { describe, expect, it } from "vitest";
+import { waitFrames as frames } from "../../src/checks/check.ts";
 import type { PageHandle } from "../../src/checks/harness.ts";
-import { serve } from "../../src/checks/serve.ts";
+import { openReady, serveRepo } from "./rig.ts";
 
-const ROOT = path.resolve(import.meta.dirname, "../..");
-let server: Awaited<ReturnType<typeof serve>>;
-
-beforeAll(async () => {
-  server = await serve(ROOT);
-});
-afterAll(async () => {
-  await closeBrowser();
-  await server.close();
-});
+const server = serveRepo();
 
 type Rect = { x: number; y: number; w: number; h: number };
 type HandoffState = { id: string; at: string; p: number; dir: 1 | -1; queued: number; active: boolean };
@@ -29,35 +19,8 @@ type Fx = {
 
 const PAGE = "/test/pages/fixtures/handoff.html";
 
-async function open(query = ""): Promise<PageHandle> {
-  const h = await openPage(`${server.url}${PAGE}?stage-test&headless${query}`, { viewport: { width: 1200, height: 420 } });
-  await h.page.waitForFunction("window.__fx !== undefined && window.__stage !== undefined", undefined, { timeout: 15_000 });
-  await frames(h, 4);
-  return h;
-}
-
-/** Waits for n new stage frames (the page clock `t` moving), not for wall time. */
-function frames(h: PageHandle, n: number): Promise<void> {
-  return h.page.evaluate(
-    (count) =>
-      new Promise<void>((resolve) => {
-        const st = (window as unknown as { __stage: { state(): { t: number } } }).__stage;
-        let last = st.state().t;
-        let seen = 0;
-        const tick = (): void => {
-          const t = st.state().t;
-          if (t !== last) {
-            last = t;
-            seen++;
-          }
-          if (seen >= count) resolve();
-          else requestAnimationFrame(tick); // motion-kit:not-motion
-        };
-        requestAnimationFrame(tick); // motion-kit:not-motion
-      }),
-    n,
-  );
-}
+const open = (query = ""): Promise<PageHandle> =>
+  openReady(`${server.url}${PAGE}?stage-test&headless${query}`, { viewport: { width: 1200, height: 420 }, frames: 4 });
 
 const state = (h: PageHandle): Promise<State> => h.stage<State>("state");
 

@@ -2,6 +2,8 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { CUT_STAY, MAX_LOG_MOMENTS, REST_CAP, REST_FRAMES, beatEnds, logMoments, momentsOf, restFailure, restTime, scrubPlan, tripFrom } from "../../src/checks/moments.ts";
+import { replayMoments } from "../../src/checks/replay.ts";
+import { createBeatClock } from "../../src/clock/beat-clock.ts";
 import { parseCueSheet } from "../../src/clock/cue-sheet.ts";
 import { STEP } from "../../src/clock/page-clock.ts";
 import type { CueSheet } from "../../src/types.ts";
@@ -129,5 +131,25 @@ describe("momentsOf, beatEnds and scrubPlan on a sheet with a side beat: they fo
     // s is written second and hangs off a by default, so it is the line here: the trip is timed by its 7 s
     const line = parseCueSheet({ scene: "t", beats: [b("a"), b("s", { dur: 7 })] });
     expect(scrubPlan(side, 2.4)).toEqual(scrubPlan(line, 2.4));
+  });
+});
+
+describe("replayMoments", () => {
+  const cue = { id: "c", role: "lead", start: 0, dur: 0.8, ease: "linear", motion: "m", rel: "none", src: "test" } as const;
+  const sheet: CueSheet = { scene: "s", beats: [{ id: "a", drive: "time", cues: [cue] }, { id: "b", drive: "time", cues: [cue] }, { id: "side", drive: "time", after: "a", cues: [cue] }] };
+
+  it("goes through each beat of the line, past the hold a sheet gets by itself, and through them again from each input", () => {
+    expect(replayMoments(sheet, [])).toEqual([100, 200, 300, 400, 500, 600, 700, 800, 900, 3900, 4000, 4100, 4200, 4300, 4400, 4500, 4600, 4720]);
+    expect(replayMoments(sheet, [10]).slice(-1)).toEqual([14_720]);
+  });
+
+  it("keeps the last moment when there are too many", () => {
+    const long: CueSheet = { scene: "s", beats: Array.from({ length: 40 }, (_, i) => ({ id: `b${i}`, drive: "time" as const, cues: [{ ...cue, id: `c${i}` }] })) };
+    const all = replayMoments(long, []);
+    expect(all.length).toBeLessThanOrEqual(121);
+    // The clock leaves each beat up to a step late, so a long sheet ends later than its beats add up to: the last moment must be past that.
+    const clock = createBeatClock(long);
+    for (let t = 0; t < (all.at(-1) as number) / 1000; t += STEP) clock.step(STEP);
+    expect(clock.p.every((p) => p === 1)).toBe(true);
   });
 });

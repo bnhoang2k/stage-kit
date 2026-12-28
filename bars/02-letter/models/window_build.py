@@ -35,7 +35,7 @@ ROLES = {  # linear base colour, roughness; the page's surfaces file fills the n
 }
 
 # The window is off the wall's middle, so the wall's centre is solid (the crossings self-test plants there).
-WALL_X0, WALL_W, WALL_H, WALL_T = -1.4, 4.0, 2.6, (4 + 9 / 16) * INCH  # CHOICE; the thickness is the hall wall's
+WALL_X0, WALL_W, WALL_H, WALL_T = -1.4, 4.0, 2.6, (4 + 9 / 16) * INCH  # CHOICE; thick as a stock jamb (REPORT.md)
 A, Y0, Y1 = 0.40, 0.815, 2.015  # CHOICE: the clear opening, 0.8 x 1.2 m, 65 mm over the desk's 0.75 m top
 JAMB = 18 * MM  # CHOICE
 SASH_T, STILE, RAIL, MEET, BAR = 35 * MM, 45 * MM, 70 * MM, 32 * MM, 20 * MM  # CHOICE
@@ -43,7 +43,7 @@ GAP = 2 * MM  # CHOICE: the running gap each side of a sash
 LAP, PANE_T = 8 * MM, 3 * MM  # CHOICE: the panes lie on the frame's outer face, lapping it
 Z_LOW, Z_UP = -20 * MM, -60 * MM  # CHOICE: the room face of each sash
 STOP_T, STOP_W = 12 * MM, 18 * MM  # CHOICE: the inner stop that keeps the lower sash in
-CASING_W, CASING_T, REVEAL = 2.25 * INCH, 11 / 16 * INCH, 3 / 16 * INCH  # the hall's casing
+CASING_W, CASING_T, REVEAL = 2.25 * INCH, 11 / 16 * INCH, 3 / 16 * INCH  # a stock casing (REPORT.md)
 STOOL_T, STOOL_OUT, STOOL_OVER = 25 * MM, 60 * MM, 25 * MM  # CHOICE: the inner sill board
 SHIM = 1 * MM  # CHOICE: the fitting gap round the frame
 APRON_H, APRON_T = 70 * MM, 14 * MM  # CHOICE
@@ -80,7 +80,7 @@ def build_window(m):
         xs = sorted((sx * A, sx * (A - STOP_T)))
         add(f"stop_{side}", geo.box(*xs, Y0, Y1, -STOP_W, z1), "TrimPaint", P("w04", "box", f"jamb_{side}"))
 
-    # casing: the hall's profile, butted under a plain head, and the nosing of the sill under it
+    # casing: the profile below, butted under a plain head, and the nosing of the sill under it
     w, t = CASING_W, CASING_T
     prof = [(0, 0), *geo.arc(5 * MM, 4 * MM, 5 * MM, 180, 90, 8), (38 * MM, 9 * MM), (38 * MM, t),
             *geo.arc(w - 6 * MM, t - 6 * MM, 6 * MM, 90, 0, 8), (w, 0)]
@@ -128,15 +128,15 @@ def rows():
     c = "A modelling choice."
     return [
         Listed("w01", "A plastered wall section with the window opening cut through it",
-               f"{c} The thickness is the hall wall's 4-9/16 in. min_thickness is the thickness.", WALL_T, None),
+               f"{c} The thickness is a stock jamb's 4-9/16 in (REPORT.md). min_thickness is the thickness.", WALL_T, None),
         Listed("w02", "Inner sill: a board lining the bottom of the hole and its nosing in the room",
                f"{c} 25 mm. Glued, so bonded. min_thickness is the board's.", STOOL_T, None, held="bonded"),
         Listed("w03", "Frame: two jambs and a head, flat boards lining the hole",
                f"{c} 18 mm boards, nailed, so bonded. min_thickness is the board's.", JAMB, None, held="bonded"),
         Listed("w04", "Inner stops that keep the lower sash in", f"{c} 12 x 18 mm, nailed, so bonded.",
                STOP_T, None, held="bonded"),
-        Listed("w05", "Casing: two legs in the hall's profile and a flat head",
-               "2-1/4 in wide with a 3/16 in reveal, as the hall's (see hall_build.py). The head is a modelling "
+        Listed("w05", "Casing: two moulded legs and a flat head",
+               "2-1/4 in wide with a 3/16 in reveal, a stock casing (REPORT.md). The head is a modelling "
                "choice. Nailed, so bonded. min_thickness is the thin inner edge.", 9 * MM, None, held="bonded"),
         Listed("w06", "Apron board under the sill", f"{c} 70 x 14 mm, nailed, so bonded.", APRON_T, None,
                held="bonded"),

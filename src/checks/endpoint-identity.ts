@@ -1,42 +1,39 @@
 import type { Check } from "./check.js";
-import { readLoaded, showView } from "./check.js";
-import { compareStills } from "./handoff-read.js";
+import { apart } from "./check.js";
+import { NO_HANDOFF, handoffReads } from "./handoff-read.js";
 
 /** Two endpoint pictures must match within 1/255. */
 const TOLERANCE = 1 / 255;
 
 /**
- * Passes when every hand-off on the page equals side A alone at p = 0 and side B alone at p = 1, within 1/255 in the view's target. The reference
+ * Passes when every hand-off the page shows equals side A alone at p = 0 and side B alone at p = 1, within 1/255 in the view's target. The reference
  * for "alone" is the side copied through by the stage (`handoffStill` with `solo`), not the hand-off's own render, so a hand-off cannot be its
- * own reference. The hand-offs are the ones that exist at load; `tested` lists them, so the gate prints a later one as untested. A page side draws nothing, so its reference is clear. The target is read before the finishing pass, so grain and dither do not count.
+ * own reference. The hand-offs are those at load and on the walk, and with `--log` those its inputs make; one whose view is not drawn is untested. A
+ * page side draws nothing, so its reference is clear. The target is read before the finishing pass, so grain and dither do not count.
  */
 export const check: Check = {
   name: "endpoint-identity",
   subject: "handoff",
+  lists: true,
   async run(ctx) {
-    const probe = await ctx.open();
-    let handoffs;
-    try {
-      handoffs = (await readLoaded(probe)).handoffs.filter((x) => ctx.wants(x.at));
-    } finally {
-      await probe.close();
-    }
-    if (handoffs.length === 0) return { failures: [], tested: [], none: {}, na: "no hand-off exists at load" };
+    const reads = await handoffReads(ctx);
+    if (reads.length === 0) return { failures: [], tested: [], none: {}, na: NO_HANDOFF };
     const failures: string[] = [];
-    for (const run of handoffs) {
-      for (const [p, side, name] of [[0, 0, "A"], [1, 1, "B"]] as const) {
-        const h = await ctx.open();
-        try {
-          await showView(h, run.at);
-          const d = await compareStills(h, run.id, run.at, { p, reverse: false, solo: null }, { p, reverse: false, solo: side });
-          if (d.max > TOLERANCE) {
-            failures.push(`endpoint-identity: hand-off "${run.id}" at p = ${p} differs from side ${name} alone by ${(d.max * 255).toFixed(1)}/255 in view "${run.at}" at (${d.x}, ${d.y}); most allowed 1/255`);
-          }
-        } finally {
-          await h.close();
+    const tested: string[] = [];
+    const untested: string[] = [];
+    for (const { id, at, missed, ends } of reads) {
+      if (missed !== undefined) {
+        untested.push(`hand-off "${id}": ${missed}`);
+        continue;
+      }
+      if ("threw" in ends) throw ends.threw;
+      tested.push(id);
+      for (const { p, side, d } of ends) {
+        if (!(d.max <= TOLERANCE)) {
+          failures.push(`endpoint-identity: hand-off "${id}" at p = ${p} differs from side ${side} alone by ${apart(d.max)} in view "${at}" at (${d.x}, ${d.y}); most allowed 1/255`);
         }
       }
     }
-    return { failures, tested: handoffs.map((x) => x.id) };
+    return { failures, tested, untested };
   },
 };

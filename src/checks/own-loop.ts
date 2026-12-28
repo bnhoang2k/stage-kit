@@ -70,27 +70,32 @@ const matches = (file: string, ex: Exemption): boolean => file.endsWith("/" + ex
 export const check: Check = {
   name: "own-loop",
   subject: "page",
-  async run(ctx) {
-    let loops: Loop[] = [];
-    await ctx.walk(async (h) => {
-      loops = await h.page.evaluate(() => (window as unknown as { __stageLoops?: Loop[] }).__stageLoops ?? []);
-    });
-    const counts = new Map<string, number>();
-    for (const l of loops) {
-      const file = pathOf(l.file);
-      const ex = ctx.exemptions.find((e) => matches(file, e));
-      if (ex) {
-        ctx.usedExemptions.add(ex);
-        continue;
-      }
-      const key = `${l.kind} ${file}`;
-      counts.set(key, (counts.get(key) ?? 0) + 1);
-    }
-    const failures = [...counts].map(([key, n]) => {
-      const [kind, file] = key.split(" ") as [string, string];
-      return `own-loop: ${file} called ${kind} (${n} time${n === 1 ? "" : "s"}); the stage owns the loop, the renderer and the timers`;
-    });
-    return { failures };
+  watch(ctx) {
+    // The calls each page of the walk made (one page for each log stop), as its last stop read them.
+    const pages = new Map<number, Loop[]>();
+    return {
+      async visit({ page, read }) {
+        pages.set(page, await read(() => (window as unknown as { __stageLoops?: Loop[] }).__stageLoops ?? [], null));
+      },
+      found() {
+        const counts = new Map<string, number>();
+        for (const l of [...pages.values()].flat()) {
+          const file = pathOf(l.file);
+          const ex = ctx.exemptions.find((e) => matches(file, e));
+          if (ex) {
+            ctx.usedExemptions.add(ex);
+            continue;
+          }
+          const key = `${l.kind} ${file}`;
+          counts.set(key, (counts.get(key) ?? 0) + 1);
+        }
+        const failures = [...counts].map(([key, n]) => {
+          const [kind, file] = key.split(" ") as [string, string];
+          return `own-loop: ${file} called ${kind} (${n} time${n === 1 ? "" : "s"}); the stage owns the loop, the renderer and the timers`;
+        });
+        return { failures };
+      },
+    };
   },
 };
 
@@ -127,13 +132,15 @@ function* walkFiles(dir: string): Generator<string> {
 /**
  * Static check: scans every `.ts`, `.tsx` and `.js` file under `dir` for the calls in `PATTERNS`. A use passes only when its line carries
  * a marker or its file is on `exemptions` (paths relative to `dir`); an exemption that let a use through goes into `used`. Tests, stories and
- * browser-test helpers are left out. Comment-only lines and the comment tail of a code line are not code. `label`, when given, goes before each
+ * browser-test helpers are left out. A folder with no file to scan fails. Comment-only lines and the comment tail of a code line are not code. `label`, when given, goes before each
  * file's path in a failure (the folder as named, when the gate scans more than one).
  */
 export function scanSource(dir: string, exemptions: readonly Exemption[], label = "", used: Set<Exemption> = new Set()): Finding {
   const failures: string[] = [];
   let inBlock = false;
+  let files = 0;
   for (const file of walkFiles(dir)) {
+    files++;
     const rel = path.relative(dir, file).split(path.sep).join("/");
     const ex = exemptions.find((e) => matches("/" + rel, e));
     inBlock = false;
@@ -166,5 +173,6 @@ export function scanSource(dir: string, exemptions: readonly Exemption[], label 
         }
       });
   }
+  if (files === 0) failures.push(`own-loop: ${label || "the --source folder "}holds no ${[...EXTENSIONS].join(", ")} file of a page, so nothing was scanned`);
   return { failures };
 }

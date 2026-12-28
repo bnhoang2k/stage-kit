@@ -1,4 +1,4 @@
-"""Geometry helpers shared by hall_build.py and study_build.py (they run inside Blender).
+"""Geometry helpers shared by the build scripts of this folder, lane/ and coast/ (they run inside Blender).
 
 The lathe, mitred tube and cable are copied from model-kit's bar 05-lamp (lamp_build.py). The rest
 is new here: a box with eased rims, a prism with a cut at each end, and a plate with openings.

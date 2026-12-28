@@ -3,6 +3,68 @@
 Each version starts with a short list in plain words, then the details. At release, add a
 section for the new version at the top.
 
+## 0.7.0
+
+### In plain words
+
+- A scene can look filmed: a camera lens blurs the background and moving things, and lets light shafts through the air. It can do less work while a slow page moves; a still picture keeps full quality.
+- A scene can cut between several cameras that fly along with a moving thing, and it can colour its light.
+- The gate no longer says "passed" when a part of the page is missing or nothing was measured. It is also faster and stops failing some good pages. A page that passed before may fail now.
+- Bar 02, the letter, is filmed anew: 16 shots, a storm over the town and livelier water.
+- Taken out: the ready-made fold between two scenes, and ten older looks of bar 02. A page that uses the fold must bring its own before it updates.
+
+### Details
+
+- **Added**: `createLens` with the types `Lens`, `LensOptions`, `LensAir`, `LensReport` and `Shot` (`src/lens/`). With every effect off the picture is the one the scene drew. On a stage without float targets it draws the picture with no effects. A pixel the scene draws as no number or without end takes a neighbour's colour, so one bad pixel stays one pixel and does not become a black or glowing patch.
+- **Added**: `createShots`, `trail`, `sway` and `aimCamera` with the types `Shots`, `CameraShot` and `Framing` (`src/shots/`). `LensOptions.at` gets the picture's own time as a second argument, for a scene that cuts. `aimCamera` needs a framing with a `fov`, by type and at run time: one camera plays every shot, so a shot without one would take the zoom of the shot before it.
+- **Added**: `s.slow` (`FrameState`, `src/stage/slow.ts`): true after two missed frames in a row while a view moves, hand-offs included, until the move ends. The type requires it, so a `FrameState` made by hand, as in a test of a scene, must now give it. Pass it to a lens as `light: s.slow` (`Shot.light`): the lens then takes about half the samples while frames run slow.
+- **Added**: `StageContext.lens` (`{ report, timed }`), for `createLens` only. The type requires it, so a `StageContext` made by hand must now give it.
+- **Added**: `Grade.light` (`{ contrast, saturation, split }`, `src/finish/light.ts`). Its defaults change no pixel. Code that builds a whole `Grade` by hand must now give it.
+- **Added**: the gate check `lens-focus`. The default run has 18 checks. A page with no lens prints `n/a`.
+- **Added**: the gate check `lens-speed`, which runs only when `--checks` names it. It fails a lens that takes over 4 ms on this machine's graphics card.
+- **Changed**: a gate run opens about half the pages it did. The page is walked once, for seven checks and for the list of views and hand-offs. `endpoint-identity` and `reverse-mirror` share one page for each hand-off, `hdr-headroom` and `lens-focus` one for each view.
+- **Changed**: `seek-twice` also seeks to the quarter points of each hand-off that runs from load, and the walk looks at those of every hand-off. A film of 46 s was looked at for its first 0.7 s only. `page-seek` plays to the ones in the first 5 s and prints the later ones as `untested`.
+- **Changed**: `rest` takes a running hand-off to its end before it waits, so a page with one longer than 15 s is judged. It waits for the page's own load first, and longer than 15 s on a page that draws slowly. An endless animation away from the views no longer makes the page `n/a`.
+- **Changed**: a view that a hold, or a heavier view in the same window, keeps from drawing is `untested` in every check that reads its picture. It was a failure in some. So is one a page replaces with something still under reduced motion.
+- **Removed**: the gate's `n/a: liveness-parity` line. No page could run that check. `--checks liveness-parity` is now an unknown name and ends the command with 2.
+- **Fixed**: the gate failed good pages. `swim` on a page at rest; `hdr-headroom` and `scrub-symmetry` on sections as tall as the window (`100vh`) and on two heavy views; `occluded` on a cover over a view at opacity 0, one clipped away and one behind the canvas. A view behind an open modal dialog, which the browser cannot look behind, is `untested` there. `page-seek` on a page that changes its text at half a beat, now and then: it looks just past the half and the end now, where live play and a seek cannot round apart. With `--all` it could print one moment twice.
+- **Fixed**: the gate passed faults. `hdr-headroom` stopped at the first view with an 8-bit target; `stock-drift` forgot a drift that was gone at the bottom of the page; `occluded` missed a cover with a negative `z-index` in front of the canvas; the walk missed sections that a page adds as it is scrolled; with `--log`, hand-offs an input makes and what the log's last inputs do were not looked at; `hdr-headroom`, `scrub-symmetry` and `reduced-collapse` missed a view that mounts on scroll; `--source` with only checks that need a page passed with nothing run.
+- **Changed**: the gate fails, with a line that starts `page:`, a page that throws an error nothing catches, one on which the kit or three.js logs an error, one whose own script, style sheet, picture, font, film, model or texture does not load, one with a pixel that is no finite number, and one with a view that stays empty to the end of its beats. A page that passed before may fail now.
+- **Changed**: a run in which no check measured anything, or in which no view was ever drawn, fails. That includes a run of one check that answers `n/a`: name it together with others.
+- **Changed**: an empty `--views` or `--source`, a source folder that is not there, a second page and an unknown option end the command with 2. A source folder with no file to scan fails.
+- **Fixed**: a check passed a value that is no number: `stock-drift` (any number of the grade), `lens-focus` (a subject with no place, also out of the frame), `endpoint-identity`, `reverse-mirror`, `scrub-symmetry`, `reduced-collapse`, `seek-twice`, `swim`, `scheduler` and the film checks. `reverse-mirror` counts a hand-off that looks the same at 0.3 and 0.7 as `untested`, and `cue-source` and `scheduler` answer `n/a` on a page with no cue and with nothing to schedule.
+- **Fixed**: a page that stopped answering while it loaded held the gate for ever.
+- **Added**: `stage-kit probe <page> --play` times a page that plays by itself and saves every frame's time. `--query <string>` adds the page's own switches to its address.
+- **Added**: `running` in `__stage.state().handoffs[]`: the run moves now. `active` still means that it has not ended, also while it waits for its view or for a lost graphics context.
+- **Changed**: bar 02 with no `?look=` cuts between the cameras of `scene/crew.ts`, flies through `scene/storm.ts`, and turns from night to day at a cut. `?look=kit-sun` keeps the one-move camera. `scene/take.ts` `through` is now a function: `through(true)` for the realistic look.
+- **Changed**: bar 02's `scene/lens.ts` is gone; `scene/lensplan.ts` holds what the bar gives the kit's lens and grade. The glow at the coast and the doorstep is slightly softer, and the contact shading is lighter on open floors and on the letter's right page. `?lens=full`, `light` or `off` holds the lens at one level under `?stage-test`. A film's checksum now covers `src/lens/`, `src/shots/`, `src/stage/composite.ts` and everything in the bar's folder that a page can load. Notes, scripts, tests and review pictures no longer make a film stale.
+- **Fixed**: `stage-kit film --fps` records the moments it names. Every rate asked for the times of 30 a second, so a lower one made a slow film with its end missing, and 60 a fast one that ran past the take. A rate that does not divide 60 is refused.
+- **Fixed**: `stage-kit film --encode` with one codec no longer marks both videos fresh: the sidecar is written when both are from the same frames. A stopped encode leaves the old video as it was.
+- **Fixed**: `stage-kit probe` posts a result for a page with a scroll beat that nothing moves, a view held or parked for good, or a failed view. It waited on one for ever. The result names the views it did not walk (`notWalked`), and such a run gets no PASS or FAIL.
+- **Changed**: `stage-kit film` and the film checks read bar 02's facts from one place (`src/film/recording.ts`) and say so when a page has no film box. A page address with a `?query` is refused (it was dropped), and a take of 40 s or less is checked at moments inside it.
+- **Fixed**: a film view that fails while live hands its box back to the video (it stayed empty), and the 8 s a video has to show a picture no longer counts time in a hidden tab.
+- **Fixed**: `stage-kit record` says why there is no clip (it blamed a missing ffmpeg for every case) and exits 1 when ffmpeg failed. `stage-kit probe --walk <folder>` is refused; it stopped the server at the first request.
+- **Changed**: bar 02's page downloads 16 MB less: the light of a lantern that is off, the first desk's wood, two height pictures and a second copy of the paper's relief are left out, and a picture that two places share is loaded once. The picture is the same. `?try=` is gone: no surface had a set to try.
+- **Fixed**: after a lost graphics context a hand-off went on with scenes the stage had already disposed, and built another one that nobody saw. Now the stage keeps the scenes a hand-off moves between, and those a visitor has seen play go on from where they stood, with their next random numbers. Bar 02 draws its skies' light again after such a loss.
+- **Fixed**: a hand-off that has ended on a scene that answers `same` is not drawn again on every frame while something else on the page moves.
+- **Fixed**: a hand-off that waits in a view off screen or held kept the page awake, let the render scale stay down and kept `s.slow` on. Now only a run that moves does.
+- **Changed**: `stage.setFlag("reduced", …)` throws. It told the scheduler and not the stage. Reduced motion comes from the page.
+- **Changed**: `parseCueSheet` refuses a sheet with no beats, by the scene's name.
+- **Changed**: `ctx.random` starts again after `create`. A scene that draws from it in `create` and in play now plays the numbers a seek gives it.
+- **Removed**: `StageOptions.stock` and `StageContext.stock` (nothing read them), the `HoldReason` values `build`, `user` and `reduced` (no decision had them), the `reduced` input of `Scheduler.frame` (never read) and `state().inputEvents`.
+- **Removed**: the hand-off `fold` and `SceneInstance.anchor`, which only `fold` read. No page in this repo used them. A hand-off of your own can still ask a scene you made for a place: give the scene's type a method for it.
+- **Removed**: ten of bar 02's looks (`?look=kit`, `kit-dusk`, `kit-soft`, `L1`, `L2`, `L3`, `sun`, `dusk`, `soft` and the plain town that any other name drew), with the code, the surfaces, the lantern's light picture and the two tree packs that only they or their building used. The default and `?look=kit-sun` stay. An old name now draws the page as it is with no `?look=`, film and all.
+- **Fixed**: a disposed film frees the stage for the next one, with and without WebGL2.
+- **Fixed**: `seekScene`, a story, `stage-kit record --scene` and the exported `placeBeat` play an input beat. It stood at its first moment at every time. In such a still `s.t` is the time asked for.
+- **Changed**: a page opened with `?scene=<id>` (one view alone) also hides a canvas of its own.
+- **Fixed**: the end of a warm-up, the moments drawn before a first picture, a still and a lost context put a scene back to the start a seek gives it. `seekScene` gives one picture for one beat and time, however long the page ran before.
+- **Fixed**: the stage sleeps after two quiet frames, not one, so a page change made in the last frame (by React's commit, say) is drawn.
+- **Fixed**: a still taken while a seek waits for a load stays; the seek no longer draws over it.
+- **Fixed**: a view that goes gives back the cursor its scene set and the pointer it held. A cursor the page set itself stays.
+- **Fixed**: a scene that one view warms and another shows in a hand-off is no longer put back to its start after a seek, or in the middle of its play.
+- **Fixed**: the moments a scene lists are all drawn before it plays, also when the view comes in before its warm-up is through.
+- **Fixed**: the start times of a view's beats go with the view, and a second seek steps a view let go from a hold as the first did.
+
 ## 0.6.0
 
 ### In plain words

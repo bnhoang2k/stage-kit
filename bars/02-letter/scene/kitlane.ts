@@ -1,45 +1,30 @@
-// The kit proof (?look=kit only): the lane's end at 19 to 21 s, built through the kits as the first room was. Its shapes are
-// model-kit's two packs (models/lane: lane_ground and lane_fronts), its light model-kit's bake of them (one sky layer, one lantern
-// layer), its materials paint-kit's picture sets (surfaces.ts KIT_SURFACES). The page adds the wet: each set made wet from its dry
-// self, darker and less rough, and water standing where its height picture is low (the joints first, then the hollows), with the code
-// lane's own rain rings and splashes in it (coded.ts KIT_RAIN_GLSL). Only a kit look and `real` (the page with no ?look=) load it.
+// The lane's end at 19 to 21 s, built through the kits as the first room was. Its shapes are model-kit's two packs (models/lane: lane_ground and
+// lane_fronts), its light model-kit's bake of them (the sky's), its materials paint-kit's picture sets (surfaces.ts KIT_SURFACES). The page adds
+// the wet: each set made wet from its dry self, darker and less rough, and water standing where its height picture is low (the joints first, then
+// the hollows), with the closes' own rain rings and splashes in it (coded.ts KIT_RAIN_GLSL).
 import type * as T from "three";
 import { KIT_RAIN_GLSL } from "./coded.js";
-import { KIT_SURFACES, kitPictureNames, kitSlot, type KitSurface } from "./surfaces.js";
+import { KIT_SURFACES, kitPictureNames, kitSlot, type KitSurface, type LoadPicture } from "./surfaces.js";
 import { COPE_Y, END_Z, LANE_X, WATER_Y } from "./route.js";
 
 /**
- * Where the bake lives, under bars/02-letter: the four files the page loads, copied from what `model-kit bake` writes (models/lane/stage.json, its
- * out/ folder, which git ignores). In the repo, since the page with no ?look= draws them.
+ * Where the bake lives, under bars/02-letter: the three files the page loads, copied from what `model-kit bake` writes (models/lane/stage.json, its
+ * out/ folder, which git ignores). The bake writes the wall lantern's light too, as a layer of its own: the lantern is never lit, so that picture is
+ * not kept.
  */
 export const KIT_BAKE_DIR = "models/lane/bake/";
 /** The kit scene's scale: town units per metre (models/lane/SIZES.md, the door on house 125 set to 2.0 m). */
 export const KIT_UPM = 0.2364687;
 /** The pavement's level (houses.ts STREET_LEVEL), the kit scene's y 0. */
 export const KIT_GROUND_Y = -8.82;
-/** The kit ground's near end (town z): the code lane's floor runs from here toward the camera. */
+/** The kit ground's near end (town z): the street's slabs run from here toward the camera (street.ts). */
 export const KIT_NEAR_Z = -28.325;
 /** The kit barrel's back (town z): the code pipe takes over from here. */
 export const KIT_BARREL_BACK = END_Z - 0.6;
 /** The lane houses the kit fronts stand for (houses.ts index): 125 (brick, right) and 135 (ashlar corner, left). */
 export const KIT_HOUSES: readonly number[] = [125, 135];
-/**
- * The sky layer's value (bake-mixer.js setLights): Blender world strength and colour (linear). 0.2 matches the code lane's fill on an
- * open, up-facing stone under the overcast look (by eye at 20 s); the colour is the lighting dome's zenith (coded.ts DAWN_ZENITH) over
- * its mean. The lantern is unlit at dawn: its layer is left out (strength 0).
- */
-export const KIT_SKY = { strength: 0.2, color: [0.93, 1.0, 1.07] as const };
-/**
- * The wall lantern is lit (its bake layer, models/lane/stage.json piece_lights): a warm practical in the cool dawn, by eye
- * against the sky at 0.2. Its glass glows (emissive, linear) and its light is mirrored in the wet ground (look.ts lamps).
- */
-export const KIT_LANTERN = { strength: 14, color: [1.0, 0.72, 0.42] as const, glass: 3.2 };
-/** One window lit behind a net curtain (house 125's sash): its glow, linear, warm. */
-export const KIT_WINDOW = { color: [1.0, 0.66, 0.36] as const, glow: 0.22 };
-/** The bake's light as one look sets it (look.ts kitLight): the sky layer's strength and colour, the lantern layer's strength, the
- * lantern glass's and the lit window's glow. KIT_LIGHT is the kit look's own. */
-export type KitLight = { sky: number; skyColor: readonly [number, number, number]; lantern: number; glass: number; window: number };
-export const KIT_LIGHT: KitLight = { sky: KIT_SKY.strength, skyColor: KIT_SKY.color, lantern: KIT_LANTERN.strength, glass: KIT_LANTERN.glass, window: KIT_WINDOW.glow };
+/** The bake's light as one look sets it (look.ts kitLight): the sky layer's strength and colour (linear), as Blender's world has them. */
+export type KitLight = { sky: number; skyColor: readonly [number, number, number] };
 /** bake-mixer.js UNITS: a baked texel is irradiance over pi; three.js wants irradiance. */
 export const BAKE_UNITS = Math.PI;
 /**
@@ -57,13 +42,9 @@ export type BakeInfo = {
   mode: string;
   uv_channel: Record<string, number>;
   unseen?: string[];
-  layers: Record<string, { picture: string }>;
-  lights?: { id: string; position: [number, number, number]; layer: string }[];
 };
 export type HdrPicture = { width: number; height: number; data: Float32Array };
-export type KitAssets = { scene: T.Object3D; info: BakeInfo; sky: HdrPicture; lantern?: HdrPicture; sets: Map<string, T.Texture> };
-/** The lantern's place in the town (the bake's piece light), for its glow in the haze and its mirror on the wet ground. */
-export const kitLanternAt = (info: BakeInfo): [number, number, number] | null => info.lights?.find((l) => l.layer === "lantern")?.position ?? null;
+export type KitAssets = { scene: T.Object3D; info: BakeInfo; sky: HdrPicture; sets: Map<string, T.Texture> };
 
 const at = (f: string): string => new URL("../../../../bars/02-letter/" + f, import.meta.url).href;
 
@@ -112,63 +93,38 @@ export async function decodeHdrPng(buffer: ArrayBuffer): Promise<HdrPicture> {
   return { width, height, data };
 }
 
-/** The light map one layer gives at a value (bake-mixer.js setLights, its sum pass done once here on the CPU): texel x colour x
- * strength x UNITS, as half floats (RGBA, top row first). */
-export function lightMapData(THREE: typeof T, pic: HdrPicture, strength: number, color: readonly [number, number, number]): Uint16Array<ArrayBuffer> {
-  return lightMapSum(THREE, [{ pic, strength, color }]);
-}
-/** Several layers' light maps summed (bake-mixer.js setLights with more than one layer lit). The pictures share one size. */
-export function lightMapSum(THREE: typeof T, layers: readonly { pic: HdrPicture; strength: number; color: readonly [number, number, number] }[]): Uint16Array<ArrayBuffer> {
-  const n = layers[0]!.pic.data.length;
-  for (const l of layers) if (l.pic.data.length !== n) throw new Error("bar 02: the bake's light pictures differ in size");
-  const ks = layers.map((l) => l.color.map((c) => c * l.strength * BAKE_UNITS));
-  const out = new Uint16Array(n);
+/** The light map the bake's sky gives (bake-mixer.js setLights, its sum pass done once here on the CPU): each texel x colour x strength x UNITS, as half
+ * floats (RGBA, top row first). */
+export function skyLightMap(THREE: typeof T, pic: HdrPicture, light: KitLight): Uint16Array<ArrayBuffer> {
+  const ks = light.skyColor.map((c) => c * light.sky * BAKE_UNITS);
+  const out = new Uint16Array(pic.data.length);
   const half = THREE.DataUtils.toHalfFloat;
-  for (let i = 0; i < n; i += 4) {
-    for (let c = 0; c < 3; c++) {
-      let v = 0;
-      for (let j = 0; j < layers.length; j++) v += layers[j]!.pic.data[i + c]! * ks[j]![c]!;
-      out[i + c] = half(v);
-    }
+  for (let i = 0; i < out.length; i += 4) {
+    for (let c = 0; c < 3; c++) out[i + c] = half(pic.data[i + c]! * ks[c]!);
     out[i + 3] = half(1);
   }
   return out;
 }
 
 /** Loads the bake (its scene and its sky picture) and every picture the kit slots read. */
-export async function loadKitLane(THREE: typeof T, gltf: { loadAsync(url: string): Promise<{ scene: T.Object3D }> }): Promise<KitAssets> {
+export async function loadKitLane(gltf: { loadAsync(url: string): Promise<{ scene: T.Object3D }> }, load: LoadPicture): Promise<KitAssets> {
   const fail = (what: string) => (): never => {
     throw new Error("bar 02: the kit lane's " + what + " did not load (models/lane/bake, made by model-kit bake: models/lane/stage.json)");
   };
   const info = (await fetch(at(KIT_BAKE_DIR + "bake.json"))
     .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
     .catch(fail("bake.json"))) as BakeInfo;
-  const loader = new THREE.TextureLoader();
   const files = [...new Set(Object.values(KIT_SURFACES).flatMap(kitPictureNames))];
-  const layer = (f: string): Promise<HdrPicture> =>
-    fetch(at(KIT_BAKE_DIR + f))
-      .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status)))))
-      .catch(fail(f))
-      .then(decodeHdrPng);
-  const [glb, sky, lantern, ...tex] = await Promise.all([
+  const [glb, sky, ...tex] = await Promise.all([
     gltf.loadAsync(at(KIT_BAKE_DIR + "lane.glb")).catch(fail("lane.glb")),
-    layer("sky.png"),
-    layer("lantern.png"),
-    ...files.map((f) =>
-      loader.loadAsync(at("surfaces/" + f)).catch(() => {
-        throw new Error("bar 02: the picture did not load: " + f);
-      }),
-    ),
+    fetch(at(KIT_BAKE_DIR + "sky.png"))
+      .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status)))))
+      .catch(fail("sky.png"))
+      .then(decodeHdrPng),
+    ...files.map((f) => load(f, f.endsWith("_color.jpg"))),
   ]);
-  const sets = new Map<string, T.Texture>();
-  files.forEach((f, i) => {
-    const t = tex[i]!;
-    t.wrapS = t.wrapT = THREE.RepeatWrapping;
-    t.anisotropy = 8;
-    if (f.endsWith("_color.jpg")) t.colorSpace = THREE.SRGBColorSpace;
-    sets.set(f, t);
-  });
-  return { scene: glb.scene, info, sky, lantern, sets };
+  const sets = new Map(files.map((f, i) => [f, tex[i]!]));
+  return { scene: glb.scene, info, sky, sets };
 }
 
 /** The bake's name for a mesh: its glTF node name (GLTFLoader keeps it in userData.name; `name` loses the `/`). */
@@ -193,9 +149,6 @@ vec3 kEnv(vec3 P,vec3 R){R.y=max(R.y,1e-3);
   float xf=R.x<0.?-4.33:-1.88;float tS=abs(R.x)>1e-4?(xf-P.x)/R.x:1e9;if(tS<0.)tS=1e9;
   if(tE<tS&&tE<1e8){vec3 H=P+tE*R;float b=.02+.03*tE;c=mix(c,rainFacade(H.x,H.y,3.,b),smoothstep(-b,b,${(COPE_Y + 0.09).toFixed(4)}-H.y));}
   else if(tS<1e8){vec3 H=P+tS*R;float b=.02+.03*tS;c=mix(c,rainFacade(H.z,H.y,R.x<0.?1.:2.,b),smoothstep(-b,b,-4.5-H.y));}
-  // The lit lantern in the wet ground: a warm column toward the eye, narrow across and long along (look.ts lkEnv's rule).
-  if(uLkLampK.z>0.){vec2 rh=normalize(R.xz+1e-5);for(int i=0;i<3;i++){vec3 d=uLkLamp[i].xyz-P;float L=length(d);d/=L;
-    float ca=dot(rh,normalize(d.xz+1e-5)),el=R.y-d.y;c+=uLkLampC*uLkLampK.z*exp(-(1.-ca)/.003-el*el/.08)/(1.+.6*L*L);}}
   return c;}
 `;
 
@@ -235,7 +188,7 @@ const WET = /* glsl */ `
 `;
 
 /** One kit material: a slot's set (or the model's own colour), the baked sky on UV 1, the wet. */
-function kitMaterial(THREE: typeof T, slot: string, s: KitSurface, own: T.MeshStandardMaterial, sets: Map<string, T.Texture>, light: T.Texture | null, shared: KitShared, glow = ""): T.MeshStandardMaterial {
+function kitMaterial(THREE: typeof T, slot: string, s: KitSurface, own: T.MeshStandardMaterial, sets: Map<string, T.Texture>, light: T.Texture | null, shared: KitShared): T.MeshStandardMaterial {
   const m = new THREE.MeshStandardMaterial({ color: own.color.clone(), roughness: own.roughness, metalness: own.metalness });
   m.name = "Kit" + slot;
   const water = KIT_WATER[slot];
@@ -267,9 +220,7 @@ function kitMaterial(THREE: typeof T, slot: string, s: KitSurface, own: T.MeshSt
     m.lightMapIntensity = 1;
   }
   m.userData["kitBaked"] = !!light;
-  if (glow === "|lamp") m.emissive.setRGB(...KIT_LANTERN.color).multiplyScalar(KIT_LANTERN.glass);
-  if (glow === "|window") m.emissive.setRGB(...KIT_WINDOW.color).multiplyScalar(KIT_WINDOW.glow);
-  m.defines = { ...(uKH ? { KIT_H: "" } : {}), ...(light ? { KIT_BAKED: "" } : {}), ...(glow === "|window" ? { KIT_CURTAIN: "" } : {}) };
+  m.defines = { ...(uKH ? { KIT_H: "" } : {}), ...(light ? { KIT_BAKED: "" } : {}) };
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, shared, { uKWet, uKHR }, uKH ? { uKH } : {});
     sh.vertexShader = sh.vertexShader
@@ -277,14 +228,7 @@ function kitMaterial(THREE: typeof T, slot: string, s: KitSurface, own: T.MeshSt
       .replace("#include <fog_vertex>", "vKW=(modelMatrix*vec4(transformed,1.)).xyz;\n#include <fog_vertex>");
     sh.fragmentShader = sh.fragmentShader
       .replace("#include <common>", "#include <common>\n" + SHADER)
-      .replace(
-        "#include <emissivemap_fragment>",
-        "#include <emissivemap_fragment>\n" +
-          // A net curtain behind the panes: folds about 8 cm apart (a little uneven), the room's lamp low in it, so the glow is
-          // stronger low and fades up the pane.
-          "#ifdef KIT_CURTAIN\n{float zf=vKW.z/uKGeo.y;float fold=.55+.45*sin(zf*72.+1.7*sin(zf*9.));float hy=(vKW.y-uKGeo.x)/uKGeo.y;totalEmissiveRadiance*=fold*(1.15-.35*smoothstep(1.,2.6,hy));}\n#endif\n" +
-          WET,
-      )
+      .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\n" + WET)
       // The bake holds the sky's whole light, its occlusion with it (an indirect bake with the sky as a full layer): the live
       // hemisphere, ambient and the environment's diffuse would add light that passes through stone. The environment's reflections
       // stay, dimmed where the bake says the sky is hidden, and give way to the standing water's own mirror.
@@ -301,11 +245,11 @@ iblIrradiance=vec3(0.);
 radiance*=1.-kWc;`,
       );
   };
-  m.customProgramCacheKey = () => "kit|" + slot + (light ? "|baked" : "") + (uKH ? "|h" : "") + glow;
+  m.customProgramCacheKey = () => "kit|" + slot + (light ? "|baked" : "") + (uKH ? "|h" : "");
   return m;
 }
 
-/** The nameplate's front face (the one facing the lane, -x) shows the plate picture's name (props.ts PLATE_UV.name: u 0 to 1, v 0.5
+/** The nameplate's front face (the one facing the lane, -x) shows the plate picture's name (its upper half: u 0 to 1, v 0.5
  * to 1, the picture loaded flipped); its edges and back sample the picture's white patch. +z runs to the reader's right. */
 export function plateUVs(pos: ArrayLike<number>, nrm: ArrayLike<number>, count: number): Float32Array {
   let [z0, z1, y0, y1] = [Infinity, -Infinity, Infinity, -Infinity];
@@ -385,7 +329,7 @@ export function kitBodyGeometry(THREE: typeof T, min: readonly [number, number, 
   uv.needsUpdate = true;
   return g;
 }
-/** The kit setts' metre UVs from world x and z (measured on the bake's setts, exact): the code lane's ground continues the pattern. */
+/** The kit setts' metre UVs from world x and z (measured on the bake's setts, exact): the street's slabs continue the pattern. */
 export const KIT_GROUND_UV = { k: -1 / KIT_UPM, u0: -141.9377, v0: -10.5067 } as const;
 /** Sets a geometry's UVs (its positions in the world, moved by `at`) to the kit ground's metre UVs. */
 export function kitGroundUVs(g: T.BufferGeometry, at: readonly [number, number, number]): void {
@@ -405,12 +349,8 @@ export function kitGroundUVs(g: T.BufferGeometry, at: readonly [number, number, 
  * light map on UV 1, the nameplate lettered. `plate`: the plate picture (surfaces.ts PROPS.plate). `envK`: what the water shows of the
  * sky (the look's skyK).
  */
-export function makeKitLane(THREE: typeof T, a: KitAssets, plate: T.Texture | null, envK: number, lit: KitLight = KIT_LIGHT): KitLane {
-  const data = lightMapSum(THREE, [
-    { pic: a.sky, strength: lit.sky, color: lit.skyColor },
-    ...(a.lantern && lit.lantern > 0 ? [{ pic: a.lantern, strength: lit.lantern, color: KIT_LANTERN.color }] : []),
-  ]);
-  const light = new THREE.DataTexture(data, a.sky.width, a.sky.height, THREE.RGBAFormat, THREE.HalfFloatType);
+export function makeKitLane(THREE: typeof T, a: KitAssets, plate: T.Texture | null, envK: number, lit: KitLight): KitLane {
+  const light = new THREE.DataTexture(skyLightMap(THREE, a.sky, lit), a.sky.width, a.sky.height, THREE.RGBAFormat, THREE.HalfFloatType);
   light.flipY = false;
   light.minFilter = light.magFilter = THREE.LinearFilter;
   light.generateMipmaps = false;
@@ -422,7 +362,7 @@ export function makeKitLane(THREE: typeof T, a: KitAssets, plate: T.Texture | nu
   const channels = a.info.uv_channel;
   for (const c of Object.values(channels)) if (c !== 1) throw new Error("bar 02: the kit bake uses UV channel " + c + "; the page reads 1");
   a.scene.updateMatrixWorld(true);
-  const groups = new Map<string, { slot: string; baked: boolean; own: T.MeshStandardMaterial; geos: T.BufferGeometry[]; plate: boolean; glow: string }>();
+  const groups = new Map<string, { slot: string; baked: boolean; own: T.MeshStandardMaterial; geos: T.BufferGeometry[]; plate: boolean }>();
   const fronts = new Map<string, T.Box3>();
   a.scene.traverse((o) => {
     const mesh = o as T.Mesh;
@@ -438,23 +378,19 @@ export function makeKitLane(THREE: typeof T, a: KitAssets, plate: T.Texture | nu
     const g = mesh.geometry.clone().applyMatrix4(mesh.matrixWorld);
     if (!baked) g.deleteAttribute("uv1");
     const isPlate = name === "front_right/nameplate";
-    // The lantern's glass glows; one window's panes glow behind a net curtain.
-    const glow = name === "corner_left/lantern_glass" ? "|lamp" : name.startsWith("front_right/pane_r_") ? "|window" : "";
     if (isPlate) {
       const p = g.getAttribute("position");
       g.setAttribute("uv", new THREE.BufferAttribute(plateUVs(p.array, g.getAttribute("normal").array, p.count), 2));
     }
-    const key = slot + (baked ? "|b" : "|u") + (isPlate ? "|plate" : "") + glow;
-    if (!groups.has(key)) groups.set(key, { slot, baked, own, geos: [], plate: isPlate, glow });
+    const key = slot + (baked ? "|b" : "|u") + (isPlate ? "|plate" : "");
+    if (!groups.has(key)) groups.set(key, { slot, baked, own, geos: [], plate: isPlate });
     groups.get(key)!.geos.push(g);
   });
   const group = new THREE.Group();
   group.name = "kitLane";
   for (const [key, e] of groups) {
     const s = KIT_SURFACES[e.slot]!;
-    const m = kitMaterial(THREE, e.slot, s, e.own, a.sets, e.baked ? light : null, shared, e.glow);
-    if (e.glow === "|lamp") m.emissive.setRGB(...KIT_LANTERN.color).multiplyScalar(lit.glass);
-    if (e.glow === "|window") m.emissive.setRGB(...KIT_WINDOW.color).multiplyScalar(lit.window);
+    const m = kitMaterial(THREE, e.slot, s, e.own, a.sets, e.baked ? light : null, shared);
     if (e.plate && plate) {
       m.map = plate;
       m.color.setRGB(1, 1, 1);

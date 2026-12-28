@@ -3,11 +3,11 @@ import { existsSync, readFileSync } from "node:fs";
 import { deflateSync } from "node:zlib";
 import * as THREE from "three";
 import { KIT_SURFACES, kitPictureNames, kitSlot } from "../../bars/02-letter/scene/surfaces.ts";
-import { BAKE_UNITS, KIT_WATER, decodeHdrPng, kitLanternAt, lightMapData, lightMapSum, mergeWorld, plateUVs } from "../../bars/02-letter/scene/kitlane.ts";
+import { BAKE_UNITS, KIT_WATER, decodeHdrPng, mergeWorld, plateUVs } from "../../bars/02-letter/scene/kitlane.ts";
 import { keepBehind } from "../../bars/02-letter/scene/street.ts";
 import { LOOKS, applyLook, isLook, lookUniforms, softRain } from "../../bars/02-letter/scene/look.ts";
 import { coastDay } from "../../bars/02-letter/scene/coast.ts";
-import { KIT_BODIES, KIT_GROUND_UV, KIT_UPM as GROUND_UPM, kitBodyGeometry, kitGroundUVs } from "../../bars/02-letter/scene/kitlane.ts";
+import { KIT_BODIES, KIT_GROUND_UV, KIT_UPM as GROUND_UPM, kitBodyGeometry, kitGroundUVs, skyLightMap } from "../../bars/02-letter/scene/kitlane.ts";
 import { LANDING_ROOF, townLayout } from "../../bars/02-letter/scene/houses.ts";
 import { OUTLET } from "../../bars/02-letter/scene/route.ts";
 
@@ -55,9 +55,10 @@ function hdrPng(w: number, h: number, px: number[][]): ArrayBuffer {
 }
 
 describe("the kit lane's slots", () => {
-  it("every material of both committed packs has a surface, after the bake's .001 suffix is dropped", () => {
-    const names = [...glbMaterials(new URL("models/lane/lane_ground.glb", BAR)), ...glbMaterials(new URL("models/lane/lane_fronts.glb", BAR))];
-    expect(names.length).toBeGreaterThan(5);
+  it("every material of the bake the page loads has a surface, after the bake's .001 suffix is dropped", () => {
+    const names = glbMaterials(new URL("models/lane/bake/lane.glb", BAR));
+    // Both packs' slots: the ground's and the fronts'.
+    expect([...new Set(names.map(kitSlot))].sort()).toEqual(["Ashlar", "Brass", "Brick", "Dressed", "Flags", "Glass", "Granite", "Iron", "PaintedWood", "Plastic", "Plate", "Rubber", "Setts", "TrimPaint"]);
     for (const n of names) expect(KIT_SURFACES[kitSlot(n)], n).toBeDefined();
     expect(kitSlot("Dressed.002")).toBe("Dressed");
     expect(kitSlot("Brick")).toBe("Brick");
@@ -102,30 +103,13 @@ describe("the bake's light picture", () => {
   });
   it("the light map is texel x colour x strength x pi (the bake's setLights), as half floats", () => {
     const pic = { width: 1, height: 1, data: new Float32Array([0.5, 0.25, 1, 1]) };
-    const out = lightMapData(THREE, pic, 0.2, [1, 0.5, 2]);
+    const out = skyLightMap(THREE, pic, { sky: 0.2, skyColor: [1, 0.5, 2] });
     const v = Array.from(out).map((h) => THREE.DataUtils.fromHalfFloat(h));
     expect(BAKE_UNITS).toBe(Math.PI);
     expect(v[0]).toBeCloseTo(0.5 * 0.2 * Math.PI, 3);
     expect(v[1]).toBeCloseTo(0.25 * 0.5 * 0.2 * Math.PI, 3);
     expect(v[2]).toBeCloseTo(2 * 0.2 * Math.PI, 2);
     expect(v[3]).toBe(1);
-  });
-  it("two layers sum (the sky and the lit lantern), each at its own colour and strength", () => {
-    const a = { width: 1, height: 1, data: new Float32Array([0.5, 0.25, 1, 1]) };
-    const b = { width: 1, height: 1, data: new Float32Array([0.1, 0.2, 0.3, 1]) };
-    const out = lightMapSum(THREE, [
-      { pic: a, strength: 0.2, color: [1, 1, 1] },
-      { pic: b, strength: 10, color: [1, 0.5, 0.25] },
-    ]);
-    const v = Array.from(out).map((h) => THREE.DataUtils.fromHalfFloat(h));
-    expect(v[0]).toBeCloseTo((0.5 * 0.2 + 0.1 * 10) * Math.PI, 2);
-    expect(v[1]).toBeCloseTo((0.25 * 0.2 + 0.2 * 10 * 0.5) * Math.PI, 2);
-    expect(v[2]).toBeCloseTo((1 * 0.2 + 0.3 * 10 * 0.25) * Math.PI, 2);
-    expect(() => lightMapSum(THREE, [{ pic: a, strength: 1, color: [1, 1, 1] }, { pic: { width: 2, height: 1, data: new Float32Array(8) }, strength: 1, color: [1, 1, 1] }])).toThrow("differ in size");
-  });
-  it("finds the lantern's place among the bake's lights", () => {
-    expect(kitLanternAt({ size: 1, mode: "indirect", uv_channel: {}, layers: {}, lights: [{ id: "sky", position: [0, 0, 0], layer: "sky" }, { id: "corner_left.lantern", position: [-4.25, -8.04, -33.8], layer: "lantern" }] })).toEqual([-4.25, -8.04, -33.8]);
-    expect(kitLanternAt({ size: 1, mode: "indirect", uv_channel: {}, layers: {} })).toBeNull();
   });
 });
 
@@ -165,71 +149,32 @@ describe("the kit lane's geometry", () => {
   });
 });
 
-describe("the kit look", () => {
-  it("keeps L1's fill, occlusion and haze, with its own key, rain, lantern and grade", () => {
-    expect(isLook("kit")).toBe(true);
-    const { rain, kit, key, sky, haze, grade, lamps, paperGlow, ...rest } = LOOKS.kit;
-    const { rain: r1, key: k1, sky: _s, haze: h1, grade: g1, lamps: _l, paperGlow: _p, ...l1 } = LOOKS.L1;
-    expect(rest).toEqual(l1);
-    expect(kit).toBe(true);
-    expect(rain.soft).toBeGreaterThan(1);
-    expect(rain.alpha).toBeLessThan(r1.alpha);
-    // One key, from behind the camera (+z, the lane's open end), weaker than L1's; the letter has no glow of its own.
-    expect(key.to[2]).toBeGreaterThan(0);
-    expect(key.i).toBeLessThan(k1.i);
-    expect(paperGlow).toBe(0);
-    expect(lamps.mirror).toBeGreaterThan(0);
-    expect(lamps.i).toBe(0); // the lantern's light on the stone is the bake's, not a live light as well
-    expect({ ...haze, sun: h1.sun }).toEqual(h1);
-    expect(grade.warmCut).toBeLessThan(g1.warmCut);
-    expect(sky.zen).toBeGreaterThan(0);
+describe("the two looks", () => {
+  it("are `real` and `kit-sun`, and no other name is a look", () => {
+    expect(Object.keys(LOOKS).sort()).toEqual(["kit-sun", "real"]);
+    for (const s of ["real", "kit-sun"]) expect(isLook(s)).toBe(true);
+    for (const s of ["", "kit-", "kit", "L1", "sun", "toString", null, undefined]) expect(isLook(s)).toBe(false);
   });
-  it("its mirror uniforms start off (no mirror until the mirror pass draws one)", () => {
-    const u = lookUniforms(THREE, LOOKS.kit, -8.92, []);
-    expect(u.uLkReflK.value.w).toBe(0);
-    expect(u.uLkRaw.value).toBe(0);
-    expect(u.uLkRefl.value).toBeNull();
+  it("each draws the town, the lane and the coast in one way of its own: `kit-sun` its sun break, `real` its own sky and light", () => {
+    expect(LOOKS["kit-sun"].kitSun).toBeDefined();
+    expect(LOOKS["kit-sun"].real).toBeUndefined();
+    expect(LOOKS.real.real).toBeDefined();
+    expect(LOOKS.real.kitSun).toBeUndefined();
   });
-  it("its softer rain changes its own program only: L1's rain shader is as it was", () => {
-    const vs = (name: "L1" | "kit"): string => {
-      const u = lookUniforms(THREE, LOOKS[name], -8.92, []);
-      return (softRain(THREE, LOOKS[name], u).mesh.material as THREE.ShaderMaterial).vertexShader;
-    };
-    expect(vs("L1")).toContain("float wd=max(wpx,1.)+coc;");
-    expect(vs("L1")).not.toContain("smoothstep(.3,1.2,z)");
-    expect(vs("kit")).toContain("float wd=max(wpx,2.40)+coc;");
-    expect(vs("kit")).toContain("smoothstep(.3,1.2,z)");
-  });
-
-describe("the lights' looks (sun, dusk, soft)", () => {
-  const names = ["sun", "dusk", "soft"] as const;
-  it("each is one light on two lanes: the kit's and the code's differ only in what is the lane's own", () => {
-    for (const n of names) {
-      expect(isLook(n)).toBe(true);
-      expect(isLook(`kit-${n}`)).toBe(true);
-      const code = LOOKS[n];
-      const kit = LOOKS[`kit-${n}`];
-      expect(code.kit).toBeUndefined();
-      expect(code.kitLight).toBeUndefined();
-      expect(kit.kit).toBe(true);
-      expect(kit.kitLight).toBeDefined();
-      for (const k of ["key", "hemi", "env", "waterEnv", "haze", "sky", "skyK", "grade", "lamps", "lit", "rain"] as const) expect(kit[k]).toEqual(code[k]);
+  it("their mirror starts off (no mirror until the mirror pass draws one)", () => {
+    for (const name of ["real", "kit-sun"] as const) {
+      const u = lookUniforms(THREE, LOOKS[name], -8.92);
+      expect(u.uLkReflK.value.w).toBe(0);
+      expect(u.uLkRaw.value).toBe(0);
+      expect(u.uLkRefl.value).toBeNull();
     }
   });
-  it("leaves the tested looks and the kit look as they were, and knows no other name", () => {
-    expect(LOOKS.kit.kitLight).toBeUndefined();
-    expect(LOOKS.kit.smear).toBeUndefined();
-    expect(lookUniforms(THREE, LOOKS.kit, -8.92, []).uLkReflK.value.y).toBeCloseTo(0.014);
-    expect(LOOKS.L1.key.to).toEqual([-0.12, 0.75, -0.65]);
-    for (const s of ["", "kit-", "toString", "L4", null, undefined]) expect(isLook(s)).toBe(false);
-  });
-  it("gives each look one motivated light: a sun with a hard shadow, a lantern, or a broad soft key", () => {
-    expect(LOOKS.sun.key.radius).toBeLessThan(LOOKS.L1.key.radius);
-    expect(LOOKS.sun.key.to[2]).toBeGreaterThan(0);
-    expect(LOOKS.dusk.lamps.i).toBeGreaterThan(0);
-    expect(LOOKS["kit-dusk"].kitLight!.lantern).toBeGreaterThan(0);
-    expect(LOOKS["kit-sun"].kitLight!.lantern).toBe(0);
-    expect(LOOKS.soft.key.radius).toBeGreaterThan(LOOKS.L1.key.radius);
+  it("a streak of rain is never thinner than a real drop's blur: 2.40 pixels under the sun break, 1.70 in the storm; near the lens it fades", () => {
+    const vs = (storm: boolean): string => (softRain(THREE, LOOKS["kit-sun"].kitSun!.rain, lookUniforms(THREE, LOOKS["kit-sun"], -8.92), storm).mesh.material as THREE.ShaderMaterial).vertexShader;
+    expect(vs(false)).toContain("float wd=max(wpx,2.40)+coc;");
+    expect(vs(true)).toContain("float wd=max(wpx,1.70)+coc;");
+    expect(vs(false)).toContain("smoothstep(.3,1.2,z)");
+    expect(vs(true)).toContain("smoothstep(.7,2.4,z)");
   });
 });
 
@@ -253,35 +198,37 @@ describe("the kit ground on the rest of the lane", () => {
 });
 
 describe("the sun break past the lane (the culvert and the coast)", () => {
-  it("changes only the coast's first moment, and only under a look that asks", () => {
-    const take = coastDay();
-    expect(coastDay(undefined)).toBe(take);
-    const sun = LOOKS["kit-sun"].coast!;
+  it("changes only the coast's first moment", () => {
+    const sun = LOOKS["kit-sun"].kitSun!.coast;
     const day = coastDay(sun);
+    const plain = coastDay({});
     expect(day[0]).toMatchObject(sun);
-    expect(day[0]!.near).toBe(take[0]!.near);
-    expect(day.slice(1)).toEqual(take.slice(1));
-    for (const name of ["L1", "L2", "L3", "kit"] as const) expect(LOOKS[name].coast, name).toBeUndefined();
-    for (const name of ["L1", "L2", "L3", "kit", "kit-dusk", "kit-soft"] as const) expect(LOOKS[name].culvert, name).toBeUndefined();
+    expect(day[0]!.near).toBe(plain[0]!.near);
+    expect(day.slice(1)).toEqual(plain.slice(1));
   });
-  it("adds the kit paper's light after the glow's share, so the share (0) cannot wipe it out", () => {
+  it("lights the letter's paper from the culvert's far opening and through the sheet", () => {
     const scene = new THREE.Scene();
     const sky = new THREE.Mesh(new THREE.SphereGeometry(1), new THREE.ShaderMaterial({ fragmentShader: "void main(){vec3 c=vec3(0.);gl_FragColor = vec4(c, 1.0);}" }));
     const letter = new THREE.Group();
     const paper = new THREE.MeshStandardMaterial({ map: new THREE.Texture() });
+    const wall = new THREE.MeshStandardMaterial();
     letter.add(new THREE.Mesh(new THREE.PlaneGeometry(1, 1), paper));
-    scene.add(letter);
-    applyLook(THREE, scene, sky, lookUniforms(THREE, LOOKS["kit-sun"], 0, []), [], true, letter);
-    const sh = { uniforms: {}, vertexShader: THREE.ShaderLib.standard.vertexShader, fragmentShader: THREE.ShaderLib.standard.fragmentShader };
-    paper.onBeforeCompile(sh as never, undefined as never);
-    const f = sh.fragmentShader;
-    const share = f.indexOf("totalEmissiveRadiance*=uLkEmK");
-    expect(share).toBeGreaterThan(-1);
-    expect(f.indexOf("uLkPipe*(")).toBeGreaterThan(share);
-    expect(f.indexOf("directionalLights[0].color*max(dot(-normal")).toBeGreaterThan(share);
-    expect(LOOKS["kit-sun"].paperGlow).toBe(0);
+    scene.add(letter, new THREE.Mesh(new THREE.PlaneGeometry(1, 1), wall));
+    applyLook(THREE, scene, sky, lookUniforms(THREE, LOOKS["kit-sun"], 0), [], letter);
+    const compiled = (m: THREE.MeshStandardMaterial): string => {
+      const sh = { uniforms: {}, vertexShader: THREE.ShaderLib.standard.vertexShader, fragmentShader: THREE.ShaderLib.standard.fragmentShader };
+      m.onBeforeCompile(sh as never, undefined as never);
+      return sh.fragmentShader;
+    };
+    const clear = "totalEmissiveRadiance=vec3(0.)";
+    expect(compiled(paper)).toContain(clear);
+    for (const code of ["uLkPipe*(", "directionalLights[0].color*max(dot(-normal"]) {
+      expect(compiled(paper), code).toContain(code);
+      expect(compiled(wall), code).not.toContain(code);
+      // After the line that clears the paper's own glow, or that would wipe it out.
+      expect(compiled(paper).indexOf(code), code).toBeGreaterThan(compiled(paper).indexOf(clear));
+    }
   });
-});
 });
 
 describe("bar 02 kit lane: a front-only piece's house body", () => {

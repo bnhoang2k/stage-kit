@@ -2,6 +2,13 @@ import { DEFAULT_HOLD, beatDurations, beatParents, mainLine, nextBeat } from "..
 import { STEP } from "../clock/page-clock.js";
 import type { CueSheet } from "../types.js";
 
+/** The points of a hand-off's progress a check looks at besides the beats: a long hand-off holds much of a page that the beats alone would miss. */
+export const QUARTERS = [0.25, 0.5, 0.75] as const;
+
+/** The quarter points of each hand-off that runs from the page's load, in page-clock milliseconds: its `dur` is in seconds, from 0. */
+export const quartersOf = (handoffs: readonly { dur: number; active: boolean }[]): number[] =>
+  handoffs.filter((x) => x.active).flatMap((x) => QUARTERS.map((p) => Math.round(x.dur * p * 1000)));
+
 /**
  * The moments (page-clock milliseconds) the seek checks go to: the midpoint and the end of every beat a sheet plays on its own. A `time` beat
  * starts when the one before it moves on (`delay + dur + hold` after that one began, hold 3 s unless the beat says: the clock's own rule in

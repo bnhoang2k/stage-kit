@@ -18,7 +18,7 @@ export type RunCore = {
   readonly dir: 1 | -1;
   readonly speed: number;
   readonly queued: number;
-  /** False once the run has reached its end. A pinned run stays active. */
+  /** False once the run has reached its end. A pinned run stays active, and so does one that waits for its view (`Handoffs.running` says which moves). */
   readonly active: boolean;
   press(): void;
   back(): void;
@@ -129,8 +129,8 @@ export function createRunCore(dur: number, deliver: () => void): RunCore {
 
 // ---- driving runs inside the stage ----
 
-/** What a view offers a hand-off for one frame. */
-export type HandoffView = { target: Target; box: Box };
+/** What a view offers a hand-off for one frame. `stale`: its target holds no picture (new, resized), or the stage asks for a new one. */
+export type HandoffView = { target: Target; box: Box; stale: boolean };
 
 /** The part of the stage a hand-off needs. The stage supplies it; this file touches no stage state itself. */
 export type HandoffHost = {
@@ -150,6 +150,10 @@ export type HandoffHost = {
   advance(id: string): void;
   /** The view's own scene draws again from the next frame (a run was dropped). */
   redraw(id: string): void;
+  /** The run draws the view's picture this frame: called once, before its first draw. */
+  draws(id: string): void;
+  /** Another view, or its run, steps `scene` too. Then an answer of `same` may speak of that other step, not of the picture view `id` holds. */
+  shared(id: string, scene: SceneInstance): boolean;
   /**
    * What the picture view `id` shows said of itself this frame, as the scene's own `update` answer: `same` for a still or page side, the end side's
    * answer once the run has ended, and nothing while it runs. The stage keeps it where it keeps a view's own answer, so sleep, the grain, the
@@ -172,6 +176,10 @@ type Entry = {
   inst: ReturnType<HandoffDef["create"]> | null;
   core: RunCore;
   slots: [SideSlot, SideSlot];
+  /** Its view let it go on in the last frame. False while it waits: the view is off screen, held, parked, still loading, or its film shows. */
+  stepped: boolean;
+  /** The run has ended, and the view's target and its end side's hold the picture of that side: nothing more to draw while its scene answers `same`. */
+  done: boolean;
   /** Test hook: when 0 or 1, the output is that side copied through, not the hand-off's own render. */
   solo: 0 | 1 | null;
 };
@@ -185,6 +193,11 @@ const lerp = (a: number, b: number, p: number): number => a * (1 - p) + b * p;
 export function blendGrade(a: Grade, b: Grade, p: number): Grade {
   return {
     exposure: lerp(a.exposure, b.exposure, p),
+    light: {
+      contrast: lerp(a.light.contrast, b.light.contrast, p),
+      saturation: lerp(a.light.saturation, b.light.saturation, p),
+      split: lerp(a.light.split, b.light.split, p),
+    },
     tone: p < 0.5 ? a.tone : b.tone,
     contrast: lerp(a.contrast, b.contrast, p),
     saturation: lerp(a.saturation, b.saturation, p),
@@ -217,14 +230,17 @@ export type Handoffs = {
   solo(id: string, side: 0 | 1 | null): boolean;
   /** Drops the run of a view that is gone. */
   drop(at: string): void;
-  state(): { id: string; at: string; p: number; dir: 1 | -1; queued: number; active: boolean; dur: number }[];
+  /** `active`: the run has not ended. `running`: it moves too (see `running` below): an active run that waits for its view does not. */
+  state(): { id: string; at: string; p: number; dir: 1 | -1; queued: number; active: boolean; running: boolean; dur: number }[];
   /** Where the run of view `at` stands, seconds (`p * dur`), or null when the view has none. Allocates nothing: a film reads it every live frame. */
   seconds(at: string): number | null;
   /**
-   * True when every run has ended (a pinned run is active). The stage sleeps only while this holds; whether the side a finished run draws alone holds
-   * still is the view's answer (`HandoffHost.answered`). The run of view `skip` is left out (a film's view while the video rests: the run is held).
+   * True while a run moves: it has not ended, and its view let it go on in the last frame (a pinned run counts). The one word for "a hand-off is under
+   * way": the sleep, the render scale, `s.slow` and the checks read it. A run that waits for its view moves nothing, so the page around it may rest.
    */
-  quiet(skip?: string): boolean;
+  running(): boolean;
+  /** True when the run of view `at` drew the view's picture in the last frame, under way or ended. */
+  stepped(at: string): boolean;
 };
 
 export function createHandoffs(host: HandoffHost): Handoffs {
@@ -246,9 +262,12 @@ export function createHandoffs(host: HandoffHost): Handoffs {
     return null;
   }
 
-  /** Steps one scene side: its target follows the view's, it gets its enter or exit progress, then it updates and draws. */
-  function runScene(e: Entry, side: Side, slot: SideSlot, role: "exit" | "enter", p: number, v: HandoffView, dt: number, draw: boolean): void {
-    if (side.kind !== "scene") return;
+  /**
+   * Steps one scene side: its target follows the view's, it gets its enter or exit progress, then it updates and draws. `begin` runs before its draw.
+   * With `keep` its picture stands, so an answer of `same` draws nothing; returns true then.
+   */
+  function runScene(e: Entry, side: Side, slot: SideSlot, role: "exit" | "enter", p: number, v: HandoffView, dt: number, draw: boolean, keep: boolean, begin: () => void): boolean {
+    if (side.kind !== "scene") return false;
     const w = v.target.width;
     const h = v.target.height;
     if (!slot.target) slot.target = host.ctx(e.at).target(w, h);
@@ -260,38 +279,52 @@ export function createHandoffs(host: HandoffHost): Handoffs {
       slot.grade = mergeGrade(slot.grade, values);
     }, side.scene);
     let phase: "update" | "render" = "update";
-    host.span(e.at, () => phase, target, () => {
+    return host.span(e.at, () => phase, target, () => {
       // Both sides re-layout when the view's box changes, as a view's own scene does.
       if (!slot.box || slot.box.w !== v.box.w || slot.box.h !== v.box.h) side.scene.resize?.(v.box);
       slot.box = v.box;
       if (role === "exit") side.scene.exit?.(p, s);
       else side.scene.enter?.(p, s);
       slot.answer = side.scene.update(s) || null;
-      if (!draw) return;
+      if (!draw) return false;
+      if (keep && slot.answer?.same === true) return true;
+      begin();
       phase = "render";
       // The target is cleared like a view's own: colour, depth and stencil.
       renderer.setClearColor(0x000000, 0);
       renderer.clear(true, true, true);
       side.scene.render(target, s);
+      return false;
     });
   }
 
   function frameOne(e: Entry, dt: number, reduced: boolean, draw: boolean): void {
     const v = host.view(e.at);
+    e.stepped = v !== null;
     if (!v) return;
     // Reduced motion cuts: the run steps to its end at once (p 1 forward, 0 reverse) and a queued press is delivered.
     e.core.step(reduced ? Infinity : dt);
     const p = e.core.p;
     // A running hand-off steps both sides. A finished one draws its end side alone and frees the other.
     const live: [boolean, boolean] = e.core.active ? [true, true] : p >= 1 ? [false, true] : [true, false];
-    if (live[0]) runScene(e, e.from, e.slots[0], "exit", p, v, dt, draw);
-    else freeSlot(e.at, e.slots[0]);
-    if (live[1]) runScene(e, e.to, e.slots[1], "enter", p, v, dt, draw);
-    else freeSlot(e.at, e.slots[1]);
     const end = p >= 1 ? 1 : 0;
-    host.answered(e.at, e.core.active ? null : (end === 1 ? e.to : e.from).kind === "scene" ? e.slots[end].answer : { same: true });
+    const last = end === 1 ? e.to : e.from;
+    // A finished one's picture stands while its scene answers `same`, as a view's own does (stage.ts, step 5).
+    const keep = e.done && !e.core.active && !v.stale && last.kind === "scene" && !host.shared(e.at, last.scene);
+    let begun = false;
+    const begin = (): void => {
+      if (!begun) host.draws(e.at);
+      begun = true;
+    };
+    let stands = false;
+    if (live[0]) stands = runScene(e, e.from, e.slots[0], "exit", p, v, dt, draw, keep, begin);
+    else freeSlot(e.at, e.slots[0]);
+    if (live[1]) stands = runScene(e, e.to, e.slots[1], "enter", p, v, dt, draw, keep, begin);
+    else freeSlot(e.at, e.slots[1]);
+    host.answered(e.at, e.core.active ? null : last.kind === "scene" ? e.slots[end].answer : { same: true });
     host.setGrade(e.at, blendGrade(e.slots[0].grade, e.slots[1].grade, p));
     // A hidden step of a seek stops here: the run's own draw is the last step's.
+    e.done = draw && !e.core.active;
     if (!draw) return;
     if (!e.inst) {
       const ctx = host.ctx(e.at);
@@ -299,6 +332,8 @@ export function createHandoffs(host: HandoffHost): Handoffs {
     }
     const inst = e.inst;
     inst.page?.(p, e.from, e.to);
+    if (stands) return;
+    begin();
     const A = live[0] ? texture(e.from, e.slots[0]) : null;
     const B = live[1] ? texture(e.to, e.slots[1]) : null;
     const t = host.now();
@@ -318,6 +353,8 @@ export function createHandoffs(host: HandoffHost): Handoffs {
     if (runs.get(e.at) === e) runs.delete(e.at);
     host.redraw(e.at);
   }
+
+  const moves = (e: Entry): boolean => e.core.active && e.stepped;
 
   return {
     add(at, from, to, def) {
@@ -344,7 +381,7 @@ export function createHandoffs(host: HandoffHost): Handoffs {
         });
         for (const j of [0, 1] as const) if (!taken[j]) freeSlot(at, old.slots[j]);
       }
-      const e: Entry = { at, from, to, def, inst: null, core, slots, solo: null };
+      const e: Entry = { at, from, to, def, inst: null, core, slots, stepped: false, done: false, solo: null };
       runs.set(at, e);
       return {
         get p() {
@@ -400,6 +437,7 @@ export function createHandoffs(host: HandoffHost): Handoffs {
       for (const e of runs.values()) {
         if (e.def.id !== id) continue;
         e.solo = side;
+        e.done = false;
         hit = true;
       }
       return hit;
@@ -411,7 +449,8 @@ export function createHandoffs(host: HandoffHost): Handoffs {
       const e = runs.get(at);
       return e ? e.core.p * e.def.dur : null;
     },
-    quiet: (skip) => [...runs.values()].every((e) => e.at === skip || !e.core.active),
-    state: () => [...runs.values()].map((e) => ({ id: e.def.id, at: e.at, p: e.core.p, dir: e.core.dir, queued: e.core.queued, active: e.core.active, dur: e.def.dur })),
+    running: () => [...runs.values()].some(moves),
+    stepped: (at) => runs.get(at)?.stepped === true,
+    state: () => [...runs.values()].map((e) => ({ id: e.def.id, at: e.at, p: e.core.p, dir: e.core.dir, queued: e.core.queued, active: e.core.active, running: moves(e), dur: e.def.dur })),
   };
 }

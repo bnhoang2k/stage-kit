@@ -1,43 +1,21 @@
+// What the package gives a page that imports it. The types say nothing here: a name dropped from src/index.ts breaks only the pages that use it.
 import { describe, expect, it } from "vitest";
+import * as kit from "../../src/index.ts";
+
+const FUNCTIONS = [
+  "createPageClock", "springEase", "CueSheetError", "parseCueSheet", "cueTable", "beatParents", "createBeatClock", "mainLine", "nextBeat", "onBeatPath",
+  "createScheduler", "createStage", "createPageAnimations", "createRandom", "seedOf", "createInputLog", "logNavigation", "placeBeat", "seek", "seekEndScroll", "seekPlan",
+  "isReduced", "watchReduced", "createRunCore", "readCutout", "StageRuleError", "banRenderer", "diffRenderer", "driftRenderer", "guardRenderer", "restoreRenderer",
+  "snapshotRenderer", "pixelRatioFor", "readCamera", "createLens", "aimCamera", "createShots", "sway", "trail", "paintHost", "checkStock", "mergeGrade", "grainDepthFactor",
+];
+const OBJECTS = ["EASES", "crossfade", "RENDERER_KEYS", "DEFAULT_GRADE", "PLAIN_GRADE", "STOCK"];
 
 describe("stage-kit entry", () => {
-  it("imports cleanly", async () => {
-    const mod = await import("../../src/index.ts");
-    expect(typeof mod).toBe("object");
-  });
-  it("exports the clock and easing table", async () => {
-    const mod = await import("../../src/index.ts");
-    expect(typeof mod.createPageClock).toBe("function");
-    expect(typeof mod.springEase).toBe("function");
-    expect(typeof mod.EASES).toBe("object");
-    expect(mod.MAX_DT).toBe(0.05);
-    expect(typeof mod.STEP).toBe("number");
-  });
-  it("exports the cue sheet and beat clock", async () => {
-    const mod = await import("../../src/index.ts");
-    expect(typeof mod.parseCueSheet).toBe("function");
-    expect(typeof mod.CueSheetError).toBe("function");
-    expect(typeof mod.cueTable).toBe("function");
-    expect(typeof mod.createBeatClock).toBe("function");
-    expect(mod.CATCH_UP).toBe(3);
-    expect(mod.DRAIN).toBe(2.4);
-  });
-  it("exports the scheduler", async () => {
-    const mod = await import("../../src/index.ts");
-    expect(typeof mod.createScheduler).toBe("function");
-  });
-  it("exports the stage", async () => {
-    const mod = await import("../../src/index.ts");
-    expect(typeof mod.createStage).toBe("function");
-    expect(typeof mod.readCutout).toBe("function");
-  });
-  it("exports the renderer rules", async () => {
-    const mod = await import("../../src/index.ts");
-    expect(mod.RENDERER_KEYS).toHaveLength(15);
-    expect(typeof mod.StageRuleError).toBe("function");
-    expect(typeof mod.snapshotRenderer).toBe("function");
-    expect(typeof mod.restoreRenderer).toBe("function");
-    expect(typeof mod.diffRenderer).toBe("function");
-    expect(typeof mod.guardRenderer).toBe("function");
+  it("exports every name a page may import", () => {
+    const type = (name: string): string => typeof (kit as Record<string, unknown>)[name];
+    expect(FUNCTIONS.filter((n) => type(n) !== "function")).toEqual([]);
+    expect(OBJECTS.filter((n) => type(n) !== "object")).toEqual([]);
+    expect(typeof kit.STEP).toBe("number");
+    expect({ maxDt: kit.MAX_DT, catchUp: kit.CATCH_UP, drain: kit.DRAIN, rendererKeys: kit.RENDERER_KEYS.length }).toEqual({ maxDt: 0.05, catchUp: 3, drain: 2.4, rendererKeys: 15 });
   });
 });

@@ -1,36 +1,17 @@
-import path from "node:path";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { closeBrowser, openPage } from "../../src/checks/harness.ts";
+import { describe, expect, it } from "vitest";
+import { waitFrames as frames } from "../../src/checks/check.ts";
 import type { PageHandle } from "../../src/checks/harness.ts";
-import { serve } from "../../src/checks/serve.ts";
+import { openReady, serveRepo } from "./rig.ts";
 
-const ROOT = path.resolve(import.meta.dirname, "../..");
-let server: Awaited<ReturnType<typeof serve>>;
-
-beforeAll(async () => {
-  server = await serve(ROOT);
-});
-afterAll(async () => {
-  await closeBrowser();
-  await server.close();
-});
+const server = serveRepo();
 
 type Rect = { x: number; y: number; w: number; h: number };
 type State = { t: number; reduced: boolean; views: { id: string; beat: number; p: number[]; box: Rect | null }[] };
 
 const PAGE = "/test/pages/fixtures/page.html";
 
-async function open(query = ""): Promise<PageHandle> {
-  const h = await openPage(`${server.url}${PAGE}?stage-test&headless${query}`, { viewport: { width: 1200, height: 520 } });
-  await h.page.waitForFunction("window.__fx !== undefined && window.__stage !== undefined", undefined, { timeout: 15_000 });
-  await frames(h, 4);
-  return h;
-}
-
-/** Waits for n new stage frames (the page clock `t` moving), not for wall time. */
-function frames(h: PageHandle, n: number): Promise<void> {
-  return sample(h, n, "0").then(() => undefined);
-}
+const open = (query = ""): Promise<PageHandle> =>
+  openReady(`${server.url}${PAGE}?stage-test&headless${query}`, { viewport: { width: 1200, height: 520 }, frames: 4 });
 
 /**
  * Evaluates the JS expression `expr` in the page right after each of n new stage frames, in the same task as the frame, and returns the n results.
@@ -235,10 +216,25 @@ describe("pointer routing", () => {
     try {
       // The stage leaves the page's own touch-action alone.
       expect(await h.page.evaluate(() => getComputedStyle(document.getElementById("a") as HTMLElement).touchAction)).toBe("pan-y pinch-zoom");
+      // A finger goes down on the placeholder and moves 200 px up. Chromium's own scroll gesture moves nothing in a headless window on Linux.
       const cdp = await h.page.context().newCDPSession(h.page);
-      await cdp.send("Input.synthesizeScrollGesture", { x: A.x + 150, y: A.y + 100, yDistance: -300, gestureSourceType: "touch", speed: 1500 });
-      await frames(h, 3);
-      expect(await h.page.evaluate(() => window.scrollY)).toBeGreaterThan(100);
+      await cdp.send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 1 });
+      const swipe = async (): Promise<void> => {
+        const at = (y: number): { x: number; y: number }[] => [{ x: A.x + 150, y: A.y + y }];
+        await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: at(190) });
+        for (let y = 170; y >= -10; y -= 20) await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: at(y) });
+        await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+      };
+      // The control: a page that forbids the pan does not scroll under the same finger.
+      const allow = (touchAction: string): Promise<void> => h.page.evaluate((v) => void ((document.getElementById("a") as HTMLElement).style.touchAction = v), touchAction);
+      await allow("none");
+      await swipe();
+      await frames(h, 5);
+      expect(await h.page.evaluate(() => window.scrollY)).toBe(0);
+      await allow("");
+      await swipe();
+      // The touch ends before the page has taken its last move: wait for the scroll itself, not for a number of frames.
+      await h.page.waitForFunction(() => window.scrollY > 100, undefined, { timeout: 10_000, polling: 50 });
     } finally {
       await h.close();
     }

@@ -4,3 +4,6 @@ out/
 .DS_Store
 test-results/
 bars/*/film/*.mp4
+# The coast's tree packs: models/coast/trees/build.py writes them, deliver.py cuts the shipped file from them.
+bars/02-letter/models/coast/trees/redbud/
+bars/02-letter/models/coast/trees/sweetgum/

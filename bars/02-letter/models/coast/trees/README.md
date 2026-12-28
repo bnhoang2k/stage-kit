@@ -12,13 +12,12 @@ replaced by small square cards that carry a painted leaf picture.
   `MODEL_KIT_BLENDER=<blender> uv run --project <model-kit> python -B build.py redbud` (then `sweetgum`).
 - `deliver.py`: copies the card copies out of the two packs into `coast_trees.glb` and prints the
   counts below. Only the glTF JSON is rewritten; the mesh and picture bytes are copied unchanged.
-- `redbud/`, `sweetgum/`: each pack's `.pack.json`, `.glb` (full trees and card copies) and
-  `scene/` (what the kit's gate reads).
+- `redbud/`, `sweetgum/`: each pack's `.pack.json` and `.glb` (full trees and card copies, 6.6 MB).
+  `build.py` writes them and `deliver.py` reads them; the page does not, so they are not in git.
+  To change `coast_trees.glb`, run `build.py` for both species first.
+- `out/<species>/scene/`: what the kit's gate reads. `build.py` writes it; it is not in git.
 - `style.json`: one unit is one metre; the coast camera's near and far planes in metres; the tree
   bars' leaf and card dials, unchanged.
-- `sheets/`: the kit's sheet for each card copy, beside the kit's redbud bar.
-- `renders/`: each card copy in three.js under a low warm sun, drawn the way the page must draw it
-  (`renders/page.html`, the test page).
 
 ## Species, and why
 
@@ -27,8 +26,7 @@ used, with their files unchanged. Neither is a British brook tree. An alder rule
 written (see "Open").
 
 The grower refuses a height outside the heights a species file cites. So the redbud tops out at
-5.0 m (10 years) and the sweetgum at 3.87 m (6 years). The code coast's trees are about 5.5 to
-9.7 m tall (14 units times a scale of 0.9 to 1.6, at 2.3 units a metre). The kit trees are shorter.
+5.0 m (10 years) and the sweetgum at 3.87 m (6 years).
 
 ## The trees
 
@@ -46,7 +44,7 @@ crown widths are measured from the .glb (the leaf cards' extent across x and z).
 Triangles by part (`deliver.py` prints them): the wood is almost all of it. For example
 `Redbud_A_Cards`: shoots 35,282, twigs 26,250, branches 23,698, leaders 11,054, trunk and roots
 9,670, leaf cards 2,122. The tubes take their sides from the piece's nearest view, 4 m here
-(the boat passes the nearest code tree at about 4 m). The kit's own `Redbud_Cards`, set to be seen
+(the boat passes the nearest tree at about 4 m). The kit's own `Redbud_Cards`, set to be seen
 from 10 m, has 40,008 triangles from the same kind of tree.
 
 ## Names in the .glb
@@ -67,7 +65,7 @@ Materials:
 ## How the page must draw the cards
 
 These rules come from model-kit's `REFERENCE.md` ("The card copy") and its page
-`tools/tree_cards_page/index.html`. `renders/page.html` does all of them.
+`tools/tree_cards_page/index.html`.
 
 1. **Do not flip a card's back-face normal.** Both faces of a card must use the normal stored in
    the file (the normal of the leaf ball it belongs to). glTF `doubleSided` makes three.js flip the
@@ -93,17 +91,17 @@ These rules come from model-kit's `REFERENCE.md` ("The card copy") and its page
    the cut.
 4. **Shadows:** set `castShadow` and `receiveShadow` on every mesh. Three.js's shadow pass reads
    the card material's `map` and `alphaTest`, so the cards cast leaf-shaped shadows with no extra
-   depth material (seen in `renders/`).
+   depth material.
 5. **Scale:** the file is in metres; the coast is 2.3 units a metre. Scale each copy by 2.3 (times
    any per-copy variation).
 6. **Many copies:** instance each part (one `InstancedMesh` per part and piece, many transforms),
    as the kit's README says ("Instancing"). The wood levels and the cards are separate meshes, so
    a far copy could skip `Shoots` and `Twigs`; that choice is the page's.
 
-## What the low-sun pictures show
+## What they look like under a low sun
 
-`renders/`: each tree at 10 to 12 m and all five at 28 m, eye 0.6 m over the ground, sun 12 degrees
-up, warm, with a cool sky light (three.js, the page rules above).
+Seen in three.js with the page rules above: each tree at 10 to 12 m and all five at 28 m, eye 0.6 m
+over the ground, sun 12 degrees up, warm, with a cool sky light.
 
 - At 10 to 12 m the trees read as real branching structure: a trunk that forks low, limbs that
   taper, leaf shadows on the ground. But the crowns are thin and see-through. The cards read as
@@ -112,11 +110,11 @@ up, warm, with a cool sky light (three.js, the page rules above).
 - The sweetgums are sparse: 116 and 181 cards. They read as young saplings with a few leaves.
 - At 28 m the five read as small, open, shrubby trees. Their shapes are believable; their
   density is not that of a summer tree beside water.
-- All five are smaller than the code trees and smaller than a brook-side alder or willow.
+- All five are smaller than a brook-side alder or willow.
 
 ## Checks
 
-`model-kit gate sweetgum/scene` prints `passed`. `model-kit gate redbud/scene` prints `passed` (with Redbud_B at seed 9).
+`model-kit gate out/sweetgum/scene` prints `passed`. `model-kit gate out/redbud/scene` prints `passed` (with Redbud_B at seed 9).
 
 Redbud seed 8 was tried first for `Redbud_B` and failed `detail` on the full tree and its card copy:
 a 31 degree bend on a leader left a 1.6 mm gap between its facets and the curve, over the 1.16 mm the

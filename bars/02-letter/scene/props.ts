@@ -9,7 +9,7 @@
 import { placeOf } from "./oldtown.js";
 import type * as T from "three";
 import { LANDING_CHIMNEY, POT, STACKS, STACK_CAP, TOWN_GRID, houseMatrix, laneFaces, potOffsets, type HouseAt, type LaneFace } from "./houses.js";
-import { COPE_Y, END_Z, LANE_PLAN, MOUTH, STREET_Y } from "./route.js";
+import { END_Z, LANE_PLAN, STREET_Y } from "./route.js";
 import type { Pictures } from "./surfaces.js";
 
 type V = [number, number, number];
@@ -23,8 +23,6 @@ export function propHash(i: number, salt: number): number {
 
 /** The ground's top under the closes (take.ts: the ground's boxes stand 0.1 tall at -9). */
 export const YARD_Y = -8.95;
-/** The gutter's water channel with its margin: nothing of a prop stands over it. */
-export const GUTTER_KEEP = [LANE_PLAN.gutter[0] - 0.05, LANE_PLAN.gutter[1] + 0.05] as const;
 /** A bin, local units: its width (across its front), its depth (front to back) and its height to the lid's top. */
 export const BIN = { w: 0.116, d: 0.148, h: 0.21 } as const;
 export const BOX = { w: 0.12, d: 0.08, h: 0.07 } as const;
@@ -38,10 +36,6 @@ export const BAG_SCALE = 0.15;
 /** The lanterns' scale on their drawn size: 1.2 makes the glass box 0.38 m tall and the bracket 0.6 m out from the wall. */
 export const LAMP_SCALE = 1.2;
 
-/** A footprint on the floor for its contact darkening (coded.ts PROP_FLOOR): middle x, z and half extents. */
-export type PropFoot = [number, number, number, number];
-/** What the lane's floor paints: a manhole [x, z, radius], a gully grate and two utility covers [x, z, half x, half z]. */
-export type PropDecals = { manhole: V; gully: [number, number, number, number]; covers: [number, number, number, number][] };
 export type BinAt = { k: string; at: V; turn: number; body: number; lid: number; num: number };
 export type BoxAt = { k: string; at: V; turn: number; col: number };
 export type LampAt = { k: string; at: V; out: number };
@@ -57,13 +51,9 @@ export type PropPlan = {
   bags: BagAt[];
   shoes: { at: V; out: number }[];
   scraper: { at: V; out: number };
-  /** The street's name plate; null where something else carries it (the kit proof's lane end, kitlane.ts). */
-  plate: { at: V; out: number } | null;
   number: { at: V; out: number; num: number };
   tufts: TuftAt[];
   scatter: ScatterAt[];
-  decals: PropDecals;
-  feet: PropFoot[];
 };
 
 /** The atlas's cells (bars/02-letter/props/weeds_atlas.webp, its sidecar): u0, v0, du, dv. T: tall tufts, S: short ones, F: fallen
@@ -91,9 +81,9 @@ export const ATLAS: Record<string, readonly [number, number, number, number]> = 
   P4: [0.5, 0, 0.125, 0.125],
   P5: [0.625, 0, 0.125, 0.125],
 };
-/** The plate picture (bars/02-letter/props/plate.webp): the name plate, a white patch for plain pieces, and four painted numbers. */
+/** The plate picture (bars/02-letter/props/plate.webp): a white patch for plain pieces and four painted numbers; its upper half is the
+ * street's name (kitlane.ts plateUVs). */
 export const PLATE_UV = {
-  name: [0, 0.5, 1, 0.5],
   white: [0.0625, 0.25],
   nums: { 7: 0, 9: 1, 11: 2, 8: 3 } as Record<number, number>,
   num: (k: number): [number, number, number, number] => [(32 + 56 * k) / 256, 4 / 128, 56 / 256, 56 / 128],
@@ -113,7 +103,8 @@ const door = (f: LaneFace): number => {
   return d.z;
 };
 
-/** Where every prop stands: from the lane's faces (houses.ts laneFaces) and a hash of each house's index. */
+/** Where every prop stands: from the lane's faces (houses.ts laneFaces) and a hash of each house's index. The kit lane's end (kitlane.ts)
+ * brings its own lantern and bin on 135, and its own name plate and downpipe shoe on 125, so none is set here. */
 export function propPlan(THREE: typeof T, houses: readonly HouseAt[]): PropPlan {
   const faces = laneFaces(THREE, houses);
   const [h111, h123, h125, h135, h99, h137] = [111, 123, 125, 135, 99, 137].map((i) => face(faces, i)) as [LaneFace, LaneFace, LaneFace, LaneFace, LaneFace, LaneFace];
@@ -132,7 +123,6 @@ export function propPlan(THREE: typeof T, houses: readonly HouseAt[]): PropPlan 
   const bins: BinAt[] = [
     binAgainst("B1", h111, -0.27, BIN_COLS.green, BIN_COLS.green, 7),
     binAgainst("B2", h123, 0.28, BIN_COLS.grey, BIN_COLS.blue, 9),
-    binAgainst("B3", h135, 0.27, BIN_COLS.green, BIN_COLS.green, 11),
     // B4 stands side on in the close's mouth, on the closes' ground; a garden-waste brown, no number (a shared one).
     { k: "B4", at: [h111.x - 0.215, YARD_Y, closeZ + 0.15], turn: Math.PI + jit(99, 2, 0.15), body: BIN_COLS.brown, lid: BIN_COLS.brown, num: 0 },
   ];
@@ -140,27 +130,18 @@ export function propPlan(THREE: typeof T, houses: readonly HouseAt[]): PropPlan 
     { k: "R1", at: [h111.x + h111.out * (0.01 + BOX.d / 2), h111.street, door(h111) - 0.43], turn: Math.PI / 2 + jit(111, 3, 0.1), col: 0x24426e },
     { k: "R2", at: [h125.x + h125.out * (0.01 + BOX.d / 2), h125.street, door(h125) - 0.33], turn: Math.PI / 2 + jit(125, 3, 0.1), col: 0x284a78 },
   ];
-  // Lanterns over the doors of 111, 125 and 135, their brackets on the string course.
+  // Lanterns over the doors of 111 and 125, their brackets on the string course.
   const lamp = (k: string, f: LaneFace): LampAt => ({ k, at: [f.x, f.course + 0.045, door(f)], out: f.out });
-  const lamps = [lamp("L1", h125), lamp("L2", h111), lamp("L3", h135)];
+  const lamps = [lamp("L1", h125), lamp("L2", h111)];
   // The bags against 125, between its corner and its window (the survey's G1): one upright, one tipped against it.
   const gz = h125.z0 - 0.32;
   const bags: BagAt[] = [
     { at: [h125.x + h125.out * 0.05, h125.street, gz], turn: 0.6 + jit(125, 4, 0.3), tip: 0, squash: 0.9 },
     { at: [h125.x + h125.out * 0.055, h125.street, gz - 0.085], turn: 2.1 + jit(125, 5, 0.3), tip: 0.22, squash: 0.85 },
   ];
-  const shoes = [h111, h123, h125, h137].flatMap((f) => f.pipes.map((z) => ({ at: [f.x, f.street, z] as V, out: f.out })));
-  // The gully under 125's downpipe; a manhole in the setts; a utility cover on the pavement past the landing house and a stopcock's in the setts.
-  const pz = h125.pipes[0]!;
-  const decals: PropDecals = {
-    manhole: [-3.7, -30.0, 0.065],
-    gully: [h125.x + h125.out * 0.05, pz, 0.028, 0.04],
-    covers: [
-      [-2.06, -28.3, 0.03, 0.045],
-      [-3.32, -32.55, 0.016, 0.016],
-    ],
-  };
-  // Weeds: crossed cards in strips at the wall feet and the end wall's foot and coping, and in the setts' edge over the gutter.
+  const shoes = [h111, h123, h137].flatMap((f) => f.pipes.map((z) => ({ at: [f.x, f.street, z] as V, out: f.out })));
+  const pz = h125.pipes[0]!; // its downpipe
+  // Weeds: crossed cards in strips at the wall feet and the end wall's foot, and in the setts' edge over the gutter.
   const tufts: TuftAt[] = [];
   let n = 0;
   const strip = (x0: number, x1: number, z0: number, z1: number, y: number, count: number, cells: string[], h0: number, h1: number, keep?: (z: number) => boolean): void => {
@@ -176,16 +157,16 @@ export function propPlan(THREE: typeof T, houses: readonly HouseAt[]): PropPlan 
   };
   const SETT_Y = STREET_Y + 0.09;
   const PAVE_Y = STREET_Y + 0.13;
-  // The end wall's foot, both sides of the gutter, and its coping's top.
+  // The end wall's foot, both sides of the gutter.
   // (135 and 137 stand across the end wall's line, so each strip stops short of their faces.)
   // Nothing stands or lies in CAM_KEEP, the band round the gutter where a card would come nearer the camera than the houses do.
   strip(h135.x + h135.out * 0.03, CAM_KEEP.head[0], END_Z + 0.012, END_Z + 0.012, SETT_Y, 9, ["T0", "T2", "T3", "S2", "S3", "T0", "T1"], 0.04, 0.085);
   strip(CAM_KEEP.head[1], h137.x + h137.out * 0.03, END_Z + 0.012, END_Z + 0.012, PAVE_Y, 3, ["S2", "S3", "S0"], 0.025, 0.05);
-  strip(LANE_PLAN.road - 0.3, LANE_PLAN.kerb + 0.6, END_Z - 0.3, END_Z - 0.3, MOUTH[1] + 1.09, 8, ["T0", "T3", "T1", "S3", "T2"], 0.035, 0.065);
   // Two bigger clumps where the end wall meets the houses' corners: a dock on the setts' side, a dandelion on the pavement's.
   tufts.push({ at: [h135.x + h135.out * 0.05, SETT_Y, END_Z + 0.02], cell: "T2", h: 0.1, turn: 0.4 + jit(135, 6, 0.2), tint: [0.72, 0.74, 0.55] });
   tufts.push({ at: [h137.x + h137.out * 0.05, PAVE_Y, END_Z + 0.02], cell: "T0", h: 0.075, turn: 1.1 + jit(137, 6, 0.2), tint: [0.75, 0.75, 0.56] });
-  // In the setts' joints, just outside the camera's band.
+  // In the setts' joints, just outside the camera's band. (Numbered from 20: a tuft's look comes from its number.)
+  n = 20;
   strip(CAM_KEEP.lane[0] - 0.01, CAM_KEEP.lane[0] - 0.04, -29.0, -33.2, SETT_Y, 5, ["S1", "S2", "S3", "S0"], 0.012, 0.022);
   // The feet of 123 and 125 (clear of their doors, bins, gully and bags), and of 99 and 111 by the bins seen at 16.5 to 17.5 s.
   const clear = (zs: [number, number][]) => (z: number) => zs.every(([a, b]) => z < Math.min(a, b) || z > Math.max(a, b));
@@ -216,11 +197,6 @@ export function propPlan(THREE: typeof T, houses: readonly HouseAt[]): PropPlan 
   lay(CAM_KEEP.head[0] - 0.15, SETT_Y, END_Z + 0.09, ["P1"], 0.03);
   lay(h123.x + h123.out * 0.05, h123.street, h123.z1 + 0.25, ["P3"], 0.022);
   lay(h111.x - 0.25, YARD_Y, closeZ - 0.05, ["P5"], 0.035);
-  const feet: PropFoot[] = [
-    ...bins.map((b): PropFoot => [b.at[0], b.at[2], (Math.abs(Math.cos(b.turn)) * BIN.w + Math.abs(Math.sin(b.turn)) * BIN.d) / 2, (Math.abs(Math.sin(b.turn)) * BIN.w + Math.abs(Math.cos(b.turn)) * BIN.d) / 2]),
-    ...boxes.map((b): PropFoot => [b.at[0], b.at[2], BOX.d / 2 + 0.004, BOX.w / 2 + 0.004]),
-    [bags[0]!.at[0], (bags[0]!.at[2] + bags[1]!.at[2]) / 2, 0.045, 0.09],
-  ];
   return {
     bins,
     boxes,
@@ -228,12 +204,9 @@ export function propPlan(THREE: typeof T, houses: readonly HouseAt[]): PropPlan 
     bags,
     shoes,
     scraper: { at: [h125.x, h125.street, d125 - h125.step - 0.03], out: h125.out },
-    plate: { at: [h125.x, h125.datum + 0.47, h125.z0 - 0.12], out: h125.out },
     number: { at: [h125.x, h125.datum + 0.3, d125 + 0.19], out: h125.out, num: 8 },
     tufts,
     scatter,
-    decals,
-    feet,
   };
 }
 
@@ -455,13 +428,6 @@ export function makeProps(THREE: typeof T, plan: PropPlan, pics: Pictures, asset
   for (const s of plan.shoes) shoe(THREE, flat, wall(s.at, s.out));
   scraper(THREE, flat, wall(plan.scraper.at, plan.scraper.out));
   {
-    // The name plate: enamel, 0.8 m by 0.2, a centimetre off the wall, its edge dark.
-    if (plan.plate) {
-      const m = wall(plan.plate.at, plan.plate.out);
-      flat.put(quad(THREE, 0.16, 0.04, PLATE_UV.name), m.clone().multiply(new THREE.Matrix4().makeTranslation(0, 0, 0.0025)), new THREE.Color(1, 1, 1), [0.35, 0]);
-      const [g, l] = boxAt(THREE, [0.162, 0.042, 0.002], [0, 0, 0.0012]);
-      flat.put(g, m.clone().multiply(l), lin(0x3a3a38), [0.5, 0.2], { uv: PLATE_UV.white as unknown as [number, number] });
-    }
     // The house number beside 125's door: brass.
     const n = plan.number;
     flat.put(quad(THREE, 0.026, 0.026, PLATE_UV.num(PLATE_UV.nums[n.num]!)), wall(n.at, n.out).multiply(new THREE.Matrix4().makeTranslation(0, 0, 0.0015)), lin(0xb08a42), [0.35, 0.8]);
@@ -515,9 +481,6 @@ export function makeProps(THREE: typeof T, plan: PropPlan, pics: Pictures, asset
   }
   return { group, meshes, plan };
 }
-
-/** The end wall's coping top and the street's levels, for tests. */
-export const PROP_LEVELS = { sett: STREET_Y + 0.09, pave: STREET_Y + 0.13, yard: YARD_Y, cope: MOUTH[1] + 1.09, copeFoot: COPE_Y } as const;
 
 // ---- above the street: aerials, dishes, cowls, wires and washing lines ----
 // Seen from the roofs at 9 to 16 s and across the lane and its closes at 15.9 to 22 s. Everything is hand-built here: at the distances

@@ -3,6 +3,7 @@ import type { Grade, GradeInput, Stock, StockKey } from "../types.js";
 /** The grade the `plain` finish applies whatever the scene sets: identity values, no tone curve, no bloom, vignette or grain. */
 export const PLAIN_GRADE: Readonly<Grade> = Object.freeze({
   exposure: 1,
+  light: Object.freeze({ contrast: 1, saturation: 1, split: 0 }),
   tone: "none",
   contrast: 1,
   saturation: 1,
@@ -17,6 +18,7 @@ export const PLAIN_GRADE: Readonly<Grade> = Object.freeze({
 export const DEFAULT_GRADE: Readonly<Grade> = Object.freeze({
   // Identity values: no change to the light or the display value.
   exposure: 1,
+  light: Object.freeze({ contrast: 1, saturation: 1, split: 0 }),
   // The tone curve: `agx` by default, `aces`, or `none`.
   tone: "agx",
   contrast: 1,
@@ -66,8 +68,8 @@ export function checkStock(g: Grade, stock: Stock = STOCK): string[] {
   return out;
 }
 
-/** A new grade: `base` with `values` laid over it (bloom too, key by key). */
+/** A new grade: `base` with `values` laid over it (bloom and light too, key by key). */
 export function mergeGrade(base: Readonly<Grade>, values: GradeInput): Grade {
-  const { bloom, ...rest } = values;
-  return { ...base, ...rest, bloom: { ...base.bloom, ...bloom } };
+  const { bloom, light, ...rest } = values;
+  return { ...base, ...rest, light: { ...base.light, ...light }, bloom: { ...base.bloom, ...bloom } };
 }

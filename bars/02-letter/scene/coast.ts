@@ -1,5 +1,6 @@
-// The coast, for changes D to F. Made in code; every surface is named in surfaces.ts. Every number is by eye.
-// The pipe comes out in a stream bank at midday. The stream runs between grass banks and trees to a beach and the open sea.
+// The coast, for changes D to F: its sky, its light over the day, the plain water of `kit-sun` (`real` has realcoast.ts's), and the gap under the
+// cottage's door. What stands there (the banks, the trees, the quay, the cottage and the ground) is the kit's (kitcoast.ts). Every number is by eye.
+// The pipe comes out in a stream bank in the morning. The stream runs between grass banks and trees to a beach and the open sea.
 // The light moves on while the camera does: midday, then a golden sunset over the sea, then dusk at the cottage on the quay.
 // The cottage's door has a gap under it. The gap is an opening: the coast draws alpha 0 there, so the room behind shows through (change G).
 import type * as T from "three";
@@ -7,8 +8,7 @@ import type { Pictures } from "./surfaces.js";
 import { seaHeight, setWaterLight, type CodeUniforms, type WaterLight, type WaterUniforms } from "./coded.js";
 import { aimWater, boatSwell, brookStrip, gridIndex } from "./water.js";
 import { Set3 } from "./set.js";
-import { DOOR, HOUSE, LANE_X, OUTLET, PIPE_R, SEA_Y, SILL, curve, lateLetter, type V } from "./route.js";
-import { gable, join, type Part } from "./shapes.js";
+import { DOOR, LANE_X, OUTLET, SEA_Y, SILL, curve, lateLetter, type V } from "./route.js";
 
 export type CoastLight = {
   zen: number;
@@ -32,12 +32,14 @@ const DAY: CoastLight[] = [
   { zen: 0x121a33, hor: 0x6e4a62, glow: 0x7a3018, sun: [-0.3, -0.03, -1], sunCol: 0xff7a40, sunI: 0.15, sky: 0x5d6490, ground: 0x201a1e, hemiI: 0.5, fog: 0x3a3550, near: 25, far: 170, lamps: 2.4 },
 ];
 /** Where the day is at road time t: 0 midday, 1 golden, 2 dusk. */
-const dayAt = (t: number): number => curve([[24, 0], [26.5, 0], [30.2, 1], [33.2, 1.25], [36.5, 2], [46, 2]], t)[0]!;
+/** The realistic look cuts from the brook's gold morning straight to the sea's sunset. */
+const SUNSET = 30.2;
+const dayAt = (t: number, real: boolean): number => (real && t < SUNSET ? 0.3 * Math.max(0, (t - 27.1) / 3.1) : dayRoad(t));
+const dayRoad = (t: number): number => curve([[24, 0], [26.5, 0], [30.2, 1], [33.2, 1.25], [36.5, 2], [46, 2]], t)[0]!;
 
 const mixHex = (THREE: typeof T, a: number, b: number, k: number, out: T.Color): T.Color => out.set(a).lerp(new THREE.Color(b), k);
-/** The day's table with its first moment (the coast as the boat comes out of the culvert) changed: a look's own morning (look.ts
- * `coast`). Left out: the take's midday. */
-export const coastDay = (first?: Partial<CoastLight>): readonly CoastLight[] => (first ? [{ ...DAY[0]!, ...first }, ...DAY.slice(1)] : DAY);
+/** The day's table with its first moment (the coast as the boat comes out of the culvert) changed to a look's own morning (look.ts `coast`). */
+export const coastDay = (first: Partial<CoastLight>): readonly CoastLight[] => [{ ...DAY[0]!, ...first }, ...DAY.slice(1)];
 function lightAt(THREE: typeof T, d: number, DAY: readonly CoastLight[]): { at: (key: keyof CoastLight, out?: T.Color) => T.Color; n: (key: keyof CoastLight) => number; sun: T.Vector3 } {
   const i = Math.min(Math.floor(d), DAY.length - 2);
   const k = Math.min(Math.max(d - i, 0), 1);
@@ -79,7 +81,7 @@ function sky(THREE: typeof T, day: readonly CoastLight[]): { mesh: T.Mesh; set(d
 
 /** The coast's light on its water at day d (coded.ts WaterLight): the dome's colours, the sun, the sky's light (the hemisphere's sky
  * times its intensity, and the environment's horizon times its intensity), all over pi as three.js's diffuse takes them. */
-export function waterLight(THREE: typeof T, d: number, envI: number, out: WaterLight, day: readonly CoastLight[] = DAY): WaterLight {
+export function waterLight(THREE: typeof T, d: number, envI: number, out: WaterLight, day: readonly CoastLight[]): WaterLight {
   const L = lightAt(THREE, d, day);
   L.at("zen", out.skyZ);
   L.at("hor", out.skyH);
@@ -109,151 +111,72 @@ export function ground(x: number, z: number): number {
 /** From here the camera has passed the brook's mouth and looks back at it only from the sea: the brook is its own held water again. */
 export const BROOK_HELD = 31.8;
 
-/** The code coast's own parts, for the kit coast (kitcoast.ts) to stand in for: the ground, the bank's stone face and the box on it,
- * the trees, everything of the cottage and its quay (not its porch lamp or the gap under the door), and the panes' glass (its glow is
- * the day's evening light in the windows). And, for the kit coast's light under its look: the sea, the sky's dome and the sun's disc,
- * the brook's water and its held water (held from BROOK_HELD on). */
-export type CoastParts = { ground: T.Mesh; bankFace: T.Mesh; bankTop: T.Mesh; trees: T.InstancedMesh; house: T.Object3D[]; glass: T.MeshStandardMaterial; sea: T.Mesh; dome: T.Mesh; sunDisc: T.Mesh; brook: T.Mesh; held: T.Mesh };
+/** What the kit coast (kitcoast.ts) works on: the sky's dome, the sun's disc, how bright the evening's lamps are now (its panes' glow), and
+ * `kit-sun`'s water: the sea, the brook, and the brook as it is held from BROOK_HELD on. `real` has a water of its own, so none here. */
+export type CoastParts = { dome: T.Mesh; sunDisc: T.Mesh; lamps: { value: number }; water: { sea: T.Mesh; brook: T.Mesh; held: T.Mesh } | null };
 export type Coast = { s: Set3; gap: T.Mesh; parts: CoastParts; at(t: number, time: number): void; envs(r: T.WebGLRenderer): void };
 
-/** day: the day's table (coastDay); left out, the take's own. real: `?look=real` (its water and sky are realcoast.ts's). */
-export function makeCoast(THREE: typeof T, pics: Pictures, day: readonly CoastLight[] = DAY, real = false): Coast {
-  const s = new Set3(THREE, 0xb8d2e6, [0xbfdcff, 0x3e5a2c, 1.1], undefined, pics.paper, real);
+/** The plain water of `kit-sun`: the brook out of the pipe and the sea it runs into, on the take's clock. */
+function plainWater(THREE: typeof T, s: Set3, pics: Pictures, day: readonly CoastLight[]): { meshes: NonNullable<CoastParts["water"]>; at(t: number, time: number, d: number): void } {
+  const add = (geo: T.BufferGeometry, mat: T.Material): T.Mesh => {
+    const o = new THREE.Mesh(geo, mat);
+    o.receiveShadow = true;
+    s.scene.add(o);
+    return o;
+  };
+  // The stream: the water out of the pipe, the same water as the town's (water.ts), from the outlet to past the sea's
+  // edge. Its far end takes the sea's swell and colour, runs out over the sea and fades there, so no seam shows where the two meet.
+  const mat = pics.of("BrookWater");
+  const bu = mat.userData["u"] as CodeUniforms;
+  const bw = mat.userData["water"] as WaterUniforms;
+  mat.transparent = true;
+  const strip = brookStrip();
+  const bg = new THREE.BufferGeometry();
+  bg.setAttribute("position", new THREE.BufferAttribute(strip.pos, 3));
+  bg.setIndex(gridIndex(strip.across, strip.rows));
+  bg.computeVertexNormals();
+  const brook = add(bg, mat);
+  brook.receiveShadow = false;
+  brook.frustumCulled = false;
+  // Seen from the sea (after BROOK_HELD) the brook is its own held water still.
+  const still = pics.of("BrookWaterHeld");
+  const hu = still.userData["u"] as CodeUniforms;
+  hu.uFlow.value.set(0, -2.6);
+  const held = add(new THREE.PlaneGeometry(5.4, 33.4).rotateX(-Math.PI / 2), still);
+  held.position.set(LANE_X, SEA_Y, OUTLET[2] - 16.7);
+  // The sea, its swells moved in the vertex shader (coded.ts WAVES).
+  const seaMat = pics.of("Sea");
+  const su = seaMat.userData["u"] as CodeUniforms;
+  const seaGeo = new THREE.PlaneGeometry(400, 400, 400, 400).rotateX(-Math.PI / 2);
+  seaGeo.translate(2, 0, -74 - 200);
+  const sea = add(seaGeo, seaMat);
+  sea.position.y = SEA_Y;
+  sea.frustumCulled = false;
+  const wl = newWaterLight(THREE);
+  return {
+    meshes: { sea, brook, held },
+    at(t, time, d) {
+      for (const u of [bu, su, hu]) u.uTime.value = time;
+      brook.visible = t < BROOK_HELD;
+      held.visible = !brook.visible;
+      setWaterLight(mat, waterLight(THREE, d, s.scene.environmentIntensity, wl, day));
+      const lb = lateLetter(t).p;
+      aimWater(bw, t, seaHeight(lb[0], lb[2], time) * boatSwell(t, lb[2]), false);
+    },
+  };
+}
+
+/** day: the day's table (coastDay, or realcoast.ts REAL_DAY). real: `?look=real` (its water and sky are realcoast.ts's). */
+export function makeCoast(THREE: typeof T, pics: Pictures, day: readonly CoastLight[], real: boolean): Coast {
+  const s = new Set3(THREE, 0xb8d2e6, [0xbfdcff, 0x3e5a2c, 1.1], pics.paper, real);
   s.camera.far = 140;
   const fog = new THREE.Fog(0xb8d2e6, 25, 220);
   s.scene.fog = fog;
   const dome = sky(THREE, day);
   s.scene.add(dome.mesh);
   const hemi = s.scene.children.find((o) => (o as T.HemisphereLight).isHemisphereLight) as T.HemisphereLight;
-  const add = (geo: T.BufferGeometry, mat: T.Material, cast = true): T.Mesh => {
-    const o = new THREE.Mesh(geo, mat);
-    o.castShadow = cast;
-    o.receiveShadow = true;
-    s.scene.add(o);
-    return o;
-  };
-  const box = (a: V, b: V, mat: T.Material): T.Mesh => {
-    const o = add(new THREE.BoxGeometry(b[0] - a[0], b[1] - a[1], b[2] - a[2]), mat);
-    o.position.set((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2);
-    return o;
-  };
-
-  // The ground: one height field from the stream bank to under the sea.
-  const g = new THREE.PlaneGeometry(90, 70, 180, 140).rotateX(-Math.PI / 2);
-  g.translate(LANE_X + 5, 0, -76);
-  const gp = g.getAttribute("position") as T.BufferAttribute;
-  for (let i = 0; i < gp.count; i++) gp.setY(i, ground(gp.getX(i), gp.getZ(i)));
-  g.computeVertexNormals();
-  const groundMesh = add(g, pics.of("Meadow"), false);
-
-  // The bank the pipe comes out of: a stone face only (nothing behind its plane, so the town's view through the pipe meets nothing of ours).
-  const face = new THREE.Shape();
-  face.moveTo(-3.2, -1.0).lineTo(3.2, -1.0).lineTo(3.2, 0.75).lineTo(-3.2, 0.75).closePath();
-  const hole = new THREE.Path();
-  hole.absarc(0, 0, PIPE_R + 0.02, 0, Math.PI * 2, true);
-  face.holes.push(hole);
-  const bankFace = add(new THREE.ShapeGeometry(face, 40).rotateY(Math.PI), pics.of("Stone"));
-  bankFace.position.set(OUTLET[0], OUTLET[1], OUTLET[2]);
-  const bankTop = box([OUTLET[0] - 3.4, OUTLET[1] + 0.75, OUTLET[2]], [OUTLET[0] + 3.4, OUTLET[1] + 0.85, OUTLET[2] + 0.4], pics.of("Stone"));
-
-  // The stream: the water out of the pipe, the same water as the town's (water.ts), from the outlet to past the sea's
-  // edge. Its far end takes the sea's swell and colour, runs out over the sea and fades there, so no seam shows where the two meet.
-  const brook = pics.of("BrookWater");
-  const bu = brook.userData["u"] as CodeUniforms;
-  const bw = brook.userData["water"] as WaterUniforms;
-  brook.transparent = true;
-  const strip = brookStrip();
-  const bg = new THREE.BufferGeometry();
-  bg.setAttribute("position", new THREE.BufferAttribute(strip.pos, 3));
-  bg.setIndex(gridIndex(strip.across, strip.rows));
-  bg.computeVertexNormals();
-  const water = add(bg, brook, false);
-  water.receiveShadow = false;
-  water.frustumCulled = false;
-  // Seen from the sea (after BROOK_HELD) the brook is its own held water still.
-  const held = pics.of("BrookWaterHeld");
-  const hu = held.userData["u"] as CodeUniforms;
-  hu.uFlow.value.set(0, -2.6);
-  const heldWater = add(new THREE.PlaneGeometry(5.4, 33.4).rotateX(-Math.PI / 2), held, false);
-  heldWater.position.set(LANE_X, SEA_Y, OUTLET[2] - 16.7);
-
-  // The sea, its swells moved in the vertex shader (coded.ts WAVES).
-  const sea = pics.of("Sea");
-  const su = sea.userData["u"] as CodeUniforms;
-  const seaGeo = new THREE.PlaneGeometry(400, 400, 400, 400).rotateX(-Math.PI / 2);
-  seaGeo.translate(2, 0, -74 - 200);
-  const seaMesh = add(seaGeo, sea, false);
-  seaMesh.position.y = SEA_Y;
-  seaMesh.frustumCulled = false;
-
-  // Trees along the banks: one instanced draw, bark and leaves.
-  const parts: Part[] = [];
-  parts.push({ geo: new THREE.CylinderGeometry(0.22, 0.38, 9, 8).translate(0, 4.5, 0), slot: 0 });
-  for (const [x, y, z, r] of [[0, 10, 0, 4.2], [2.2, 8.6, 1, 3.1], [-2, 8.8, -0.8, 3.2], [0.6, 12.6, -0.4, 2.8], [-0.8, 7.6, 2.2, 2.6]] as const)
-    parts.push({ geo: new THREE.IcosahedronGeometry(r, 2).translate(x, y, z), slot: 1 });
-  const treeGeo = join(THREE, parts, 2);
-  const N = 64;
-  const trees = new THREE.InstancedMesh(treeGeo, [pics.of("Bark"), pics.of("Leaves")], N);
-  let seed = 11;
-  const rnd = (): number => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  const m4 = new THREE.Matrix4();
-  for (let i = 0; i < N; i++) {
-    const side = i % 2 ? 1 : -1;
-    const x = LANE_X + side * (8.5 + rnd() * 16);
-    const z = -44 - rnd() * 26;
-    const k = 0.9 + rnd() * 0.7;
-    m4.compose(new THREE.Vector3(x, ground(x, z) - 0.3, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, rnd() * 6.3, 0)), new THREE.Vector3(k, k * (0.9 + rnd() * 0.3), k));
-    trees.setMatrixAt(i, m4);
-  }
-  trees.castShadow = trees.receiveShadow = true;
-  trees.frustumCulled = false;
-  s.scene.add(trees);
-
-  // The cottage on its quay, its front to the sea. Life size: the door is 0.9 m by 2 m.
-  const houseFrom = s.scene.children.length;
-  const stone = pics.of("Stone");
-  box([HOUSE.x0 - 0.6, -12.5, HOUSE.z0 - 2.1], [HOUSE.x1 + 0.6, SILL, HOUSE.z1 + 0.4], stone);
-  const wallMat = pics.of("CottageWall");
-  const T_ = 0.4;
-  const front = new THREE.Shape();
-  front.moveTo(HOUSE.x0, 0).lineTo(HOUSE.x1, 0).lineTo(HOUSE.x1, HOUSE.eaves).lineTo(HOUSE.x0, HOUSE.eaves).closePath();
-  const door = new THREE.Path();
-  door.moveTo(DOOR.x - DOOR.w / 2, 0).lineTo(DOOR.x - DOOR.w / 2, DOOR.h).lineTo(DOOR.x + DOOR.w / 2, DOOR.h).lineTo(DOOR.x + DOOR.w / 2, 0).closePath();
-  front.holes.push(door);
-  // The first window stands clear of the door and its frame (at x 2.4 its hole overlapped the door's, which broke the wall's
-  // triangles, and bits of wall showed across the door).
-  const WIN = [[1.6, 2.2], [9.6, 2.2], [12.4, 2.2]] as const;
-  for (const [x, y] of WIN) {
-    const w = new THREE.Path();
-    w.moveTo(x, y).lineTo(x, y + 2.6).lineTo(x + 1.8, y + 2.6).lineTo(x + 1.8, y).closePath();
-    front.holes.push(w);
-  }
-  const fw = add(new THREE.ExtrudeGeometry(front, { depth: T_, bevelEnabled: false }), wallMat);
-  fw.position.set(0, SILL, HOUSE.z0);
-  box([HOUSE.x0, SILL, HOUSE.z1 - T_], [HOUSE.x1, SILL + HOUSE.eaves, HOUSE.z1], wallMat);
-  for (const x of [HOUSE.x0, HOUSE.x1 - T_]) box([x, SILL, HOUSE.z0], [x + T_, SILL + HOUSE.eaves, HOUSE.z1], wallMat);
-  const half = (HOUSE.x1 - HOUSE.x0) / 2;
-  const roof = gable(THREE, half, 4.2, HOUSE.z1 - HOUSE.z0, 0.5, 0.25);
-  const slate = pics.of("CottageSlate");
-  for (const geo of roof.slate) add(geo, slate).position.set(HOUSE.x0 + half, SILL + HOUSE.eaves, (HOUSE.z0 + HOUSE.z1) / 2);
-  for (const geo of roof.wall) add(geo, wallMat).position.set(HOUSE.x0 + half, SILL + HOUSE.eaves, (HOUSE.z0 + HOUSE.z1) / 2);
-  box([HOUSE.x1 - 3.2, SILL + HOUSE.eaves, HOUSE.z1 - 2.2], [HOUSE.x1 - 2.0, SILL + HOUSE.eaves + 5.4, HOUSE.z1 - 1.0], wallMat);
-  // The panes glow as the day goes; the rooms are dark at midday.
-  const glass = new THREE.MeshStandardMaterial({ color: 0x0b1018, roughness: 0.08, emissive: 0xffa458, emissiveIntensity: 0 });
-  const paint = pics.of("DoorPaint");
-  for (const [x, y] of WIN) {
-    add(new THREE.PlaneGeometry(1.8, 2.6), glass, false).position.set(x + 0.9, SILL + y + 1.3, HOUSE.z0 + 0.15);
-    box([x + 0.85, SILL + y, HOUSE.z0 + 0.1], [x + 0.95, SILL + y + 2.6, HOUSE.z0 + 0.18], paint);
-    box([x, SILL + y + 1.25, HOUSE.z0 + 0.1], [x + 1.8, SILL + y + 1.35, HOUSE.z0 + 0.18], paint);
-    box([x - 0.15, SILL + y - 0.2, HOUSE.z0 - 0.15], [x + 1.95, SILL + y, HOUSE.z0 + 0.2], stone);
-  }
-  // The door, flush with the wall's face, with its gap above the sill; its frame.
-  box([DOOR.x - DOOR.w / 2, SILL + DOOR.gap, DOOR.z], [DOOR.x + DOOR.w / 2, SILL + DOOR.h, DOOR.z + 0.12], paint);
-  for (const dx of [-1, 1]) box([DOOR.x + dx * (DOOR.w / 2) - 0.12, SILL, DOOR.z - 0.08], [DOOR.x + dx * (DOOR.w / 2) + 0.12, SILL + DOOR.h + 0.15, DOOR.z + 0.02], paint);
-  box([DOOR.x - DOOR.w / 2 - 0.12, SILL + DOOR.h, DOOR.z - 0.08], [DOOR.x + DOOR.w / 2 + 0.12, SILL + DOOR.h + 0.2, DOOR.z + 0.02], paint);
-  const knob = add(new THREE.SphereGeometry(0.09, 16, 12), pics.of("Brass"));
-  knob.position.set(DOOR.x + DOOR.w / 2 - 0.3, SILL + 2.2, DOOR.z - 0.08);
-  const house = s.scene.children.slice(houseFrom);
+  const water = real ? null : plainWater(THREE, s, pics, day);
+  const lamps = { value: 0 };
   // Light from a lamp by the door (off picture), lit at dusk.
   const porch = new THREE.PointLight(0xffb070, 0, 14, 2);
   porch.position.set(DOOR.x + DOOR.w / 2 + 0.6, SILL + 4.0, DOOR.z - 0.6);
@@ -294,11 +217,10 @@ export function makeCoast(THREE: typeof T, pics: Pictures, day: readonly CoastLi
   const lx = new THREE.Vector3();
   const ly = new THREE.Vector3();
   const tmp = new THREE.Color();
-  const wl = newWaterLight(THREE);
   return {
     s,
     gap,
-    parts: { ground: groundMesh, bankFace, bankTop, trees, house, glass, sea: seaMesh, dome: dome.mesh, sunDisc, brook: water, held: heldWater },
+    parts: { dome: dome.mesh, sunDisc, lamps, water: water && water.meshes },
     envs(r) {
       const pm = new THREE.PMREMGenerator(r);
       envs = [0, 0.5, 1, 1.5, 2].map((d) => {
@@ -311,7 +233,7 @@ export function makeCoast(THREE: typeof T, pics: Pictures, day: readonly CoastLi
       pm.dispose();
     },
     at(t, time) {
-      const d = dayAt(t);
+      const d = dayAt(t, real);
       const L = lightAt(THREE, d, day);
       dome.set(d);
       L.at("fog", fog.color);
@@ -323,10 +245,9 @@ export function makeCoast(THREE: typeof T, pics: Pictures, day: readonly CoastLi
       hemi.intensity = L.n("hemiI");
       L.at("sunCol", sun.color);
       sun.intensity = L.n("sunI");
-      const lamps = L.n("lamps");
-      glass.emissiveIntensity = lamps;
-      porch.intensity = (real ? 0.5 : 6) * lamps;
-      if (wedge) wedge.intensity = 5 * lamps;
+      lamps.value = L.n("lamps");
+      porch.intensity = (real ? 0.5 : 6) * lamps.value;
+      if (wedge) wedge.intensity = 5 * lamps.value;
       sunDisc.position.copy(L.sun).multiplyScalar(105).add(s.camera.position);
       sunMat.color.copy(L.at("sunCol", tmp)).multiplyScalar(6 * Math.min(L.n("sunI"), 2.5));
       sunDisc.visible = L.sun.y > -0.06;
@@ -347,13 +268,7 @@ export function makeCoast(THREE: typeof T, pics: Pictures, day: readonly CoastLi
       ahead.copy(lx).multiplyScalar(px).addScaledVector(ly, py).addScaledVector(toSun, pz);
       sun.target.position.copy(ahead);
       sun.position.copy(ahead).addScaledVector(toSun, 60);
-      for (const u of [bu, su, hu]) u.uTime.value = time;
-      water.visible = !real && t < BROOK_HELD;
-      heldWater.visible = !real && !water.visible;
-      waterLight(THREE, d, s.scene.environmentIntensity, wl, day);
-      setWaterLight(brook, wl);
-      const lb = lateLetter(t).p;
-      aimWater(bw, t, seaHeight(lb[0], lb[2], time) * boatSwell(t, lb[2]));
+      water?.at(t, time, d);
     },
   };
 }

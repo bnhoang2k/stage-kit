@@ -1,13 +1,14 @@
 import { describe, expect, it } from "vitest";
 import * as THREE from "three";
-import { GROUND_GRID, LANE_FEET_N, STREET_LEVEL, buildHouse, footOf, groundFeet, houseMatrix, landingFoot, landingHouse, laneFeet, townLayout, type HouseAt, type LaneFoot } from "../../bars/02-letter/scene/houses.ts";
-import { END_Z, LANE_PLAN, LANE_X, OUTLET, STREET_Y } from "../../bars/02-letter/scene/route.ts";
+import { GROUND_GRID, STREET_LEVEL, buildHouse, footOf, groundFeet, houseMatrix, landingFoot, landingHouse, laneFeet, townLayout, type HouseAt, type LaneFoot } from "../../bars/02-letter/scene/houses.ts";
+import { END_Z, LANE_PLAN, LANE_X, OUTLET, STREET_Y, WATER_Y } from "../../bars/02-letter/scene/route.ts";
 import { SURFACES, type Pictures } from "../../bars/02-letter/scene/surfaces.ts";
-import { codeKey, codeMaterial } from "../../bars/02-letter/scene/coded.ts";
+import { codeMaterial, setYardFeet } from "../../bars/02-letter/scene/coded.ts";
 import { newWaterLight } from "../../bars/02-letter/scene/coast.ts";
 import { makeStreet } from "../../bars/02-letter/scene/street.ts";
+import { KIT_BARREL_BACK, KIT_NEAR_Z, kitGroundUVs } from "../../bars/02-letter/scene/kitlane.ts";
 
-// The lane floor darkens toward the fronts that stand along it. Their feet come from the town's layout (houses.ts laneFeet),
+// What stands in the lane is set against the fronts along it (lifeplan.ts). Their feet come from the town's layout (houses.ts laneFeet),
 // never from a table typed in by hand, and they must lie where the houses' walls meet the street.
 
 const ROOF: [number, number, number] = [-0.3, -2.42, -27.4];
@@ -83,34 +84,10 @@ describe("the lane's fronts (laneFeet)", () => {
       expect(feetGap(feet, geometryFeet(moved))).toBeGreaterThan(5e-3);
     }
   });
-  it("hold no more fronts a side than the shader reads, and the landing house's wall is the pavement's edge", () => {
-    expect(feet.setts.length).toBeLessThanOrEqual(LANE_FEET_N);
-    expect(feet.pavement.length).toBeLessThanOrEqual(LANE_FEET_N);
+  it("hold the landing house, whose wall is the pavement's edge", () => {
     const l = landingFoot(ROOF);
     expect(feet.pavement).toContainEqual([l.z + l.hz, l.z - l.hz, LANE_PLAN.kerb, l.top]);
     expect(l.x - l.hx).toBeCloseTo(LANE_PLAN.kerb, 12);
-  });
-  it("reach the lane floor's shader as its uniforms, padded far off", () => {
-    const made = new Map<string, THREE.MeshStandardMaterial>();
-    const pics: Pictures = {
-      of(name) {
-        let m = made.get(name);
-        if (!m) made.set(name, (m = codeMaterial(THREE, SURFACES[name]!.code!)));
-        return m;
-      },
-      paper: {} as Pictures["paper"],
-      scans: [],
-    };
-    const held = { town: newWaterLight(THREE), outlet: newWaterLight(THREE) };
-    makeStreet(THREE, pics, held, feet);
-    for (const name of ["StoneWet", "CobbleWet"]) {
-      const u = made.get(name)!.userData["lane"] as Record<string, { value: unknown }>;
-      const s = u["uFeetS"]!.value as THREE.Vector4[];
-      const p = u["uFeetP"]!.value as THREE.Vector4[];
-      expect(s.slice(0, feet.setts.length).map((v) => v.toArray())).toEqual(feet.setts.map((r) => [...r]));
-      expect(p.slice(0, feet.pavement.length).map((v) => v.toArray())).toEqual(feet.pavement.map((r) => [...r]));
-      expect(p.slice(feet.pavement.length).every((v) => v.x === 1e3 && v.z === 1e3)).toBe(true);
-    }
   });
 });
 
@@ -119,18 +96,30 @@ describe("the lane's width", () => {
     expect(LANE_PLAN).toEqual({ road: -4.45, gutter: [LANE_X - 0.35, LANE_X + 0.35], kerb: -1.9, houseBack: -1.5, nearZ: -15 });
     expect(LANE_X).toBe(-2.6);
   });
-  it("is what the street lays: its slabs' edges across x", () => {
+  it("is what the street lays in the kit's stone, up to where the kit's own ground starts: setts, the channel between its kerbs, flags", () => {
     const pics: Pictures = { of: (name) => codeMaterial(THREE, SURFACES[name]!.code!), paper: {} as Pictures["paper"], scans: [] };
     const held = { town: newWaterLight(THREE), outlet: newWaterLight(THREE) };
-    const street = makeStreet(THREE, pics, held, laneFeet(townLayout(ROOF, OUTLET[2]).houses, ROOF));
-    const edges = new Set<number>();
-    street.group.children.forEach((o) => {
+    const stone = (name: string): THREE.Material => new THREE.MeshStandardMaterial({ name });
+    const street = makeStreet(THREE, pics, held, { nearZ: KIT_NEAR_Z, barrelBack: KIT_BARREL_BACK, ground: { setts: stone("setts"), flags: stone("flags"), kerb: stone("kerb"), uvs: kitGroundUVs } });
+    const slabs = street.group.children.flatMap((o) => {
       const m = o as THREE.Mesh;
-      if (!(m.geometry instanceof THREE.BoxGeometry) || m.position.y > STREET_Y + 0.2) return;
-      const w = m.geometry.parameters.width;
-      edges.add(+(m.position.x - w / 2).toFixed(6)).add(+(m.position.x + w / 2).toFixed(6));
+      if (!(m.geometry instanceof THREE.BoxGeometry)) return [];
+      const { width, height, depth } = m.geometry.parameters;
+      const at = (mid: number, size: number): [number, number] => [+(mid - size / 2).toFixed(6), +(mid + size / 2).toFixed(6)];
+      return [{ stone: (m.material as THREE.Material).name, x: at(m.position.x, width), top: at(m.position.y, height)[1] - STREET_Y, z: at(m.position.z, depth) }];
     });
-    expect([...edges].sort((a, b) => a - b)).toEqual([-4.45, -2.95, -2.25, -1.9, -1.5]);
+    expect(slabs.map((s) => [s.stone, ...s.x])).toEqual([
+      ["setts", -4.45, -3.045],
+      ["kerb", -3.045, -2.965],
+      ["kerb", -2.25, -2.19],
+      ["flags", -2.19, -1.5],
+      ["kerb", -2.95, -2.25],
+    ]);
+    // Each runs the whole way, and the channel's bed lies under the water, which lies under the stones beside it.
+    for (const s of slabs) expect(s.z).toEqual([KIT_NEAR_Z, LANE_PLAN.nearZ]);
+    const bed = slabs[4]!.top;
+    expect(bed).toBeLessThan(WATER_Y - STREET_Y);
+    for (const s of slabs.slice(0, 4)) expect(s.top).toBeGreaterThan(WATER_Y - STREET_Y);
   });
 });
 
@@ -156,11 +145,15 @@ describe("the closes' ground (groundFeet)", () => {
       expect(Math.max(Math.abs(b.x0 - (f.x - f.hx)), Math.abs(b.x1 - (f.x + f.hx)), Math.abs(b.z0 - (f.z - f.hz)), Math.abs(b.z1 - (f.z + f.hz)))).toBeLessThan(1e-3);
     }
   });
-  it("is drawn by its own program, apart from the lane's setts", () => {
-    expect(codeKey(SURFACES["Yard"]!.code!)).toBe("code-cobble-LANE-RAIN-YARD");
-    expect(codeKey(SURFACES["CobbleWet"]!.code!)).toBe("code-cobble-LANE-RAIN");
-    expect(codeKey(SURFACES["StoneWet"]!.code!)).toBe("code-stone-LANE-RAIN");
-    expect(codeKey(SURFACES["Stone"]!.code!)).toBe("code-stone");
-    expect(codeKey(SURFACES["CottageWall"]!.code!)).toBe("code-stone");
+  it("reaches the ground's shader, with the landing house's foot; before that no house darkens it", () => {
+    const yard = codeMaterial(THREE, SURFACES["Yard"]!.code!);
+    const u = yard.userData["yard"] as { uFeet: { value: THREE.DataTexture }; uLand: { value: THREE.Vector4 }; uLandTop: { value: number } };
+    expect(Array.from(u.uFeet.value.image.data as unknown as Float32Array)).toEqual([0, 0, 0, 0]);
+    const l = landingFoot(ROOF);
+    setYardFeet(THREE, yard, d, l);
+    expect(u.uFeet.value.image.data).toBe(d);
+    expect(u.uLand.value.toArray()).toEqual([l.x, l.z, l.hx, l.hz]);
+    expect(u.uLandTop.value).toBe(l.top);
+    expect(() => setYardFeet(THREE, codeMaterial(THREE, SURFACES["Slate"]!.code!), d, l)).toThrow("is not a yard surface");
   });
 });

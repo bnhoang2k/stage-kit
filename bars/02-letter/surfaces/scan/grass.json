@@ -29,6 +29,6 @@
   "size_px": 1024,
   "linear_mean": [0.2398, 0.1766, 0.0791],
   "linear_mean_of": "the colour picture (AO multiplied in), linear light",
-  "used_by": "the kit coast's ground (scene/kitcoast.ts, ?look=kit-sun only)",
+  "used_by": "the kit coast's ground (scene/kitcoast.ts)",
   "made_by": "scan/pack_grass.py (PIL, WebP quality 85 colour and roughness, 90 normal)"
 }

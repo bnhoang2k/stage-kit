@@ -10,10 +10,21 @@ export type PointerRoute = {
   log(e: StagePointer): void;
 };
 
-/** The pointers each placeholder holds a capture for, so a seek can let them go. */
+/** The pointers each placeholder holds a capture for, so a seek or a dispose can let them go. */
 const held = new WeakMap<HTMLElement, Set<number>>();
 
-/** Releases every capture the scene asked for on `el`, and gives the cursor back to the page. */
+/** The placeholders that show a cursor their scene asked for. On any other one an inline cursor is the page's own, and stays. */
+const pointed = new WeakSet<HTMLElement>();
+
+/** Puts the scene's cursor on `el`, or with none takes the scene's own away again. */
+function setCursor(el: HTMLElement, cursor: string | undefined): void {
+  if (cursor) {
+    el.style.cursor = cursor;
+    pointed.add(el);
+  } else if (pointed.delete(el)) el.style.cursor = "";
+}
+
+/** Releases every capture the scene asked for on `el`, and gives the cursor back to the page: for a seek, and for a view that is gone. */
 export function releasePointers(el: HTMLElement): void {
   for (const id of held.get(el) ?? []) {
     try {
@@ -23,7 +34,7 @@ export function releasePointers(el: HTMLElement): void {
     }
   }
   held.delete(el);
-  el.style.cursor = "";
+  setCursor(el, undefined);
 }
 
 const KINDS: [string, StagePointer["kind"]][] = [
@@ -51,10 +62,10 @@ export function routePointer(el: HTMLElement, route: PointerRoute): () => void {
       const ans = route.deliver(e);
       if (kind === "leave" || kind === "cancel") {
         // The pointer is gone: the cursor goes back to the page's own unless the scene still names one.
-        el.style.cursor = ans?.cursor ?? "";
+        setCursor(el, ans?.cursor);
         return;
       }
-      if (ans?.cursor !== undefined) el.style.cursor = ans.cursor;
+      if (ans?.cursor !== undefined) setCursor(el, ans.cursor);
       if (ans?.capture === true) {
         try {
           el.setPointerCapture(pe.pointerId);

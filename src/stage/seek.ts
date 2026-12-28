@@ -137,22 +137,21 @@ export function seekEndScroll(ms: number, log: readonly InputEvent[]): number {
 }
 
 /**
- * Puts a beat clock at beat `beat`, `t` seconds in: every beat on the way to it built (p 1), every other beat at its start.
- * The clock has no setter, so this drives it: it fills the beats on the way to `beat`, drains `beat` back to 0 the way a back
- * navigation does, enters it going forward, then steps `t` in whole 1/60 s steps and one shorter one.
+ * Puts a beat clock at beat `beat`, `t` seconds in: every beat on the way to it built (p 1), every other beat at its start. The beat is entered
+ * going forward, as live play enters it, so its delay runs first, and an input beat has just had its input. Then the clock steps `t` in whole
+ * 1/60 s steps and one shorter one. A scroll beat stays at its start: only a scroll moves it.
  * Throws a RangeError for a beat the sheet does not have.
  */
 export function placeBeat(clock: BeatClock, beat: number, t: number): void {
   if (!Number.isFinite(t) || t < 0) throw new RangeError(`seekScene: ${t} s is not a time at or after 0`);
   clock.reset();
-  clock.go(beat);
   if (beat > 0) {
-    clock.settle();
-    clock.back(); // to the beat it hangs off: the beat before it on a line
-    // Later beats drain while the clock steps, so this ends: each step takes a fixed share off p.
-    while ((clock.p[beat] ?? 0) > 0) clock.step(STEP);
-    clock.go(beat);
+    // `place` counts the delay as over, so the beat is left and entered again.
+    clock.place(beat, 0);
+    clock.back();
   }
+  clock.go(beat);
+  clock.input();
   for (let left = t; left > EPS; ) {
     const d = Math.min(STEP, left);
     clock.step(d);

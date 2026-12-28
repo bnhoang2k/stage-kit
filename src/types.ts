@@ -1,5 +1,6 @@
 import type * as THREE from "three";
 import type { EaseName } from "./clock/ease.js";
+import type { LensReport } from "./lens/types.js";
 import type { ViewCamera } from "./stage/camera.js";
 
 /** A rectangle in CSS px, viewport-relative. */
@@ -26,8 +27,6 @@ export type Cue = {
  * while it runs) or counts its cues from input or idle, not from the beat (a schedule of idle secrets), and starts it again at its end, so its end
  * is never a moment the page settles at. The seek checks' moments rule (`momentsOf`, `beatEnds`, and so `logMoments`' settle) ends the sheet
  * before such a beat.
- */
-/**
  * `after`: the id of the beat this beat hangs off, written earlier in the sheet. Left out, a beat hangs off the beat before it, so the sheet is a
  * line. With it, the sheet is a tree: a side stop is a beat whose `after` names the stop it branches from.
  */
@@ -40,11 +39,13 @@ export type Participant = { id: string; cost: Cost; priority: number; kind: "vie
 export type Condition = { flag: string; is: boolean } | { participant: string; state: "on" | "off" };
 export type Hold = { when: Condition[]; hold: string[] };
 export type Admission = { kind: "build" | "engine"; when: Condition[]; deny: string[] };
-export type HoldReason = "hidden" | "offscreen" | "build" | "user" | "reduced" | "held";
+export type HoldReason = "hidden" | "offscreen" | "held";
 export type Decision = { id: string; mode: "update" | "hold" | "park"; reason?: HoldReason };
 
-/** What the stage reads from a placeholder each frame. All boxes are CSS px, viewport-relative. */
-/** `fixed`: the placeholder or an ancestor is `position: fixed`, so the box moves with the window, not the page. */
+/**
+ * What the stage reads from a placeholder each frame. All boxes are CSS px, viewport-relative.
+ * `fixed`: the placeholder or an ancestor is `position: fixed`, so the box moves with the window, not the page.
+ */
 export type Cutout = { box: Box; opacity: number; radius: number; clip: Box | null; hidden: boolean; fixed: boolean };
 
 /** One fade width: CSS px, or `{ share }`, a fraction of the box's side (its width for left and right, its height for top and bottom), read each frame. */
@@ -76,6 +77,15 @@ export type Tone = "agx" | "aces" | "none";
 export type Grade = {
   /** Linear multiplier on light before the tone curve. */
   exposure: number;
+  /** Colour on linear light, after exposure and before the tone curve (see `finish/light.ts`). 1, 1, 0 changes nothing. */
+  light: {
+    /** Slope of the luminance about 0.16. */
+    contrast: number;
+    /** 0 is grey, 1 leaves colour alone. */
+    saturation: number;
+    /** How far the shade goes to blue and the light to amber. */
+    split: number;
+  };
   tone: Tone;
   /** Slope around the 0.5 pivot of the display value. */
   contrast: number;
@@ -99,11 +109,11 @@ export type Grade = {
   };
 };
 
-/** What `s.grade` takes: any grade values, `bloom` too in part. */
-export type GradeInput = Partial<Omit<Grade, "bloom">> & { bloom?: Partial<Grade["bloom"]> };
+/** What `s.grade` takes: any grade values, `bloom` and `light` too in part. */
+export type GradeInput = Partial<Omit<Grade, "bloom" | "light">> & { bloom?: Partial<Grade["bloom"]>; light?: Partial<Grade["light"]> };
 
 /** A grade key the stock may band: a number in `Grade`, with the bloom values as `bloom.<key>`. */
-export type StockKey = Exclude<keyof Grade, "bloom" | "tone"> | `bloom.${keyof Grade["bloom"]}`;
+export type StockKey = Exclude<keyof Grade, "bloom" | "light" | "tone"> | `bloom.${keyof Grade["bloom"]}`;
 
 /** One allowed range, with where it comes from. */
 export type Band = { min: number; max: number; src: string };
@@ -131,6 +141,11 @@ export type FrameState = {
   k(cueId: string): number;
   /** Render scale, 1 or lower: the governor steps it down through 0.84, 0.7 and 0.58 when frames run slow. A scene sizes its own side targets by it. */
   q: number;
+  /**
+   * Frames are running slow while a view moves (two in a row over 20 ms, until the move ends), hand-off frames included: a costly effect may take
+   * fewer samples. False on a still picture, under reduced motion, and under `?headless` and `?seek` unless `?live-sched` is on.
+   */
+  slow: boolean;
   /** Reduced motion. */
   reduced: boolean;
   /** This view's camera, read from the scene's own `camera` each time it is read, so a camera moved in `update` reads true. */
@@ -146,14 +161,15 @@ export type StageContext = {
   THREE: typeof THREE;
   /** The shared renderer. A scene never disposes it or changes its size. */
   renderer: THREE.WebGLRenderer;
-  /** A side target, tagged with its owner view so the stage can free (and later park) it. */
+  /** A side target, tagged with its owner view so the stage can free it with the view. A parked view keeps its side targets at their size. */
   target(w: number, h: number, opts?: { depth?: boolean; samples?: number }): Target;
   /** True only for the view target the stage handed to this view's current call. False for null, a side target or another view's target. */
   isMainPass(target: Target | null): boolean;
-  /** A seeded random stream, one per view. A seek starts it again, so a scene that draws here is a pure function of the clock and the input log. Use it, never `Math.random`. */
+  /**
+   * A seeded random stream, one per view. It starts again after `create` and each time the scene goes back to its start (a seek, a still, the end of a
+   * warm-up), so a scene that draws here is a pure function of the clock and the input log. Use it, never `Math.random`.
+   */
   random(): number;
-  /** The bands every scene's grade stays inside. */
-  stock: Stock;
   /**
    * Buffer px per CSS px a scene sizes its own side targets at, before the render scale `s.q`. Left out `maxRatio`, the stage's ratio, the one
    * the view's target is sized at; with it, `maxRatio` capped at the device's own ratio (never at the stage's, which the GPU's largest side may
@@ -161,6 +177,8 @@ export type StageContext = {
    * the one source of sharpness.
    */
   pixelRatio(): number;
+  /** For `createLens` only, never a scene: `report` gives the gate what one draw of a lens did, `timed` runs its passes. */
+  lens: { report(r: LensReport): void; timed(run: () => void): void };
 };
 
 /**
@@ -186,8 +204,6 @@ export type SceneInstance = {
   exit?(p: number, s: FrameState): void;
   resize?(box: Box): void;
   pointer?(e: StagePointer, s: FrameState): { capture?: boolean; cursor?: string } | void;
-  /** A named place a hand-off may use. A `Box` is view-relative: CSS px from the view's own top-left corner, not the viewport. A `Vec3` is in world units. */
-  anchor?(name: string): Box | Vec3 | null;
   /**
    * Puts the scene's own live state (a pointer dot, an integrator, a particle pool) back as `create` left it. A seek calls it on every
    * scene (views and both sides of a hand-off) before it replays. A scene that keeps live state and has no `reset` is a pure function
@@ -197,8 +213,8 @@ export type SceneInstance = {
   /**
    * The moments to draw before the scene shows, so that no program is built while it plays. The stage says when: one a frame while the view is near
    * and still off screen; all of them just before the first picture of a view that shows at once; never behind a film (its own warm list covers the
-   * take), never once a picture has shown, and never under `?headless`, `?seek` or software drawing. A scene never warms itself. Programs built late
-   * all the same show in `state().lateBuilds`.
+   * take), never once a picture has shown, and never under `?headless` or `?seek`. Under software drawing only those of a near view off screen are drawn:
+   * none just before a first picture. A scene never warms itself. Programs built late all the same show in `state().lateBuilds`.
    */
   warm?: readonly WarmMoment[];
   /** Frees its own resources, never the renderer. */

@@ -1,6 +1,7 @@
-/** src: ITU-R BT.709 luma weights. Used for grain, saturation and the bloom's firefly divide. */
+/** src: ITU-R BT.709 luma weights. Used for grain, saturation, the grade's light and the bloom's firefly divide. */
+export const LUMA = [0.2126, 0.7152, 0.0722] as const;
 export const LUMA_GLSL = /* glsl */ `
-  const vec3 SK_LUMA = vec3(0.2126, 0.7152, 0.0722);
+  const vec3 SK_LUMA = vec3(${LUMA.join(", ")});
 `;
 
 /**

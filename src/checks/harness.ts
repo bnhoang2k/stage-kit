@@ -1,10 +1,10 @@
 import type { Browser, Page } from "playwright";
+import type { Heard } from "./heard.js";
 
 export const PLAYWRIGHT_MISSING =
   "stage-kit needs Playwright's Chromium. Install it with: pnpm add -D playwright && pnpm exec playwright install chromium";
 
 export type OpenOpts = {
-  headless?: boolean;
   viewport?: { width: number; height: number };
   /** The page's device pixel ratio (default 1). */
   deviceScaleFactor?: number;
@@ -12,6 +12,12 @@ export type OpenOpts = {
   hardwareGl?: boolean;
   /** Scripts that run in every frame before any page script (Playwright's `addInitScript`). The gate puts its wrappers here. */
   initScripts?: string[];
+  /** The visitor's system asks for reduced motion from before the page's first script (`prefers-reduced-motion`). `page.emulateMedia` changes it later. */
+  reducedMotion?: boolean;
+  /** What `openPage` waits for: the page and everything it loads (default), or only the page's first bytes, for a caller with a wait of its own. */
+  wait?: "load" | "commit";
+  /** Hears what breaks on the page, from before its first script. */
+  heard?: Heard;
 };
 
 export type PageHandle = {
@@ -29,7 +35,7 @@ let shared: Promise<Browser> | undefined;
 // The machine's graphics card: on a Mac, ANGLE over Metal. Headless Chromium picks software WebGL unless told.
 const HARDWARE_GL_FLAGS = process.platform === "darwin" ? ["--use-gl=angle", "--use-angle=metal", "--ignore-gpu-blocklist", "--enable-webgl"] : ["--ignore-gpu-blocklist", "--enable-webgl"];
 
-async function launch(headless: boolean, hardware = false): Promise<Browser> {
+async function launch(hardware = false): Promise<Browser> {
   let pw: typeof import("playwright");
   try {
     pw = await import("playwright");
@@ -37,7 +43,7 @@ async function launch(headless: boolean, hardware = false): Promise<Browser> {
     throw new Error(PLAYWRIGHT_MISSING);
   }
   // sRGB output profile on every machine, so a rendered pixel is the CSS colour.
-  return pw.chromium.launch({ headless, args: ["--force-color-profile=srgb", ...(hardware ? HARDWARE_GL_FLAGS : GL_FLAGS)] });
+  return pw.chromium.launch({ headless: true, args: ["--force-color-profile=srgb", ...(hardware ? HARDWARE_GL_FLAGS : GL_FLAGS)] });
 }
 
 /** Closes the shared headless browser. The next `openPage` starts a new one. */
@@ -47,13 +53,11 @@ export async function closeBrowser(): Promise<void> {
   if (b) await (await b).close().catch(() => undefined);
 }
 
-/** Opens `url` in Chromium with software WebGL. Headless unless `opts.headless` is false. */
+/** Opens `url` in headless Chromium, with software WebGL unless `opts.hardwareGl`. */
 export async function openPage(url: string, opts: OpenOpts = {}): Promise<PageHandle> {
-  const headless = opts.headless ?? true;
-  if (opts.hardwareGl) return openIn(await launch(headless, true), url, opts, true);
-  if (!headless) return openIn(await launch(false), url, opts, true);
+  if (opts.hardwareGl) return openIn(await launch(true), url, opts, true);
   if (!shared) {
-    shared = launch(true);
+    shared = launch();
     shared.catch(() => {
       shared = undefined;
     });
@@ -62,11 +66,12 @@ export async function openPage(url: string, opts: OpenOpts = {}): Promise<PageHa
 }
 
 async function openIn(browser: Browser, url: string, opts: OpenOpts, ownsBrowser: boolean): Promise<PageHandle> {
-  const context = await browser.newContext({ viewport: opts.viewport ?? { width: 1280, height: 720 }, deviceScaleFactor: opts.deviceScaleFactor ?? 1 });
+  const context = await browser.newContext({ viewport: opts.viewport ?? { width: 1280, height: 720 }, deviceScaleFactor: opts.deviceScaleFactor ?? 1, ...(opts.reducedMotion && { reducedMotion: "reduce" as const }) });
   for (const script of opts.initScripts ?? []) await context.addInitScript(script);
   const page = await context.newPage();
+  opts.heard?.listen(page, new URL(url).origin, opts.reducedMotion === true);
   try {
-    await page.goto(url, { waitUntil: "load" });
+    await page.goto(url, { waitUntil: opts.wait ?? "load" });
   } catch (e) {
     await context.close();
     if (ownsBrowser) await browser.close();

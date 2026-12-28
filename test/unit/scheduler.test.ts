@@ -8,7 +8,6 @@ const input = (visible: string[], far: string[] = [], hidden = false) => ({
   visible: new Set(visible),
   far: new Set(far),
   hidden,
-  reduced: false,
 });
 
 describe("scheduler", () => {

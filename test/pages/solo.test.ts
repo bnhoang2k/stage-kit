@@ -1,32 +1,16 @@
-import path from "node:path";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { closeBrowser, openPage } from "../../src/checks/harness.ts";
+import { describe, expect, it } from "vitest";
 import type { PageHandle } from "../../src/checks/harness.ts";
-import { serve } from "../../src/checks/serve.ts";
-import { waitFrames } from "../../src/checks/check.ts";
+import { openReady, serveRepo } from "./rig.ts";
 
-const ROOT = path.resolve(import.meta.dirname, "../..");
-let server: Awaited<ReturnType<typeof serve>>;
-
-beforeAll(async () => {
-  server = await serve(ROOT);
-});
-afterAll(async () => {
-  await closeBrowser();
-  await server.close();
-});
+const server = serveRepo();
 
 const W = 1280;
 const H = 720;
 type Fx = { px(x: number, y: number): number[] };
 type State = { views: { id: string; box: { x: number; y: number; w: number; h: number } | null }[] };
 
-async function open(query: string): Promise<PageHandle> {
-  const h = await openPage(`${server.url}/test/pages/fixtures/two-views.html?stage-test&headless${query}`, { viewport: { width: W, height: H } });
-  await h.page.waitForFunction("window.__fx !== undefined && window.__stage !== undefined", undefined, { timeout: 15_000 });
-  await waitFrames(h, 4);
-  return h;
-}
+const open = (query: string): Promise<PageHandle> =>
+  openReady(`${server.url}/test/pages/fixtures/two-views.html?stage-test&headless${query}`, { viewport: { width: W, height: H }, frames: 4 });
 
 /** A grid of points over the window, the four corners included. */
 const POINTS: [number, number][] = [0, 1, 2, 3, 4].flatMap((i) => [0, 1, 2, 3, 4].map((j) => [i === 0 ? 1 : i === 4 ? W - 2 : (W * i) / 4, j === 0 ? 1 : j === 4 ? H - 2 : (H * j) / 4] as [number, number]));

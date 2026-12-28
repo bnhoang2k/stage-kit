@@ -152,12 +152,12 @@ void roofs(){
 // The panes. q: across and up the opening (0 to 1); its size in units is vF.zw. The sash is painted wood, its bars by the kind of window;
 // behind the glass a room, dark or lit, and what hangs in the window.
 const PANES = /* glsl */ `
-uniform float uLitK;
+uniform float uLitK;uniform float uLitMore;
 float bar(float x,float w,float a){return 1.-smoothstep(w-a,w+a,abs(x));}
 void panes(){
-  vec2 q=vF.xy,sz=vF.zw;float seed=vP.x,k=vP.y,s2=vP.z,lit=vD.a*vD.a*uLitK;vec2 m=(q-.5)*sz;float a=opx*.7;
+  vec2 q=vF.xy,sz=vF.zw;float seed=vP.x,k=vP.y,s2=vP.z,lit=vD.a*vD.a*uLitK;bool more=uLitMore>0.&&vD.a<.05&&k<5.5&&h1(vec3(seed*127.,s2*31.,5.))<uLitMore;if(more)lit=mix(.35,1.,s2)*uLitK;vec2 m=(q-.5)*sz;float a=opx*.7;
   vec3 paint=vC*vC,n=normalize(vON);vec3 V=normalize(cameraPosition-vOW);vec3 t=normalize(cross(vec3(0,1,0),n)+vec3(1e-4,0,0));vec3 vt=vec3(dot(V,t),V.y,max(dot(V,n),.12));
-  vec3 lamp=vD.rgb*vD.rgb;
+  vec3 lamp=more?mix(vec3(1.,.56,.2),vec3(1.,.72,.4),h1(vec3(seed*19.,2.,8.)))*.5:vD.rgb*vD.rgb;
   if(k>5.5&&k<6.5){
     // A door: planks or panels, a letter plate, a fanlight over some.
     vec3 c=paint*mix(.75,1.15,ns(vOW*vec3(50.,9.,50.)));float fan=step(.5,s2)*step(.84,q.y);
@@ -264,6 +264,8 @@ function townMaterial(THREE: typeof T, name: string, code: string, call: string,
   return m;
 }
 
+/** How brightly the dawn town's windows are lit: 0, but in the storm (take.ts). */
+export const DAWN_LIT = { value: 0 };
 export type TownSkin = { ground: T.MeshStandardMaterial; fabric: T.MeshStandardMaterial; roof: T.MeshStandardMaterial; pane: T.MeshStandardMaterial };
 /** The three surfaces for one hour of the town. The lit rooms are the night's; at dawn everyone is still asleep, or up without a lamp. */
 export function townSkin(THREE: typeof T, pics: Pictures, dawn: boolean, map: Uint8Array<ArrayBuffer>): TownSkin {
@@ -276,6 +278,6 @@ export function townSkin(THREE: typeof T, pics: Pictures, dawn: boolean, map: Ui
     ground: townMaterial(THREE, "TownGround", GROUND, "ground", { ...base, uGMap: { value: from } }),
     fabric: townMaterial(THREE, "TownFabric", FABRIC, "fabric", { ...base, uTBrick: scan("brick"), uTAshlar: scan("ashlar"), uTRubble: scan("rubble"), uTHarl: scan("harl") }),
     roof: townMaterial(THREE, "TownRoof", ROOF, "roofs", base),
-    pane: townMaterial(THREE, "TownPane", PANES, "panes", { ...base, uLitK: { value: dawn ? 0 : 1 } }),
+    pane: townMaterial(THREE, "TownPane", PANES, "panes", { ...base, uLitMore: { value: dawn ? 0.42 : 0.2 }, uLitK: dawn ? DAWN_LIT : { value: 1 } }),
   };
 }

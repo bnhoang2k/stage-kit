@@ -1,21 +1,11 @@
-import path from "node:path";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { closeBrowser, openPage } from "../../src/checks/harness.ts";
+import { describe, expect, it } from "vitest";
+import { waitFrames as frames } from "../../src/checks/check.ts";
 import type { PageHandle } from "../../src/checks/harness.ts";
-import { serve } from "../../src/checks/serve.ts";
 import type { ViewCamera } from "../../src/stage/camera.ts";
 import type { Seen } from "./fixtures/guest-stub.ts";
+import { openReady, serveRepo } from "./rig.ts";
 
-const ROOT = path.resolve(import.meta.dirname, "../..");
-let server: Awaited<ReturnType<typeof serve>>;
-
-beforeAll(async () => {
-  server = await serve(ROOT);
-});
-afterAll(async () => {
-  await closeBrowser();
-  await server.close();
-});
+const server = serveRepo();
 
 type Hygiene = { view: string; phase: string; keys: string[] };
 type State = { t: number; caps: { float: boolean }; hygiene: Hygiene[] };
@@ -34,35 +24,8 @@ const ON_GROUND = { x: 350, y: 250 };
 // View "b" (500, 100, 300, 200) holds 0.4 at coverage 0.5, premultiplied.
 const IN_B = { x: 600, y: 200 };
 
-async function open(query = ""): Promise<PageHandle> {
-  const h = await openPage(`${server.url}${PAGE}?stage-test&headless${query}`, { viewport: { width: 1280, height: 720 } });
-  await h.page.waitForFunction("window.__g !== undefined && window.__stage !== undefined", undefined, { timeout: 15_000 });
-  await frames(h, 5);
-  return h;
-}
-
-/** Waits for n new stage frames (the page clock `t` moving), not for wall time. */
-function frames(h: PageHandle, n: number): Promise<void> {
-  return h.page.evaluate(
-    (count) =>
-      new Promise<void>((resolve) => {
-        const st = (window as unknown as { __stage: { state(): { t: number } } }).__stage;
-        let last = st.state().t;
-        let seen = 0;
-        const tick = (): void => {
-          const t = st.state().t;
-          if (t !== last) {
-            last = t;
-            seen++;
-          }
-          if (seen >= count) resolve();
-          else requestAnimationFrame(tick); // motion-kit:not-motion
-        };
-        requestAnimationFrame(tick); // motion-kit:not-motion
-      }),
-    n,
-  );
-}
+const open = (query = ""): Promise<PageHandle> =>
+  openReady(`${server.url}${PAGE}?stage-test&headless${query}`, { ready: "window.__g !== undefined && window.__stage !== undefined", viewport: { width: 1280, height: 720 }, frames: 5 });
 
 const px = (h: PageHandle, p: { x: number; y: number }): Promise<number[]> =>
   h.page.evaluate(([x, y]) => (window as unknown as { __g: G }).__g.px(x as number, y as number), [p.x, p.y] as const);

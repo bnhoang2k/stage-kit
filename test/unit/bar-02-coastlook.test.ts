@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import * as THREE from "three";
-import { BROOK_PATCH, BROOK_SHADOW, KIT_BROOK, brookMirror, brookMirrorUniforms, brookSpeed, brookUnderLook, hazeShare, kitSky, skyShare } from "../../bars/02-letter/scene/coastlook.ts";
+import { BROOK_PATCH, BROOK_SHADOW, KIT_BROOK, KIT_SKY, brookMirror, brookMirrorUniforms, brookUnderLook, kitSky } from "../../bars/02-letter/scene/coastlook.ts";
 import { gradeCoast, type CoastGrade } from "../../bars/02-letter/scene/kitcoast.ts";
 import { codeMaterial } from "../../bars/02-letter/scene/coded.ts";
 import { LOOKS } from "../../bars/02-letter/scene/look.ts";
@@ -14,6 +14,17 @@ const BAR = new URL("../../bars/02-letter/", import.meta.url);
 function codeDome(): THREE.Mesh {
   const u = { uZ: { value: new THREE.Color(0.1, 0.2, 0.5) }, uH: { value: new THREE.Color(0.6, 0.6, 0.6) }, uG: { value: new THREE.Color() }, uD: { value: new THREE.Vector3(-0.28, 0.07, -1).normalize() } };
   return new THREE.Mesh(new THREE.SphereGeometry(118, 8, 4), new THREE.ShaderMaterial({ uniforms: u, fragmentShader: "void main(){ vec3 c = vec3(1.); gl_FragColor = vec4(c, 1.0); }" }));
+}
+
+/** The sky shader's two rules, at a view's elevation sine e: the share of the zenith's colour, and of the haze's. */
+const skyShare = (e: number): number => 1 - Math.exp(-Math.max(e, 0) * KIT_SKY.zenith);
+const hazeShare = (e: number): number => KIT_SKY.hazeK * Math.exp(-Math.max(e, 0) * KIT_SKY.haze);
+/** The brook shader's rule: the flow's speed at z, with the outlet at `outletZ`. */
+function brookSpeed(z: number, outletZ: number): number {
+  const smooth = (a: number, b: number, x: number): number => ((t) => t * t * (3 - 2 * t))(Math.min(Math.max((x - a) / (b - a), 0), 1));
+  const F = KIT_BROOK.flow;
+  const s = F.outlet + (F.along - F.outlet) * smooth(0, 10, Math.max(outletZ - z, 0));
+  return s + (F.mouth - s) * (1 - smooth(F.quicken[1], F.quicken[0], z));
 }
 
 describe("the kit coast's sky", () => {
@@ -31,6 +42,11 @@ describe("the kit coast's sky", () => {
     // The haze is thickest at the horizon and gone by the zenith.
     expect(hazeShare(0)).toBeGreaterThan(hazeShare(0.1));
     expect(hazeShare(1)).toBeLessThan(0.01);
+    // The shader holds these rules, with these numbers.
+    const glsl = kitSky(THREE, codeDome(), new THREE.Color()).material.fragmentShader;
+    expect(glsl).toContain("up=max(e,0.);");
+    expect(glsl).toContain("mix(uH,uZ,1.-exp(-up*5.0))");
+    expect(glsl).toContain("float hz=exp(-up*14.0);c=mix(c,uHz,0.55*hz);");
   });
   it("reads each point's direction from the eye, follows the camera, and is graded as the code's dome was", () => {
     const dome = codeDome();
@@ -45,7 +61,7 @@ describe("the kit coast's sky", () => {
     expect(m.side).toBe(THREE.BackSide);
     const scene = new THREE.Scene();
     scene.add(dome);
-    gradeCoast(THREE, scene, LOOKS["kit-sun"].coastGrade! as CoastGrade);
+    gradeCoast(THREE, scene, LOOKS["kit-sun"].kitSun!.coastGrade as CoastGrade);
     expect(m.fragmentShader).toContain("gl_FragColor = vec4(kcGrade(c), 1.0);");
     const cam = new THREE.PerspectiveCamera();
     cam.position.set(-2.6, -10, -55);
@@ -94,6 +110,9 @@ describe("the kit coast's brook", () => {
     expect(brookSpeed(-72, oz)).toBeCloseTo(KIT_BROOK.flow.mouth, 6);
     // The take's clock drives it: the same z gives the same speed every time (no timers, no randomness).
     expect(brookSpeed(-64, oz)).toBe(brookSpeed(-64, oz));
+    // The shader holds this rule, with these numbers.
+    const glsl = BROOK_PATCH.map(([, to]) => to).join("\n");
+    expect(glsl).toContain("float kbQ=1.-smoothstep(-71.0,-60.0,q.y);float sp=mix(mix(2.4,0.7,smoothstep(0.,10.,dz)),2.0,kbQ);");
   });
   it("is clearer where the silt has settled than by the outlet, and dims blue most (a peaty brook)", () => {
     const { settled, murk } = KIT_BROOK.clear;

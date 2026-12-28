@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { DROP_FACTOR, limitsFor, maxScrollStep, summarize } from "../../src/probe/sampler.ts";
+import { describe, expect, it, vi } from "vitest";
+import { DROP_FACTOR, createSampler, limitsFor, maxScrollStep, summarize } from "../../src/probe/sampler.ts";
 import { deviceFromUserAgent, resultStem, slug, variantTag } from "../../src/probe/server.ts";
 
 describe("maxScrollStep", () => {
@@ -52,10 +52,52 @@ describe("summarize", () => {
   });
 });
 
+describe("frameMs", () => {
+  it("is every interval of the run, one per frame, to 0.1 ms", () => {
+    let tick: (now: number) => void = () => undefined;
+    vi.stubGlobal("window", { scrollY: 0, innerHeight: 1 });
+    vi.stubGlobal("document", { documentElement: { clientHeight: 1 } });
+    vi.stubGlobal("requestAnimationFrame", (fn: (now: number) => void) => ((tick = fn), 1));
+    try {
+      const s = createSampler(() => ({ dpr: 1, scale: 1 }));
+      s.start();
+      for (const now of [100, 108.333333, 125.04, 1125.04]) tick(now);
+      expect(s.frameMs()).toEqual([8.3, 16.7, 1000]);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+});
+
+describe("mark", () => {
+  it("leaves the frames after it out of every number", () => {
+    let tick: (now: number) => void = () => undefined;
+    vi.stubGlobal("window", { scrollY: 0, innerHeight: 1 });
+    vi.stubGlobal("document", { documentElement: { clientHeight: 1 }, createElement: () => ({ getContext: () => null }) });
+    vi.stubGlobal("location", { pathname: "/p.html" });
+    vi.stubGlobal("requestAnimationFrame", (fn: (now: number) => void) => ((tick = fn), 1));
+    vi.stubGlobal("cancelAnimationFrame", () => undefined);
+    try {
+      const s = createSampler(() => ({ dpr: 1, scale: 1 }));
+      s.start();
+      for (const now of [100, 116, 132]) tick(now);
+      const mark = s.mark();
+      for (const now of [150, 450]) tick(now);
+      const r = s.stop(mark);
+      expect(r).toMatchObject({ frames: 2, p95: 16, longTasks: 0 });
+      expect(s.frameMs()).toEqual([16, 16]);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+});
+
 describe("limitsFor", () => {
   it("always names the two limits, and the long-task limit for the fallback", () => {
     expect(limitsFor("observer")).toEqual(["frame intervals, not GPU time", "one device"]);
     expect(limitsFor("frame-gap")).toHaveLength(3);
+    // A play run also says what its frame times leave out.
+    expect(limitsFor("observer", true)).toHaveLength(3);
   });
 });
 

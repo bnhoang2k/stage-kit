@@ -1,6 +1,15 @@
 import * as THREE from "three";
 import type { Box, EdgeWidth, FadeEdges } from "../types.js";
 
+/** The part of `a` inside `b`; its size is 0 when they do not meet. */
+export function intersect(a: Box, b: Box): Box {
+  const x0 = Math.max(a.x, b.x);
+  const y0 = Math.max(a.y, b.y);
+  const x1 = Math.min(a.x + a.w, b.x + b.w);
+  const y1 = Math.min(a.y + a.h, b.y + b.h);
+  return { x: x0, y: y0, w: Math.max(0, x1 - x0), h: Math.max(0, y1 - y0) };
+}
+
 /** A quad over a box in CSS px. The compositor and the finishing pass's per-view passes draw with it. */
 export const BOX_VERT = /* glsl */ `
   uniform vec4 uBox;   // x, y, w, h in CSS px

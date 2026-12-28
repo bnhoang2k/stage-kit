@@ -74,13 +74,12 @@ describe("clockAt", () => {
 /** A host that records what warm asked of it. */
 function host(over: Partial<WarmView> = {}) {
   const log: string[] = [];
-  const seen: { beat: number; p: number; shadow: unknown }[] = [];
+  const seen: { beat: number; p: number }[] = [];
   let frames = 0;
   const v: WarmView = {
     sheet,
-    shadows: () => [],
-    draw(clock: BeatClock, shadow) {
-      seen.push({ beat: clock.beat, p: clock.p[clock.beat] ?? 0, shadow });
+    draw(clock: BeatClock) {
+      seen.push({ beat: clock.beat, p: clock.p[clock.beat] ?? 0 });
       log.push("draw");
     },
     momentDraws: () => [],
@@ -111,19 +110,6 @@ describe("warm", () => {
     expect(h.frames()).toBe(1 + 6 + 3);
     expect(h.log[0]).toBe("frame");
     expect(h.log.at(-1)).toBe("done");
-  });
-
-  it("draws once per beat point and shadow type seen", async () => {
-    const h = host({ shadows: () => [1, 2] });
-    await warm(h.v);
-    expect(h.seen).toHaveLength(12);
-    expect(new Set(h.seen.map((s) => s.shadow))).toEqual(new Set([1, 2]));
-  });
-
-  it("with no shadow type seen it draws with null, the stage's own", async () => {
-    const h = host();
-    await warm(h.v);
-    expect(new Set(h.seen.map((s) => s.shadow))).toEqual(new Set([null]));
   });
 
   it("stops at once when the view is no longer live, and still gives the scene its state back after the draws it made", async () => {

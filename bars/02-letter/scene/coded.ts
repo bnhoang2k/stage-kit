@@ -3,8 +3,8 @@
 // point and the face's normal, so a model needs no texture coordinates. Fine detail fades to its average once a pixel covers it, so
 // a far roof does not shimmer. Every number is by eye. Only surfaces.ts names these; a page asks it for a surface by name.
 import type * as T from "three";
-import { CROW, CROW_MARK, CROW_STONE, GROUND_GRID, GROUND_OPENINGS, LANDING, LANDING_AT, LANE_FEET_N, LANE_MID, SETT_LEVEL, STREET_LEVEL, TOWN_GRID, type Foot, type LaneFoot } from "./houses.js";
-import { COPE_Y, END_Z, LANE_PLAN, LANE_X, MOUTH, OUTLET, PIPE_R, SEA_Y, STREET_Y, WATER_Y } from "./route.js";
+import { CROW, CROW_MARK, CROW_STONE, GROUND_GRID, GROUND_OPENINGS, LANDING, LANDING_AT, LANE_MID, SETT_LEVEL, STREET_LEVEL, TOWN_GRID, type Foot } from "./houses.js";
+import { COPE_Y, END_Z, LANE_PLAN, LANE_X, MOUTH, OUTLET, PIPE_R, SEA_Y, STREET_Y } from "./route.js";
 import { BOAT_FOOT, BROOK, LEVEL_GLSL, SINK } from "./water.js";
 
 /** A number for a shader, to five places. */
@@ -292,25 +292,78 @@ return 0.;
 `;
 
 // Each returns colour, height (world units) and roughness. p: the point; n: the face's normal; id: the piece's origin; px: a pixel's size.
+// ---- the closes' ground: the old setts between the houses (`yard`) ----
+// Hand-set whin, older and darker than the lane's, their joints mossed, darkening toward every house's foot and under the sky its walls
+// leave (houses.ts groundFeet, set at load by setYardFeet).
+const YARD = /* glsl */ `
+// The stones, linear albedo, dry (the rain wets them). A sett: grey whin (dolerite, the setts of Edinburgh's closes and lanes), from a
+// cool grey to a warm one by a; its value is settFinish's tone. No pink granite: a mix of pink and grey read as a speckled carpet.
+vec3 settStone(float a){return mix(vec3(.203,.2,.193),vec3(.222,.206,.182),a);}
+// A course of setts along s, each about L long: each joint stands up to .2 of L off its even place (the slate's jl and jr), so they run
+// .6 to 1.4 L and no course repeats. The sett's number along the course, and the distance to its nearer end (world units).
+vec2 settUnit(float s,float L,float c,float salt){
+  float u=s/L+h1(vec3(c,salt,3.1))*7.;float c0=floor(u),fu=fract(u);
+  float jl=.4*(h1(vec3(c,c0,salt))-.5),jr=.4*(h1(vec3(c,c0+1.,salt))-.5);float dl=fu-jl,dr=1.+jr-fu;
+  return vec2(dl<0.?c0-1.:(dr<0.?c0+1.:c0),min(abs(dl),abs(dr))*L);}
+// The pick of a sett: mostly by its patch (a few along, two courses across), so stones put back in a repair come in runs; now and then
+// one on its own.
+float settPick(vec3 uid){return mix(h1(vec3(floor(uid.x*.25),floor(uid.y*.5),uid.z+.7)),h1(uid+1.9),.3);}
+// A sett's finish. base: its stone; t: its tone (0 to 1: +-28%); de: the distance to its nearest joint; R: how far it is worn round;
+// jw: where the joints' dirt reaches up that rounding; md: a mid noise (3.6 cm), g1, g2: the mottle and the grain, already faded with
+// the pixel; strip: the dirt and moss along a wall's foot. The joints are height-blended: dirt fills wherever the worn edge plus the
+// noise falls below jw, so they run uneven, 10 to 15 L* under the stone, and grime lies in a soft margin inside each edge. Stains
+// (water, oil) cross the joints. Far off (the edge under a pixel) a joint fades to its share. The dirt's edge is spread over about three
+// pixels (aa), so the setts do not flicker as the camera moves.
+void settFinish(vec3 base,float t,float de,float R,float jw,float md,float g1,float g2,float strip,float px,float ur,out vec3 col,out float h,out float r){
+  float dome=clamp(de/R,0.,1.),aa=clamp(1.6*px/R,.05,1.),kj=1.-smoothstep(.45,1.3,px/R);
+  float jt=mix(.12,1.-smoothstep(jw-aa,jw+aa,dome+.55*(md-.5)+.3*(g1-.5)),kj);
+  col=base*(.72+.56*t)*(1.+.32*(g1-.5)+.6*(g2-.5))*mix(.8,1.,smoothstep(0.,2.5*R,de+.01*(md-.5)));
+  col*=1.-.28*smoothstep(.6,.85,md)*smoothstep(.3,.7,ur);
+  col=mix(col,col*vec3(.34,.33,.28),jt);
+  col=mix(col,vec3(.03,.04,.022)*(.7+.6*g1),.62*strip);
+  h=.0016*sqrt(dome)*kj+.0005*(g1-.5);
+  r=.82+.14*(ur-.5)+.12*jt+.08*strip;}
+uniform highp sampler2D uFeet;uniform vec4 uLand;uniform float uLandTop;
+// The distance from a level point to the nearest house's foot, and the sky its walls leave it: each house of the 2 x 2 grid cells round
+// the point (and the landing house) takes the share of the sky a wall of its height takes at that distance, (1 - cos b) / 2.
+float yardFoot(vec3 p,out float sky){
+  vec2 cr=floor(vec2((p.x-.4)/2.3+5.5,(-p.z-6.5)/2.5));float d=1e3,occ=0.;
+  for(int j=0;j<2;j++)for(int i=0;i<2;i++){
+    ivec2 c=clamp(ivec2(cr)+ivec2(i,j),ivec2(0),ivec2(${GROUND_GRID.cols - 1},${GROUND_GRID.rows - 1}));vec4 e=texelFetch(uFeet,c,0);
+    if(e.z<=0.)continue;vec2 q=abs(p.xz-e.xy)-vec2(floor(e.z)*.001,fract(e.z));float dd=length(max(q,0.));d=min(d,dd);
+    float H=max(e.w-p.y,0.);occ+=.5*(1.-dd*inversesqrt(dd*dd+H*H+1e-6));}
+  vec2 q=abs(p.xz-uLand.xy)-uLand.zw;float dd=length(max(q,0.));d=min(d,dd);float H=max(uLandTop-p.y,0.);occ+=.5*(1.-dd*inversesqrt(dd*dd+H*H+1e-6));
+  sky=clamp(1.-occ,0.,1.);return d;}
+void surf(vec3 p,vec3 n,vec3 id,float px,out vec3 col,out float h,out float r){
+  // The fine noise fades once a pixel spans .35 to .7 of its cycle (the town's surfaces fade at .25 to .5), so the grain keeps some of its
+  // strength at two to three pixels a cycle, where most of a stone's fine texture is; not worked out at all once faded.
+  float k1=1.-smoothstep(.35,.7,px*90.),k2=1.-smoothstep(.3,.6,px*250.);
+  float g1=k1>0.?mix(.5,ns(p*90.),k1):.5,g2=k2>0.?mix(.5,ns(p*250.+3.7),k2):.5,md=ns(p*28.+1.3),lo=ns(vec3(p.x*3.,p.y*3.,p.z*1.5));
+  float H=.026,v=(p.z+.008*(lo-.5))/H,c=floor(v),dc=min(fract(v),1.-fract(v))*H;
+  vec2 un=settUnit(p.x,.034,c,31.);float de=min(un.y,dc);vec3 uid=vec3(un.x,c,9.);
+  float sv,fd=yardFoot(p,sv),strip=1.-smoothstep(.03,.12,fd+.08*(lo-.5));
+  settFinish(settStone(settPick(uid))*.64,h1(uid+9.1),de,.008,.4,md,g1,g2,strip,px,h1(uid+2.2),col,h,r);
+  // Moss in the joints where feet seldom go: green-black, more toward the walls.
+  float mo=(1.-smoothstep(.15,.5,de/.008))*smoothstep(.35,.7,lo+.4*(1.-sv))*(1.-smoothstep(.6,1.6,px/.008));col=mix(col,vec3(.03,.045,.02),.6*mo);
+  // In the rain: their mossed joints full, hollows of standing water, drier along every house's foot.
+  float Lw=.0005+.0003*(mix(.5,md,1.-smoothstep(.3,.6,px*28.))-.5)+.005*smoothstep(.58,.68,.8*ns(vec3(p.x*3.5,p.z*3.5,9.))+.2*ns(vec3(p.x*17.,p.z*15.,2.3)));
+  rainFloor(p,px,.008,Lw,.85*(1.-smoothstep(.03,.2,fd+.06*(lo-.5))),.25*(.25+.75*h1(uid+41.)),.0005*(h1(uid+43.)-.5),.0005*(g1-.5),col,h,r);
+  // The sky the point sees and its contact darkening (codeMaterial applies it to the indirect light).
+  sAO=mix(.3,1.,sv)*(1.-.55*exp(-fd/.06));}`;
+
 const KINDS: Record<string, string> = {
+  yard: YARD,
   // Slate courses run level, so they follow any roof's eaves. Each slate's lower edge stands proud of the one below.
-  // The town's roofs (uS 1) each have their own slate: a family (blue, purple or green-grey), a tone per slope, patches of newer
+  // The town's roofs each have their own slate: a family (blue, purple or green-grey), a tone per slope, patches of newer
   // slates, lichen low on the slope, moss along the eaves and streaks of run-off. Those survive distance; a far roof fades to its own
   // average, not to one grey, and its roughness rises (Toksvig) so a moonlit slope sheens broken instead of reading as snow. Past the
   // point where single slates show, the courses still do, as a band filtered to the pixel. Close up, slates differ in width, tone and
-  // tail; a thin dark contact line lies under each tail and the side joints are thin. The cottage's slate (uS 0.09)
-  // is drawn as it was.
+  // tail; a thin dark contact line lies under each tail and the side joints are thin.
+  // At dawn (wet, uWet > 0) the second family is a blue-grey, not purple (a* +0.1, b* -2.6, C* 2.6 under neutral light): under the
+  // overcast dome's light (take.ts DAWN) its purple read violet across the 15 s roof. The night's slate keeps its colour.
   slate: /* glsl */ `
 void surf(vec3 p,vec3 n,vec3 id,float px,out vec3 col,out float h,out float r){
   float H=.05,W=.07;vec3 t=normalize(cross(vec3(0,1,0),n)+vec3(1e-4,0,0));
-  if(uS<.999){
-  float y=p.y/H,row=floor(y),fy=fract(y),u=dot(p,t)/W+.5*mod(row,2.)+h1(vec3(row,id.xz))*7.;float col0=floor(u),fu=fract(u);
-  float k=1.-smoothstep(.25,.7,px/H);
-  float g=h1(vec3(row,col0,id.x));float s=fbm(p*vec3(60.,60.,60.));
-  float edge=joint(fy,.02,px/H)*k,side=joint(fu,.03,px/W)*k;
-  float tone=mix(.5,.42+.22*g+.2*(s-.5),k)-.5*edge-.4*side+.1*(fbm(id*3.+p*.6)-.5);
-  col=mix(vec3(.06,.065,.08),vec3(.24,.25,.29),clamp(tone,0.,1.));
-  h=k*(.0035*(1.-fy)*smoothstep(0.,max(3.*px/H,.14),fy)-.003*side+.0006*s);r=mix(.62,.5+.18*g,k)+.2*edge;return;}
   // An old roof's courses sag a little along it, so no course is ruled straight; each course has its own sag (the noise moves on up the
   // roof), so neighbouring courses do not wave together.
   float ut=dot(p,t);float y=p.y/H+.14*(ns(vec3(ut*1.4,p.y/H,id.x*3.1+id.z*3.7))-.5),row=floor(y),fy=fract(y);
@@ -322,7 +375,7 @@ void surf(vec3 p,vec3 n,vec3 id,float px,out vec3 col,out float h,out float r){
   // The roof's own look, which survives distance: one noise across the courses sets its mottle, its sheen and its roughness.
   float fam=h1(id*2.9+1.3);float mid=fbm(vec3(ut*2.,p.y*8.,id.z*3.));
   // Scaled by 1.42, so the 15 s frame (two thirds of it this roof) is not a quarter too dark.
-  vec3 base=(fam<.55?vec3(.15,.165,.2):(fam<.8?vec3(.17,.145,.178):vec3(.145,.165,.148)))*1.42;
+  vec3 base=(fam<.55?vec3(.15,.165,.2):(fam<.8?(uWet>0.?vec3(.151,.157,.17):vec3(.17,.145,.178)):vec3(.145,.165,.148)))*1.42;
   base*=mix(.45,1.,h1(id*3.1+.2))*mix(.88,1.12,h1(id+floor(n*2.+.5)*3.1))*(.8+.4*mid);
   // Newer slates replace old ones in ragged clumps, slate by slate (close up) and as a soft clump (far off), never a block.
   vec2 pq=mix(vec2(u,y),vec2(sl+.5,row+.5),k);
@@ -355,7 +408,27 @@ void surf(vec3 p,vec3 n,vec3 id,float px,out vec3 col,out float h,out float r){
   // The courses' steps hide part of each slate's sheen at a glancing view; the sheen breaks up across the roof.
   float nv=clamp(dot(normalize(cameraPosition-vWP),n),0.,1.);
   sSpec=mix(.28,1.,smoothstep(.05,.7,nv))*(.6+.75*smoothstep(.25,.75,mid))*mix(.75,1.15,h1(id*4.4))*(1.-.45*lich)*(1.-.6*moss)*(1.-.5*band);
-  float rr=mix(.5,.78,h1(id*7.7+.3))-.36*(mid-.5);r=mix(rr,rr+.12*(g-.5),k)+.2*lich+.2*moss;r=sqrt(r*r+.04*(1.-k));}`,
+  float rr=mix(.5,.78,h1(id*7.7+.3))-.36*(mid-.5);r=mix(rr,rr+.12*(g-.5),k)+.2*lich+.2*moss;r=sqrt(r*r+.04*(1.-k));
+  // In the rain (RAIN). A wet roof is one dark slate, its sheen whole: every slate darkens alike (only a
+  // tenth apart), and each lies a little twisted, so the sky's reflection breaks slate by slate without the roof turning into a patchwork
+  // of glossy and dull slates. Water sheets down the fall line in runs a hand wide, moving down, flat and glossier than the slate round
+  // them; they fade to their share once a run is under about two pixels. The eaves' last course carries the most water and glints. Lichen
+  // and moss drink the rain and stay duller, a little. Drops splash. Far off (k 0) the roof takes the slates' mean.
+#ifdef RAIN
+  {float hs=h1(vec3(row,sl,id.z+11.));
+  float ks=1.-smoothstep(.3,.7,px*14.);
+  float sheet=ks*smoothstep(.52,.75,ns(vec3(ut*14.,p.y*1.5+uTime*.6,id.x*5.+id.z)));
+  float eavw=exp(-max(eav,0.)/.035),lip=.7*exp(-max(eav,0.)/.006);
+  float film=max(clamp(.72+.16*(hs-.5)*k+.25*sheet,0.,1.)*(1.-.25*lich)*(1.-.45*moss),eavw);
+  col*=mix(1.,.3*(1.+.1*(hs-.5)*k)*(1.-.3*sheet),uWet);r=mix(r,.25,uWet);
+  sTilt=k*(1.-sheet)*(1.-eavw)*.04*vec3(h1(vec3(row,sl,id.x+13.))-.5,0.,h1(vec3(row,sl,id.x+15.))-.5);
+  // The eaves' lip is rounded and full of water: some of it always faces between the eye and the open sky, so it glints along the roof.
+  sTilt+=3.*lip*normalize(normalize(cameraPosition-vWP)+vec3(0.,1.,0.));
+  // The film lies smooth over the slate's grain: its reflection takes the slate's twist, not the fine bump.
+  sRef=uWet*film;sF0=.1+.15*sheet+.35*eavw;sFlat=.85;sSpec*=1.-.7*sRef;sWetD=0.;sWet=0.;
+  sSplash=vec3(.22)*rainSplash(vec2(ut,p.y*1.6),px)*k;}
+#endif
+}`,
   // Walls, from scans (surfaces.ts SCANS): brick, coursed sandstone (ashlar), rubble or lime harl. The family goes by terrace run
   // (column and 3-row band, as houses.ts runOf works it out), so a run reads as one build; the tint and tone go by house. A scan gives
   // the stones, joints and cavities; the colour is worked out here, the scan's own brightness divided out (uScanL), so every family
@@ -767,23 +840,6 @@ void surf(vec3 p,vec3 n,vec3 id,float px,out vec3 col,out float h,out float r){
 void surf(vec3 p,vec3 n,vec3 id,float px,out vec3 col,out float h,out float r){
   float d=fbm(p*vec3(80.,8.,80.));vec3 c=mix(vec3(.86,.84,.78),vec3(.2,.27,.24),step(.6,h1(id*2.1)));
   col=c*(.9+.15*(d-.5));h=.0004*d;r=.45+.2*d;}`,
-  // Setts: stone blocks in courses across the lane (along x), each domed a little, worn smooth.
-  cobble: /* glsl */ `
-void surf(vec3 p,vec3 n,vec3 id,float px,out vec3 col,out float h,out float r){
-  float W=.075,H=.05;float y=p.z/H,row=floor(y),fy=fract(y),u=p.x/W+.5*mod(row,2.)+h1(vec3(row,4.,1.))*.3;float fu=fract(u);
-  float k=1.-smoothstep(.25,.7,px/H);float g=h1(vec3(floor(u),row,3.));float s=fbm(p*90.);
-  float jt=max(joint(fy,.09,px/H),joint(fu,.07,px/W))*k;vec2 d=vec2(fu-.5,fy-.5);
-  float tone=mix(.5,.36+.3*g+.18*(s-.5),k)-.4*jt+.12*(fbm(p*2.)-.5);
-  col=mix(vec3(.1,.1,.11),vec3(.44,.42,.39),clamp(tone,0.,1.));h=k*(.004*(1.-2.*dot(d,d))*(1.-jt)+.0005*s);r=mix(.75,.6+.25*g,k)+.2*jt;}`,
-  // Dressed stone in courses: walls, kerbs, the culvert's arch. Level faces take their courses from x and z.
-  stone: /* glsl */ `
-void surf(vec3 p,vec3 n,vec3 id,float px,out vec3 col,out float h,out float r){
-  vec3 t=normalize(cross(vec3(0,1,0),n)+vec3(1e-4,0,0));bool lvl=abs(n.y)>.7;
-  float H=.085,W=.19;float v=(lvl?p.z:p.y)/H,row=floor(v),u=(lvl?p.x:dot(p,t))/W+.37*mod(row,3.);
-  float k=1.-smoothstep(.25,.7,px/H);float g=h1(vec3(floor(u),row,5.));float s=fbm(p*50.);float lich=smoothstep(.55,.8,fbm(p*6.+id));
-  float jt=max(joint(fract(v),.05,px/H),joint(fract(u),.025,px/W))*k;
-  vec3 c=mix(vec3(.36,.34,.3),vec3(.52,.49,.43),g)*(.85+.3*(s-.5));c=mix(c,vec3(.3,.33,.22),.5*lich);
-  col=mix(mix(vec3(.42,.4,.36),c,k),vec3(.2,.19,.17),jt);h=k*(.003*s-.003*jt);r=.9;}`,
   // A concrete pipe seen from inside. Light reaches in only near its two ends (uA, uB). Water runs along its floor (the
   // water's level, water.ts aqLevel): at the water a bright wet line that wavers with the flow, above it a band of dark wet concrete
   // with a ragged top, and drips: thin runs down the wall toward the water, each its own length. Under the water the concrete is dark
@@ -821,22 +877,6 @@ void surf(vec3 p,vec3 n,vec3 id,float px,out vec3 col,out float h,out float r){
   for(int a=-1;a<2;a++)for(int b=-1;b<2;b++){vec2 c=c0+vec2(float(a),float(b));float tt=fract(uTime*1.1+h1(vec3(c,7.)));
     vec2 o=c+vec2(h1(vec3(c,1.)),h1(vec3(c,2.)));float d=length(g-o)-tt*.8;ring+=exp(-d*d/.004)*(1.-tt);}
   col=vec3(.03,.04,.04);h=k*(.004*w+.0015*ring*uRain);r=.06;}`,
-  // Grass on the banks, sand where the ground runs low toward the sea (darker where the water reaches).
-  meadow: /* glsl */ `
-void surf(vec3 p,vec3 n,vec3 id,float px,out vec3 col,out float h,out float r){
-  float g=fbm(p*1.7),f=fbm(p*35.),k=1.-smoothstep(.02,.12,px);float blade=ns(p*vec3(160.,12.,160.));
-  vec3 grass=mix(vec3(.13,.22,.06),vec3(.3,.38,.12),g)*(.85+.3*(f-.5))*(1.-.3*k*blade);
-  float wetS=smoothstep(-10.5,-10.66,p.y);vec3 sand=mix(vec3(.6,.53,.4),vec3(.72,.64,.49),f)*(1.-.45*wetS);
-  float s=smoothstep(-10.3,-10.48,p.y+.12*(g-.5));
-  col=mix(grass,sand,s);h=mix(.005*k*blade+.003*f,.0015*f,s);r=mix(.95,mix(.92,.3,wetS),s);}`,
-  bark: /* glsl */ `
-void surf(vec3 p,vec3 n,vec3 id,float px,out vec3 col,out float h,out float r){
-  float f=fbm(vec3(p.x*30.,p.y*3.,p.z*30.));col=vec3(.2,.15,.11)*(.7+.5*f);h=.01*f;r=.9;}`,
-  // Leaves: clumps lit unevenly, with dark gaps between them.
-  leaves: /* glsl */ `
-void surf(vec3 p,vec3 n,vec3 id,float px,out vec3 col,out float h,out float r){
-  float c=fbm(p*2.2+id),f=fbm(p*14.+id);float gap=smoothstep(.42,.3,f);
-  col=mix(vec3(.1,.2,.05),vec3(.32,.44,.12),c)*(1.-.7*gap)*mix(1.,.8,h1(id*5.));h=.03*f;r=.8;}`,
   // Floorboards along z, each its own tone, with dark joints and grain.
   boards: /* glsl */ `
 void surf(vec3 p,vec3 n,vec3 id,float px,out vec3 col,out float h,out float r){
@@ -960,124 +1000,11 @@ void surf(vec3 p,vec3 n,vec3 id,float px,out vec3 col,out float h,out float r){
   h=.001*d;}`,
 };
 
-// ---- the lane's floor (LANE, the lane's StoneWet and CobbleWet; YARD, the closes' ground) ----
-// The lane's numbers for its shaders: its plan across x (route.ts LANE_PLAN), the end wall and its coping, the water, the culvert's mouth.
-// The fronts along each side (houses.ts laneFeet, from the town's layout) come in as uniforms, [z near, z far, x of the face, eaves y]:
-// laneFoot is the distance from a level point to the foot of the nearest front on its own side (each face a segment along z, so the
-// darkening rounds a house's corner) or of the end wall; laneSky the sky a level point sees between the two eave lines, Oke's canyon
-// (cos b1 + cos b2) / 2, b the elevation of each side's eaves from the point, each side at its fronts' mean face and eaves (smooth along
-// the lane: a close between two houses lets in no step of light).
-/** The lane floor's props: up to PROP_FEET_N footprints, a manhole, a gully grate and PROP_COVERS_N covers (props.ts PropPlan). */
-export const PROP_FEET_N = 8;
-export const PROP_COVERS_N = 2;
-const PROP_FLOOR_GLSL = /* glsl */ `
-uniform vec4 uPropFoot[${PROP_FEET_N}];uniform vec3 uManhole;uniform vec4 uGully;uniform vec4 uCover[${PROP_COVERS_N}];
-// The share of [x - w/2, x + w/2] (cycles) covered by bars of width d centred in each cycle: a pulse train, box-filtered over w.
-float pInt(float x,float d){return floor(x)*d+clamp(fract(x)-.5*(1.-d),0.,d);}
-float pulse(float x,float d,float w){w=max(w,1e-4);return(pInt(x+.5*w,d)-pInt(x-.5*w,d))/w;}
-// The contact darkening at a level point: 1 in the open, about .4 at a prop's foot.
-float propContact(vec2 q){float o=1.;for(int i=0;i<${PROP_FEET_N};i++){vec4 e=uPropFoot[i];if(e.z<=0.)continue;vec2 d=abs(q-e.xy)-e.zw;
-  float dd=max(length(max(d,0.))+min(max(d.x,d.y),0.),0.);o*=1.-.42*exp(-dd/.012)-.18*exp(-dd/.05);}return o;}
-// Cast iron on a cover: black where the feet seldom go, worn grey on its raised tops, rust where water stands.
-vec3 coverIron(float top,float rust){return mix(mix(vec3(.028,.027,.026),vec3(.07,.068,.063),top),vec3(.075,.042,.022),rust);}
-// A cover's frame (a band bw wide inside its edge) and its joint with the paving, for a distance de inside the edge.
-void coverEdge(float de,float bw,float aa,float rust,inout vec3 col,inout float h,inout float r){
-  float fr=1.-smoothstep(bw-aa,bw+aa,de);col=mix(col,coverIron(.8,rust),fr);r=mix(r,.42,fr);h+=.0004*fr;
-  float gap=1.-smoothstep(.0012,.0012+1.5*aa,abs(de-bw));col*=1.-.7*gap;}
-void propFloor(vec3 p,float px,float md,inout vec3 col,inout float h,inout float r,inout float con){
-  vec2 q=p.xz;if(q.x<-5.2||q.x>-1.2||q.y>-26.4||q.y<-34.6)return;
-  con*=propContact(q);
-  float aa=max(px,1e-5);
-  // The manhole: a frame ring, a cover of square bosses, two lifting keyholes; a rust stain on the setts round it.
-  vec2 dm=q-uManhole.xy;float dr=length(dm),R=uManhole.z;
-  if(dr<R+.02){
-    float stain=smoothstep(R+.02,R,dr)*(.5+.5*md);col*=mix(vec3(1.),vec3(.78,.66,.55),.5*stain);
-    if(dr<R+aa){float in_=smoothstep(R+aa,R-aa,dr),de=R-dr,rust=.35*smoothstep(.4,.8,md)+.3*smoothstep(R*.75,R,dr);
-      float P=.011,k=1.-smoothstep(.25,.5,px/P);
-      float b=pulse(q.x/P,.55,1.4*px/P)*pulse(q.y/P,.55,1.4*px/P);b=mix(.3,b,k);
-      vec3 cc=mix(coverIron(.15,rust),coverIron(.95,rust*.6),b);float cr=mix(.55,.38,b),ch=.0005*b*k;
-      vec2 kh=vec2(abs(dm.x)-R*.55,dm.y);float key=(1.-smoothstep(-aa,aa,abs(kh.x)-.006))*(1.-smoothstep(-aa,aa,abs(kh.y)-.0022));cc*=1.-.85*key;
-      col=mix(col,cc,in_);r=mix(r,cr,in_);h=mix(h,ch,in_);if(in_>0.)coverEdge(de,.008,aa,rust,col,h,r);}
-  }
-  // The gully grate: a frame, bars across it and dark slots between, black water standing under them.
-  vec2 dg=abs(q-uGully.xy)-uGully.zw;
-  if(max(dg.x,dg.y)<.012){
-    float stain=smoothstep(.012,0.,max(dg.x,dg.y));col*=mix(vec3(1.),vec3(.6,.58,.5),.6*stain);
-    float de=-max(dg.x,dg.y);if(de>-aa){float in_=smoothstep(-aa,aa,de),rust=.4*smoothstep(.3,.8,md);
-      float P=.0085,k=1.-smoothstep(.3,.6,px/P);float bar=mix(.5,pulse((q.y-uGully.y)/P,.5,1.4*px/P),k);
-      vec3 cc=mix(vec3(.006,.007,.007),coverIron(.6,rust),bar);col=mix(col,cc,in_);r=mix(r,mix(.3,.45,bar),in_);h=mix(h,-.0015*(1.-bar)*k,in_);
-      if(in_>0.)coverEdge(de,.005,aa,rust,col,h,r);}
-  }
-  // The covers: a frame and a tread of raised diamonds.
-  for(int i=0;i<${PROP_COVERS_N};i++){vec4 c=uCover[i];vec2 dc=abs(q-c.xy)-c.zw;float de=-max(dc.x,dc.y);
-    if(de>-aa){float in_=smoothstep(-aa,aa,de),rust=.25*smoothstep(.5,.85,md);vec2 dq=vec2(q.x+q.y,q.x-q.y)*.7071;
-      float P=.0075,k=1.-smoothstep(.25,.5,px/P);float b=mix(.3,pulse(dq.x/P,.35,1.4*px/P)*pulse(dq.y/P,.6,1.4*px/P),k);
-      vec3 cc=mix(coverIron(.2,rust),coverIron(.9,rust),b);col=mix(col,cc,in_);r=mix(r,mix(.55,.4,b),in_);h=mix(h,.0004*b*k,in_);
-      if(in_>0.)coverEdge(de,.0045,aa,rust,col,h,r);}}
-}`;
-const LANE_GLSL = /* glsl */ `
-const float LROAD=${f(LANE_PLAN.road)},LG0=${f(LANE_PLAN.gutter[0])},LG1=${f(LANE_PLAN.gutter[1])},LEND=${f(END_Z)},LWATER=${f(WATER_Y)},LSTREET=${f(STREET_LEVEL)},LSETT=${f(SETT_LEVEL)},LMIDX=${f(LANE_MID)},LCOPE=${f(COPE_Y)},LBORE=${f(PIPE_R + 0.02)};
-const vec2 LMOUTH=vec2(${f(MOUTH[0])},${f(MOUTH[1])});
-uniform vec4 uFeetS[${LANE_FEET_N}];uniform vec4 uFeetP[${LANE_FEET_N}];uniform vec4 uLaneSky;uniform vec2 uLaneEdge;
-// Past .3 from the nearest face a side's fronts could have (uLaneEdge: the setts' side's furthest out, the pavement's), none darkens.
-float laneFoot(vec3 p){float d=max(p.z-LEND,0.);
-  if(p.x<LMIDX){if(p.x-uLaneEdge.x>.3)return min(d,.3);for(int i=0;i<${LANE_FEET_N};i++){vec4 e=uFeetS[i];d=min(d,length(vec2(p.x-e.z,p.z-clamp(p.z,e.y,e.x))));}}
-  else{if(uLaneEdge.y-p.x>.3)return min(d,.3);for(int i=0;i<${LANE_FEET_N};i++){vec4 e=uFeetP[i];d=min(d,length(vec2(p.x-e.z,p.z-clamp(p.z,e.y,e.x))));}}
-  return d;}
-float laneSky(vec3 p){float d1=max(p.x-uLaneSky.x,.03),e1=max(uLaneSky.y-p.y,0.),d2=max(uLaneSky.z-p.x,.03),e2=max(uLaneSky.w-p.y,0.);
-  return .5*(d1*inversesqrt(d1*d1+e1*e1)+d2*inversesqrt(d2*d2+e2*e2));}
-// A vertical face's sky in the lane, as the walls' (wall, CANYON): its depth under the lane's roofline (about -3), a slot LW wide, and
-// less again near the street (hs its height over it).
-float laneWallSky(float y,float hs,float LW){float dl=max(-3.-y,0.),svf=1.-dl/sqrt(dl*dl+LW*LW);return mix(.72,1.,svf)*mix(.38,1.,smoothstep(0.,.75,hs));}
-// The stones, linear albedo, dry (the rain wets them). A sett: grey whin (dolerite, the setts of Edinburgh's closes and lanes), from a
-// cool grey to a warm one by a; its value is laneFinish's tone. No pink granite: a mix of pink and grey read as a speckled carpet.
-vec3 settStone(float a){return mix(vec3(.203,.2,.193),vec3(.222,.206,.182),a);}
-// A flag: buff-grey sandstone, its shade by b; now and then (a) a greyer flag put back.
-vec3 flagStone(float a,float b){return .62*(a<.86?mix(vec3(.284,.231,.176),vec3(.344,.281,.214),b):mix(vec3(.27,.231,.196),vec3(.314,.273,.236),b));}
-// A kerb stone: dark whin, a little warm (the kerbs of the Old Town's lanes), darker than the flags it edges.
-vec3 kerbStone(float b){return .82*mix(vec3(.15,.148,.142),vec3(.2,.196,.186),b);}
-// A course of units along s, each about L long: each joint stands up to .2 of L off its even place (the slate's jl and jr), so units run
-// .6 to 1.4 L and no course repeats. The unit's number along the course, and the distance to its nearer end (world units).
-vec2 laneUnit(float s,float L,float c,float salt){
-  float u=s/L+h1(vec3(c,salt,3.1))*7.;float c0=floor(u),fu=fract(u);
-  float jl=.4*(h1(vec3(c,c0,salt))-.5),jr=.4*(h1(vec3(c,c0+1.,salt))-.5);float dl=fu-jl,dr=1.+jr-fu;
-  return vec2(dl<0.?c0-1.:(dr<0.?c0+1.:c0),min(abs(dl),abs(dr))*L);}
-// The pick of a unit: mostly by its patch (a few units along, two courses across), so stones put back in a repair come in runs; now and
-// then one unit on its own.
-float lanePick(vec3 uid){return mix(h1(vec3(floor(uid.x*.25),floor(uid.y*.5),uid.z+.7)),h1(uid+1.9),.3);}
-// A unit's finish, shared by flags, setts, kerbs and the end wall's blocks. base: its stone; t: its tone (0 to 1: +-28%); de: the
-// distance to its nearest joint; R: how far its arris is worn round (setts: domed); jw: where the joints' dirt reaches up that rounding;
-// md: a mid noise (3.6 cm), g1, g2: the mottle and the grain, already faded with the pixel; wl: the walking line (paler, smoother,
-// cleaner joints); strip: the dirt and moss along a wall's foot; pt: paint on the stone (rgb, cover), under the joints' dirt. The joints
-// are height-blended: dirt fills wherever the worn edge plus the noise falls below jw, so they run uneven, 10 to 15 L* under the unit,
-// and grime lies in a soft margin inside each unit's edge. Stains (water, oil) cross the joints. Far off (the arris under a pixel) a
-// joint fades to its share. The dirt's edge is spread over about three pixels (aa), so the smaller units do not flicker as the camera moves.
-void laneFinish(vec3 base,float t,float de,float R,float jw,float md,float g1,float g2,float wl,float strip,vec4 pt,float px,float ur,out vec3 col,out float h,out float r){
-  float dome=clamp(de/R,0.,1.),aa=clamp(1.6*px/R,.05,1.),kj=1.-smoothstep(.45,1.3,px/R);
-  float jt=mix(.12,1.-smoothstep(jw-aa,jw+aa,dome+.55*(md-.5)+.3*(g1-.5)),kj)*(1.-.5*wl);
-  col=base*(.72+.56*t)*(1.+.32*(g1-.5)+.6*(g2-.5))*(1.+.16*wl)*mix(.8,1.,smoothstep(0.,2.5*R,de+.01*(md-.5)));
-  col=mix(col,pt.rgb*(1.+.3*(g1-.5)),pt.a);
-  col*=1.-.28*smoothstep(.6,.85,md)*smoothstep(.3,.7,ur);
-  col=mix(col,col*vec3(.34,.33,.28),jt);
-  col=mix(col,vec3(.03,.04,.022)*(.7+.6*g1),.62*strip);
-  h=.0016*sqrt(dome)*kj+.0005*(g1-.5);
-  r=.82+.14*(ur-.5)+.12*jt-.22*wl+.08*strip-.25*pt.a;}
-// ---- the lane's props on its floor (props.ts propPlan, set at load by setPropFloor) ----
-// Each prop standing on the floor darkens it toward its footprint (its contact shadow under an overcast sky: a tight core, a wider
-// skirt). The covers are painted here, not modelled, so they never fight the paving for depth: a round manhole in the setts, a gully
-// grate at a downpipe's shoe, a utility cover and a stopcock's. Every fine pattern (a tread's bosses, a grate's slots) is a box-filtered
-// pulse train over the pixel's footprint, and fades to its mean once a cycle is under a few pixels, so nothing crawls as the camera moves.
-${PROP_FLOOR_GLSL}
-`;
-// The lane's fine noise: faded once a pixel spans .35 to .7 of its cycle (the town's surfaces fade at .25 to .5), so the grain keeps some
-// of its strength at two to three pixels a cycle, where most of a stone's fine texture is; not worked out at all once faded.
-const LANE_NOISE = /* glsl */ `float k1=1.-smoothstep(.35,.7,px*90.),k2=1.-smoothstep(.3,.6,px*250.);
-  float g1=k1>0.?mix(.5,ns(p*90.),k1):.5,g2=k2>0.?mix(.5,ns(p*250.+3.7),k2):.5,md=ns(p*28.+1.3),lo=ns(vec3(p.x*3.,p.y*3.,p.z*1.5));`;
-// ---- the rain: wet slates, setts, flags and kerbs ----
+// ---- the rain: wet slates and setts ----
 // A RAIN surface (Coded.rain) works out its own wetness in surf, with uWet as how soaked it is: it darkens its own colour and sets its
 // own roughness (sWetD and sWet go to 0, so codeMaterial's even wetting is off), and says how much of it is under a film of water
 // (sRef, 0 dry to 1 standing water). The film's reflection is added after the bump (rainEnv, below the body): Fresnel (water, F0 0.02)
-// times what the reflected ray meets, the sky dome, the lane's walls or the town's skyline. The PBR highlight fades where the film
+// times what the reflected ray meets, the sky dome, the houses round it or the town's skyline. The PBR highlight fades where the film
 // takes over, so the dome is not reflected twice. Drops ring the standing water and splash on it and on the slates, on the take's clock.
 /** The dawn's lighting dome's zenith radiance, linear (take.ts DAWN reads it): the sky the rain's reflections show. */
 export const DAWN_ZENITH = [0.672, 0.727, 0.786] as const;
@@ -1114,12 +1041,11 @@ vec3 rainFacade(float a,float y,float s,float b){float v=ns(vec3(a*2.5,s*3.1,s))
   float w=mix(.24,wa*wy,1.-smoothstep(.05,.15,b));
   return mix(vec3(.13,.134,.14),vec3(.2,.202,.205),v)*(1.-.5*w);}
 // What a reflected ray R from P meets: the dome (CIE overcast, as the town's light) and the houses.
-// LANE: the lane's own fronts (setLaneFeet: each a face along z up to its eaves, so the closes between them let the sky through) and
-// the end wall. YARD: the houses round the point (setYardFeet's grid, the 4 x 4 cells round it, each a box up to its top) and the
+// YARD: the houses round the point (setYardFeet's grid, the 4 x 4 cells round it, each a box up to its top) and the
 // landing house. The slates: the town's roofline, a band of houses round the horizon.
 // Every wall's edges (its ends and its eaves) are soft over the blur b, never a step: a step drew straight seams through the puddles. The
-// fronts are summed by their cover (each hit's share of the blur), so where two fronts meet their tones blend and no seam shows; the end
-// wall and the sky lie behind them.
+// houses are summed by their cover (each hit's share of the blur), so where two meet their tones blend and no seam shows; the sky lies
+// behind them.
 vec3 rainEnv(vec3 P,vec3 R){
   // A ray tipped under the horizon (a slate's twist at a glance) meets the town's houses, as one just over it does: no step to a dark
   // ground there (it drew a hard line up the roofs at 13 s).
@@ -1127,17 +1053,7 @@ vec3 rainEnv(vec3 P,vec3 R){
   // The overcast's own structure: soft cloud on a plane overhead (water shows it, where the lit dome is smooth).
   vec3 c=RZ*(1.+2.*R.y)/3.*(1.+.6*(fbm(vec3(R.xz/(R.y+.15)*4.,3.))-.5));
   vec3 fs=vec3(0.);float ws=0.;
-#if defined(LANE)&&!defined(YARD)
-  if(R.z<-1e-4){float tt=(LEND-P.z)/R.z;vec3 H=P+tt*R;float b=sBlur*tt+2.*sPx;c=mix(c,rainFacade(H.x,H.y,3.,b),smoothstep(-b,b,uLaneSky.y-H.y));}
-  if(abs(R.x)>1e-4){float ir=1./R.x;
-  for(int i=0;i<${LANE_FEET_N};i++){
-    vec4 e=uFeetS[i];float tt=(e.z-P.x)*ir;
-    if(tt>0.){vec3 H=P+tt*R;float b=sBlur*tt+2.*sPx,w=smoothstep(-b,b,e.x-H.z)*smoothstep(-b,b,H.z-e.y)*smoothstep(-b,b,e.w-H.y);
-      if(w>0.){fs+=w*rainFacade(H.z,H.y,1.,b);ws+=w;}}
-    e=uFeetP[i];tt=(e.z-P.x)*ir;
-    if(tt>0.){vec3 H=P+tt*R;float b=sBlur*tt+2.*sPx,w=smoothstep(-b,b,e.x-H.z)*smoothstep(-b,b,H.z-e.y)*smoothstep(-b,b,e.w-H.y);
-      if(w>0.){fs+=w*rainFacade(H.z,H.y,2.,b);ws+=w;}}}}
-#elif defined(YARD)
+#ifdef YARD
   // A box's cover: on the face the ray enters by, how far inside the face's other extent the hit lies, and under the box's top.
   vec2 ir=1./R.xz;
   vec2 cr=floor(vec2((P.x-.4)/2.3+5.5,(-P.z-6.5)/2.5));
@@ -1172,7 +1088,7 @@ env=mix(env,RZ*.6,.4*clamp(sRing,0.,1.))*(1.-.4*clamp(-sRing,0.,1.));
 float fr=sRef*(sF0+(1.-sF0)*pow(1.-c,5.));diffuseColor.rgb*=1.-fr;
 totalEmissiveRadiance+=fr*env;}
 #endif`;
-// The lane's and the closes' floor in the rain. Water stands wherever the stone lies under the water's level L (world units over the
+// The closes' floor in the rain. Water stands wherever the stone lies under the water's level L (world units over the
 // stone's bed): with L low it fills only the joints, round the domed crowns; in a hollow, a sunken flag or along the setts' low edge it
 // covers the stones, a flat surface (the bump goes) with rings on it. dry: shelter (under the eaves); kj: how much of the stones' relief
 // is still drawn (far off, the comparison takes the relief's mean, so the joints' water fades to its share). The highlight and the
@@ -1196,169 +1112,6 @@ void rainFloor(vec3 p,float px,float R,float L,float dry,float film,float so,flo
   sTilt=.018*wc*dp*vec3(ns(vec3(p.x*20.,1.,p.z*20.))-.5,0.,ns(vec3(p.x*20.,4.,p.z*20.))-.5);sRing=rg*wc;
   sSplash=vec3(.5)*rainSplash(p.xz,px)*wc*dp;}
 `;
-// The lane's floor and end wall. Every term is under LANE, so the coast's Stone and CottageWall (the same kind, no LANE) compile from
-// the same source as before. sAO carries the sky the point sees and its contact darkening (codeMaterial applies it to the indirect light).
-const LANE_KINDS: Record<string, string> = {
-  // The pavement: a kerb course of long granite stones along its gutter edge, then courses of buff-grey sandstone flags (now and then a
-  // greyer flag or a concrete slab put back), each its own shade; the kerb's face is the kerb stones' face; the end wall across the lane.
-  stone: /* glsl */ `
-#ifdef LANE
-${LANE_GLSL}
-${FOOT_GLSL}
-void surf(vec3 p,vec3 n,vec3 id,float px,out vec3 col,out float h,out float r){
-  ${LANE_NOISE}
-  float con=1.,sky=1.,de,R=.01,jw=.22,wl=0.,strip=0.,face=0.,crack=0.,fy=0.,t,fd=1.,xk=1.,c=0.,th=0.;vec3 base,uid;vec2 fce=vec2(0.);
-  if(n.y>.7&&p.y<-8.7){
-    // The pavement (and the gutter's bed, under the water).
-    float dc,L;xk=p.x-LG1;
-    if(xk<.065){c=-1.;dc=min(xk,.065-xk);L=.2;}else{float q=(xk-.065)/.13;c=floor(q);dc=min(fract(q),1.-fract(q))*.13;L=.16;}
-    vec2 un=laneUnit(p.z,L,c,11.);de=min(un.y,dc);uid=vec3(un.x,c,2.);t=h1(uid+9.1);fce=vec2(LG1+.065+(c+.5)*.13,(un.x+.5-h1(vec3(c,11.,3.1))*7.)*L);
-    base=c<-.5?kerbStone(h1(uid+5.3)):flagStone(lanePick(uid),h1(uid+5.3));
-    if(c>-.5&&h1(uid+13.7)<.045){base=vec3(.29,.282,.266);t=.5;g1=mix(g1,.5,.6);}
-    fd=laneFoot(p);strip=1.-smoothstep(.03,.1,fd+.06*(lo-.5));
-    wl=exp(-pow((p.x+2.02)/.07,2.))*(.6+.4*lo)*(1.-strip);
-    // About one flag in five is cracked across, through a point near its middle; the crack wanders, and fades as it thins under a pixel.
-    if(c>-.5&&h1(uid+21.)<.22){float th=h1(uid+23.)*3.1416;vec2 ce=vec2(LG1+.065+(c+.5)*.13,(un.x+.5-h1(vec3(c,11.,3.1))*7.)*L)+.03*(vec2(h1(uid+25.),h1(uid+27.))-.5);
-      float dcr=abs(dot(p.xz-ce,vec2(cos(th),sin(th)))+.006*(md-.5)),wc=.0011;crack=(1.-smoothstep(wc-px,wc+px,dcr))*min(1.,2.*wc/px);}
-    con=1.-.45*exp(-fd/.05);sky=mix(.36,1.,laneSky(p));
-  }else if(n.z>.7&&p.z>LEND-.01&&p.y<LCOPE+.001){
-    // The end wall's face: coursed blocks, each its own mix of grey and buff sandstone, many sooted, most under the coping that shelters
-    // the top courses from the rain that washes the rest; in runs (a repair).
-    face=2.;float v=(p.y-LWATER+.02)/.085,c=floor(v),dc=min(fract(v),1.-fract(v))*.085;
-    vec2 un=laneUnit(p.x,.19,c,17.);de=min(un.y,dc);uid=vec3(un.x,c,4.);float a=lanePick(uid),b=h1(uid+5.3);t=h1(uid+9.1);
-    float shel=exp(-max(LCOPE-p.y,0.)/.25);
-    base=mix(mix(vec3(.3,.27,.22),vec3(.42,.32,.19),a),vec3(.1,.095,.085),min(b*b*(.7+.6*shel),.95));R=.012;jw=.28;
-    fy=p.x>LG1?LSTREET:(p.x<LG0?LSETT:LWATER);float hs=p.y-fy;sky=laneWallSky(p.y,hs,2.6);
-    // Run-off from the coping: darker in streaks down the face, most just under it.
-    base*=1.-.5*smoothstep(.45,.8,ns(vec3(p.x*30.,p.y*1.5,2.)))*exp(-max(LCOPE-p.y,0.)/.4);
-    con=(1.-.55*exp(-max(LCOPE-p.y,0.)/.03))*(1.-.45*exp(-max(hs,0.)/.04))*(1.-.4*exp(-max(length(p.xy-LMOUTH)-LBORE,0.)/.03));
-  }else if(abs(n.x)>.7&&p.y<LSTREET+.001){
-    // The kerb's face: the kerb top's stones (the same numbers), one course down to the water; its top arris worn round and pale.
-    face=1.;vec2 un=laneUnit(p.z,.2,-1.,11.);de=min(un.y,LSTREET-p.y);uid=vec3(un.x,-1.,2.);
-    base=kerbStone(h1(uid+5.3))*(1.+.3*exp(-(LSTREET-p.y)/.004));t=h1(uid+9.1);R=.006;
-    // Its face is a low one over the gutter: the light the lane's floor and walls throw back fills it, so the walls' near-street
-    // darkening (laneWallSky's hs) is not taken, only a little darkening at the water.
-    float hs=p.y-LWATER;sky=laneWallSky(p.y,1.,2.1);con=1.-.3*exp(-max(hs,0.)/.02);
-  }else{
-    // The coping, the bore's lining and the slabs' ends: dressed stone in courses, each block its own shade.
-    vec3 tt=normalize(cross(vec3(0,1,0),n)+vec3(1e-4,0,0));bool lvl=abs(n.y)>.7;
-    float v=(lvl?p.z:p.y)/.085,c=floor(v),dc=min(fract(v),1.-fract(v))*.085;
-    vec2 un=laneUnit(lvl?p.x:dot(p,tt),.19,c,19.);de=min(un.y,dc);uid=vec3(un.x,c,8.);
-    base=mix(vec3(.26,.25,.23),vec3(.32,.29,.24),h1(uid));t=h1(uid+9.1);sky=laneWallSky(p.y,1.,2.6);
-  }
-  laneFinish(base,t,de,R,jw,md,g1,g2,wl,strip,vec4(0.),px,h1(uid+2.2),col,h,r);
-  col*=1.-.6*crack;h-=.0006*crack;
-  if(face<.5&&n.y>.7&&p.y<-8.7)propFloor(p,px,md,col,h,r,con);
-#ifdef RAIN
-  if(face<.5&&n.y>.7&&p.y<-8.7){
-    // The pavement in the rain: water in the joints; about one flag in nine sunk and holding a puddle; hollows; a thread of run-off
-    // along the kerb's inside edge, moving down the lane; a pool at the gully; drier under the eaves, and blotchy where the flags drain.
-    // The water's level is read from noise filtered to the pixel (a level that changed within a pixel dithered every puddle's edge).
-    float Lw=.00035+.0003*(mix(.5,md,1.-smoothstep(.3,.6,px*28.))-.5),film=.22;
-    if(c<-.5){Lw=.0002;film=.4;}
-    else{float sk=h1(uid+31.);if(sk<.11)Lw+=.0026*clamp(.35+dot(p.xz-fce,vec2(cos(sk*57.),sin(sk*57.)))/.09+.15*(mix(.5,ns(p*40.),1.-smoothstep(.3,.6,px*40.))-.5),0.,1.);
-      Lw+=.003*smoothstep(.62,.7,ns(vec3(p.x*6.,p.z*4.,8.)));
-      th=exp(-pow((xk-.08-.009*(ns(vec3(p.z*12.,0.,3.))-.5))/(.008+.003*ns(vec3(p.z*7.,2.,3.))),2.));Lw+=th*(.0018+.0005*(1.-smoothstep(.3,.6,px*300.))*ns(vec3(xk*300.,(p.z+uTime*.3)*50.,1.)));}
-    Lw+=.003*exp(-length(p.xz-uGully.xy)/.04);
-    float bl=smoothstep(.45,.75,ns(vec3(p.x*11.,p.z*9.,6.)));
-    rainFloor(p,px,R,Lw,max(.85*(1.-smoothstep(.03,.16,fd+.05*(lo-.5))),.45*bl),film*(.25+.75*h1(uid+41.)),.0006*(h1(uid+43.)-.5),.0005*(g1-.5),col,h,r);
-    // The run-off is a thin moving stream: dark and glossy from above (water's own F0), bright only where it catches the light at a glance.
-    sF0=mix(sF0,.03,th);
-  }else if(face>.5&&face<1.5){
-    // The kerb's face: darker, and a thin film that glints at a glancing view.
-    col*=mix(1.,.45,uWet);r=mix(r,.45,uWet);sRef=.14*uWet;sSpec*=.6;sWetD=0.;sWet=0.;
-  }else{
-    // The end wall, the coping and the bore's lining keep an even wetting (soaked 0.45), beside the pipe: the rain on them waits
-    // for the walls' own round.
-    sWetD=.2025/uWet;sWet=.45/uWet;}
-#endif
-  if(face>.5){
-    // At the water: a green-black band of slime 10 to 25 cm up the stone, its top ragged; slick.
-    float wb=1.-smoothstep(0.,.006,p.y-LWATER-(face>1.5?.02+.03*lo:.006+.01*lo));col=mix(col,vec3(.016,.024,.013),.85*wb);r=mix(r,.45,wb);}
-  if(face>1.5){
-    // Over the street and the setts the walls' damp foot (FOOT_GLSL), its tide line ragged, darker and greener under it.
-    if(fy>LWATER+.01){float dmp;col*=footDamp(p.x,p.y-fy,max(fwidth(p.y),1e-5),p,dmp);}
-    // A flood's mark higher up: silt-dulled stone under a faint tide line. Pale lime leachate run down from a few bed joints.
-    float fl=LWATER+.3+.06*(ns(vec3(p.x*4.,1.,3.))-.5);col*=mix(vec3(1.),vec3(.84,.86,.8),smoothstep(0.,.03,fl-p.y))*(1.-.28*exp(-pow((p.y-fl)/.005,2.)));
-    float cx=floor(p.x/.07);if(h1(vec3(cx,9.,4.))<.2){float xs=(cx+.25+.5*h1(vec3(cx,3.,4.)))*.07,y0=LWATER-.02+.085*(4.+floor(h1(vec3(cx,5.,4.))*9.));
-      if(p.y<y0){float w=.004+.002*(y0-p.y);float s=exp(-pow((p.x-xs+.003*sin(p.y*37.))/w,2.))*exp(-(y0-p.y)/.18)*min(1.,w/max(px,1e-5));col=mix(col,vec3(.44,.44,.41),.55*s);}}}
-  sAO=sky*con;}
-#endif`,
-  // Setts across the lane: each about 19 cm by 12.5 (rows along z), its length jittered as the flags', grey whin, cool to warm, each its
-  // own value, in runs where a patch was relaid; domed and worn round, with dirt in the joints, a worn walking line down the lane's middle
-  // and dirt and moss along the fronts' feet; two worn primrose-yellow lines along the edge over the gutter. Their side over the gutter is
-  // the setts' ends, down to the water. YARD: the closes between the houses, the same setts older and darker, their joints mossed,
-  // darkening toward every house's foot and under the sky its walls leave (houses.ts groundFeet).
-  cobble: /* glsl */ `
-#ifdef LANE
-${LANE_GLSL}
-#ifdef YARD
-uniform highp sampler2D uFeet;uniform vec4 uLand;uniform float uLandTop;
-// The distance from a level point to the nearest house's foot, and the sky its walls leave it: each house of the 2 x 2 grid cells round
-// the point (and the landing house) takes the share of the sky a wall of its height takes at that distance, (1 - cos b) / 2.
-float yardFoot(vec3 p,out float sky){
-  vec2 cr=floor(vec2((p.x-.4)/2.3+5.5,(-p.z-6.5)/2.5));float d=1e3,occ=0.;
-  for(int j=0;j<2;j++)for(int i=0;i<2;i++){
-    ivec2 c=clamp(ivec2(cr)+ivec2(i,j),ivec2(0),ivec2(${GROUND_GRID.cols - 1},${GROUND_GRID.rows - 1}));vec4 e=texelFetch(uFeet,c,0);
-    if(e.z<=0.)continue;vec2 q=abs(p.xz-e.xy)-vec2(floor(e.z)*.001,fract(e.z));float dd=length(max(q,0.));d=min(d,dd);
-    float H=max(e.w-p.y,0.);occ+=.5*(1.-dd*inversesqrt(dd*dd+H*H+1e-6));}
-  vec2 q=abs(p.xz-uLand.xy)-uLand.zw;float dd=length(max(q,0.));d=min(d,dd);float H=max(uLandTop-p.y,0.);occ+=.5*(1.-dd*inversesqrt(dd*dd+H*H+1e-6));
-  sky=clamp(1.-occ,0.,1.);return d;}
-#endif
-void surf(vec3 p,vec3 n,vec3 id,float px,out vec3 col,out float h,out float r){
-  ${LANE_NOISE}
-  float con=1.,sky=1.,de,wl=0.,strip=0.,fd=1.;vec3 uid;vec4 pt=vec4(0.);
-#ifdef YARD
-  float H=.026,v=(p.z+.008*(lo-.5))/H,c=floor(v),dc=min(fract(v),1.-fract(v))*H;
-  vec2 un=laneUnit(p.x,.034,c,31.);de=min(un.y,dc);uid=vec3(un.x,c,9.);
-  float sv;fd=yardFoot(p,sv);strip=1.-smoothstep(.03,.12,fd+.08*(lo-.5));
-  con=1.-.55*exp(-fd/.06);sky=mix(.3,1.,sv);
-  laneFinish(settStone(lanePick(uid))*.64,h1(uid+9.1),de,.008,.4,md,g1,g2,0.,strip,pt,px,h1(uid+2.2),col,h,r);
-  // Moss in the joints where feet seldom go: green-black, more toward the walls.
-  float mo=(1.-smoothstep(.15,.5,de/.008))*smoothstep(.35,.7,lo+.4*(1.-sv))*(1.-smoothstep(.6,1.6,px/.008));col=mix(col,vec3(.03,.045,.02),.6*mo);
-  propFloor(p,px,md,col,h,r,con);
-#ifdef RAIN
-  // The closes' old setts in the rain: their mossed joints full, hollows of standing water, drier along every house's foot.
-  {float Lw=.0005+.0003*(mix(.5,md,1.-smoothstep(.3,.6,px*28.))-.5)+.005*smoothstep(.58,.68,.8*ns(vec3(p.x*3.5,p.z*3.5,9.))+.2*ns(vec3(p.x*17.,p.z*15.,2.3)));
-  rainFloor(p,px,.008,Lw,.85*(1.-smoothstep(.03,.2,fd+.06*(lo-.5))),.25*(.25+.75*h1(uid+41.)),.0005*(h1(uid+43.)-.5),.0005*(g1-.5),col,h,r);}
-#endif
-#else
-  if(n.y>.7){
-    // Hand-set: the rows wander a little.
-    float H=.025,v=(p.z+.006*(lo-.5))/H,c=floor(v),dc=min(fract(v),1.-fract(v))*H;
-    vec2 un=laneUnit(p.x,.038,c,23.);de=min(un.y,dc);uid=vec3(un.x,c,6.);
-    fd=laneFoot(p);strip=1.-smoothstep(.03,.1,fd+.06*(lo-.5));
-    wl=exp(-pow((p.x+3.7)/.22,2.))*(.6+.4*lo)*(1.-strip);
-    con=1.-.45*exp(-fd/.05);sky=mix(.36,1.,laneSky(p));
-    // The double yellow lines (no waiting), primrose, 75 mm wide and 75 mm apart, 100 mm in from the setts' edge over the gutter. Each
-    // line is the box filter of its band over two and a half pixels (fwidth across it; narrower, the edges flickered on the moving camera at 18 s), so it never stair-steps and thins to its share far off. The
-    // paint is worn: gone in patches along the line, scuffed, and thinner on the setts' worn tops than in their dirt.
-    float xe=LG0-p.x,aa=max(2.5*fwidth(xe),1e-5);
-    float ln=clamp((xe-.02)/aa+.5,0.,1.)-clamp((xe-.035)/aa+.5,0.,1.)+clamp((xe-.05)/aa+.5,0.,1.)-clamp((xe-.065)/aa+.5,0.,1.);
-    if(ln>0.){float wear=(1.-smoothstep(.62,.78,ns(vec3(p.z*2.3,xe*6.,7.))+.2*(md-.5)))*(1.-.4*smoothstep(.45,.75,ns(vec3(p.z*16.,xe*40.,2.))));
-      pt=vec4(vec3(.68,.55,.14),ln*wear*.8);}
-  }else{
-    vec2 un=laneUnit(p.z,.025,0.,29.);de=min(un.y,LSETT-p.y);uid=vec3(un.x,-1.,6.);
-    float hs=p.y-LWATER;sky=laneWallSky(p.y,1.,2.1);con=1.-.3*exp(-max(hs,0.)/.02);
-  }
-  laneFinish(settStone(lanePick(uid)),h1(uid+9.1),de,.007,.3,md,g1,g2,wl,strip,pt,px,h1(uid+2.2),col,h,r);
-  if(n.y>.7)propFloor(p,px,md,col,h,r,con);
-#ifdef RAIN
-  if(n.y>.7){
-    // The setts in the rain: water in the joints round the crowns; hollows; a thread of run-off inside the low edge over the gutter,
-    // moving down the lane (no puddle on that edge: it drains into the gutter); drier under the eaves.
-    float xe=LG0-p.x,Lw=.0004+.0003*(mix(.5,md,1.-smoothstep(.3,.6,px*28.))-.5)+.005*smoothstep(.62,.72,.8*ns(vec3(p.x*3.5,p.z*2.6,4.2))+.2*ns(vec3(p.x*17.,p.z*13.,1.1)));
-    float th=exp(-pow((xe-.011-.007*(ns(vec3(p.z*14.,1.,5.))-.5))/(.006+.003*ns(vec3(p.z*6.,4.,5.))),2.));Lw+=th*(.0018+.0005*(1.-smoothstep(.3,.6,px*300.))*ns(vec3(xe*300.,(p.z+uTime*.3)*50.,1.)));
-    rainFloor(p,px,.007,Lw,.85*(1.-smoothstep(.03,.16,fd+.05*(lo-.5))),.25*(.2+.8*h1(uid+41.)),.0005*(h1(uid+43.)-.5),.0005*(g1-.5),col,h,r);
-    sF0=mix(sF0,.03,th);
-  }else{col*=mix(1.,.5,uWet);r=mix(r,.45,uWet);sRef=.14*uWet;sWetD=0.;sWet=0.;}
-#endif
-  if(n.y<.7&&p.x>LG0-.01){float wb=1.-smoothstep(0.,.006,p.y-LWATER-.006-.01*lo);col=mix(col,vec3(.016,.024,.013),.85*wb);r=mix(r,.45,wb);}
-#endif
-  sAO=sky*con;}
-#endif`,
-};
-
 /** The sea's swells, [amplitude, wavelength, direction x, direction z, phase]: the vertex shader and seaHeight() share them. Units, by eye. */
 export const WAVES: [number, number, number, number, number][] = [
   [0.1, 11, 0.12, 1, 0],
@@ -1399,7 +1152,7 @@ export type WaterUniforms = {
   /** The letter's half width and half length on the water: [flat x, flat z, boat x, boat z], units (water.ts BOAT_FOOT). */
   uBoatF: { value: T.Vector4 };
   /** The letter's size against the take's, unused, and the strength of the small rings it sends out. Read only where BOAT_REAL is defined
-   * (`?look=real`, take.ts makeTown): every other look compiles the shader it always had. */
+   * (`real`, take.ts makeTown). */
   uBoatS: { value: T.Vector3 };
   uSkyZ: { value: T.Color };
   uSkyH: { value: T.Color };
@@ -1663,47 +1416,12 @@ const SCAN_SAMPLERS: Record<WallScan, string[]> = { brick: ["uSBrick"], ashlar: 
 /** `window` is the town's window pane (windowMaterial); every other kind is a surface in KINDS. */
 export type CodeKind = (keyof typeof KINDS & string) | "window";
 
-// The town's slates: at dawn (wet, uWet > 0) the roof's second family is a blue-grey, not purple (a* +0.1, b* -2.6, C* 2.6
-// under neutral light); under the overcast dome's light (take.ts DAWN) its purple read violet across the 15 s roof. The night's slate
-// keeps its colour. The cottage's slates at the coast keep the plain slate's program byte for byte, so the town's are a program of their
-// own (define TOWN), its one line swapped here rather than an #ifdef in the shared text.
-const SLATE_FAM2 = "fam<.8?vec3(.17,.145,.178):";
-// The town's slates in the rain (RAIN). A wet roof is one dark slate, its sheen whole: every slate darkens alike (only a
-// tenth apart), and each lies a little twisted, so the sky's reflection breaks slate by slate without the roof turning into a patchwork
-// of glossy and dull slates. Water sheets down the fall line in runs a hand wide, moving down, flat and glossier than the slate round
-// them; they fade to their share once a run is under about two pixels. The eaves' last course carries the most water and glints. Lichen
-// and moss drink the rain and stay duller, a little. Drops splash. Far off (k 0) the roof takes the slates' mean.
-const SLATE_RAIN = /* glsl */ `
-#ifdef RAIN
-  {float hs=h1(vec3(row,sl,id.z+11.));
-  float ks=1.-smoothstep(.3,.7,px*14.);
-  float sheet=ks*smoothstep(.52,.75,ns(vec3(ut*14.,p.y*1.5+uTime*.6,id.x*5.+id.z)));
-  float eavw=exp(-max(eav,0.)/.035),lip=.7*exp(-max(eav,0.)/.006);
-  float film=max(clamp(.72+.16*(hs-.5)*k+.25*sheet,0.,1.)*(1.-.25*lich)*(1.-.45*moss),eavw);
-  col*=mix(1.,.3*(1.+.1*(hs-.5)*k)*(1.-.3*sheet),uWet);r=mix(r,.25,uWet);
-  sTilt=k*(1.-sheet)*(1.-eavw)*.04*vec3(h1(vec3(row,sl,id.x+13.))-.5,0.,h1(vec3(row,sl,id.x+15.))-.5);
-  // The eaves' lip is rounded and full of water: some of it always faces between the eye and the open sky, so it glints along the roof.
-  sTilt+=3.*lip*normalize(normalize(cameraPosition-vWP)+vec3(0.,1.,0.));
-  // The film lies smooth over the slate's grain: its reflection takes the slate's twist, not the fine bump.
-  sRef=uWet*film;sF0=.1+.15*sheet+.35*eavw;sFlat=.85;sSpec*=1.-.7*sRef;sWetD=0.;sWet=0.;
-  sSplash=vec3(.22)*rainSplash(vec2(ut,p.y*1.6),px)*k;}
-#endif`;
-const TOWN_SLATE = ((): string => {
-  const k = KINDS["slate"]!;
-  if (k.split(SLATE_FAM2).length !== 2) throw new Error("bar 02: the slate's second family is not where the town's slate swaps it");
-  const end = "r=sqrt(r*r+.04*(1.-k));}";
-  if (k.split(end).length !== 2) throw new Error("bar 02: the slate's end is not where the town's rain goes");
-  return k.replace(SLATE_FAM2, "fam<.8?(uWet>0.?vec3(.151,.157,.17):vec3(.17,.145,.178)):").replace(end, "r=sqrt(r*r+.04*(1.-k));" + SLATE_RAIN + "\n}");
-})();
 /** `canyon`: the town's walls darken in the gaps between houses (sky occlusion, indirect light only). `lit`: the share of the town's windows lit.
  * `scans`: the scanned walls (SCANS) the surface reads; each compiles in its own branch (SCAN_<SET>). */
 /** A wall's tint of each family (brick, ashlar, rubble, harl, linear channel gains) and the spread of its houses' tone (0.12: from
  * 0.88 to 1.12 of the mean), both uniforms, so the night's walls and the dawn's share one program. */
 export type FamilyTint = { fam: readonly (readonly [number, number, number])[]; spread: number };
-/** `lane`: the lane's floor and end wall (StoneWet, CobbleWet): per-unit paving, the lane's sky and contact darkening (LANE_KINDS), the
- * fronts' feet set at load (setLaneFeet). `yard` (with `lane`, on the cobble): the closes' ground, darkening toward every house's foot
- * (setYardFeet). */
-export type Coded = { kind: CodeKind; wet?: number; town?: boolean; brick?: boolean; tint?: number; grain?: "y" | "z"; scale?: number; canyon?: boolean; lit?: number; scans?: readonly WallScan[]; family?: FamilyTint; lane?: boolean; yard?: boolean; rain?: boolean };
+export type Coded = { kind: CodeKind; wet?: number; town?: boolean; brick?: boolean; tint?: number; grain?: "y" | "z"; scale?: number; canyon?: boolean; lit?: number; scans?: readonly WallScan[]; family?: FamilyTint; rain?: boolean };
 /** No tint: every family as the code draws it. */
 export const FAMILY_PLAIN: FamilyTint = { fam: [[1, 1, 1], [1, 1, 1], [1, 1, 1], [1, 1, 1]], spread: 0.12 };
 /** Every code material carries these: the scene's clock, which way its water runs, how hard it rains, two points (the pipe's ends). */
@@ -1717,8 +1435,7 @@ export function codeDefines(c: Coded): Record<string, string> {
   if (c.canyon) d["CANYON"] = "";
   if (c.town) d["TOWN"] = "";
   for (const set of c.scans ?? []) d["SCAN_" + set.toUpperCase()] = "";
-  if (c.lane) d["LANE"] = "";
-  if (c.lane && c.yard) d["YARD"] = "";
+  if (c.kind === "yard") d["YARD"] = "";
   if (c.rain) d["RAIN"] = "";
   return d;
 }
@@ -1747,8 +1464,8 @@ vWP=(cw*vec4(transformed,1.)).xyz;vIP=(cw*vec4(0,0,0,1)).xyz;vLP=transformed;vLN
 export function codeMaterial(THREE: typeof T, c: Coded, scan: ScanInput = {}): T.MeshStandardMaterial {
   if (c.kind === "window") return windowMaterial(THREE, c.lit ?? 0);
   const kind = c.kind;
-  const body = c.lane ? LANE_KINDS[kind] : c.town && kind === "slate" ? TOWN_SLATE : KINDS[kind];
-  if (body === undefined) throw new Error("bar 02: no surface code for " + kind + (c.lane ? " on the lane" : ""));
+  const body = KINDS[kind];
+  if (body === undefined) throw new Error("bar 02: no surface code for " + kind);
   const m = new THREE.MeshStandardMaterial({ color: c.tint ?? 0xffffff, roughness: 1, metalness: 0 });
   const defs = codeDefines(c);
   if (Object.keys(defs).length) m.defines = { ...m.defines, ...defs };
@@ -1763,25 +1480,13 @@ export function codeMaterial(THREE: typeof T, c: Coded, scan: ScanInput = {}): T
     su["uFamT"] = { value: ft.fam.map(([r, g, b]) => new THREE.Vector3(r, g, b)) };
     su["uSpread"] = { value: ft.spread };
   }
-  if (c.lane) {
-    // The fronts' feet and the lane's mean sides (setLaneFeet), and the closes' grid of feet (setYardFeet): set once, at load.
-    const far = (): T.Vector4 => new THREE.Vector4(1e3, 1e3, 1e3, 0);
-    su["uFeetS"] = { value: Array.from({ length: LANE_FEET_N }, far) };
-    su["uFeetP"] = { value: Array.from({ length: LANE_FEET_N }, far) };
-    su["uLaneSky"] = { value: new THREE.Vector4(-1e3, 0, 1e3, 0) };
-    su["uLaneEdge"] = { value: new THREE.Vector2(-1e3, 1e3) };
-    // The props on the floor (setPropFloor): none until set.
-    su["uPropFoot"] = { value: Array.from({ length: PROP_FEET_N }, () => new THREE.Vector4(1e3, 1e3, 0, 0)) };
-    su["uManhole"] = { value: new THREE.Vector3(1e3, 1e3, 0) };
-    su["uGully"] = { value: new THREE.Vector4(1e3, 1e3, 0, 0) };
-    su["uCover"] = { value: Array.from({ length: PROP_COVERS_N }, () => new THREE.Vector4(1e3, 1e3, 0, 0)) };
-    if (c.yard) {
-      const none = new THREE.DataTexture(new Float32Array(4), 1, 1, THREE.RGBAFormat, THREE.FloatType);
-      su["uFeet"] = { value: none };
-      su["uLand"] = { value: new THREE.Vector4(1e3, 1e3, 0, 0) };
-      su["uLandTop"] = { value: 0 };
-    }
-    m.userData["lane"] = su;
+  if (kind === "yard") {
+    // The houses' feet round the closes (setYardFeet): set once, at load.
+    const none = new THREE.DataTexture(new Float32Array(4), 1, 1, THREE.RGBAFormat, THREE.FloatType);
+    su["uFeet"] = { value: none };
+    su["uLand"] = { value: new THREE.Vector4(1e3, 1e3, 0, 0) };
+    su["uLandTop"] = { value: 0 };
+    m.userData["yard"] = su;
   }
   if (kind === "water") {
     const C = (): T.Color => new THREE.Color(0, 0, 0);
@@ -1852,7 +1557,7 @@ diffuseColor.rgb*=sc*(1.-sWetD*uWet);`,
       )
       .replace("#include <roughnessmap_fragment>", `float roughnessFactor=clamp(mix(sr,.16,min(uWet*sWet,1.)),.05,1.);`)
       .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\ntotalEmissiveRadiance+=sEm;" + (c.rain ? RAIN_LIGHT : ""))
-      .replace("#include <aomap_fragment>", "#include <aomap_fragment>\nreflectedLight.directSpecular*=sSpec;reflectedLight.indirectSpecular*=sSpec;\n" + (c.lane ? "#if defined(CANYON)||defined(LANE)" : "#ifdef CANYON") + "\nreflectedLight.indirectDiffuse*=sAO;reflectedLight.indirectSpecular*=sAO;\n#endif" + (kind === "wall" ? "\nreflectedLight.indirectSpecular*=1.-sGl;" : ""))
+      .replace("#include <aomap_fragment>", "#include <aomap_fragment>\nreflectedLight.directSpecular*=sSpec;reflectedLight.indirectSpecular*=sSpec;\n" + "#if defined(CANYON)||defined(YARD)\nreflectedLight.indirectDiffuse*=sAO;reflectedLight.indirectSpecular*=sAO;\n#endif" + (kind === "wall" ? "\nreflectedLight.indirectSpecular*=1.-sGl;" : ""))
       // The bump (the height's slope across the pixel tips the normal). On a sliver thinner than a pixel (a downpipe's facet seen edge-on)
       // the point's slopes come out zero and the tipped normal has no length: there the untipped normal stands, not a black NaN.
       .replace(
@@ -1870,24 +1575,10 @@ vec3 r1=cross(dy,normal),r2=cross(normal,dx);float det=dot(dx,r1);vec3 g=sign(de
   return m;
 }
 
-/** The lane's fronts (houses.ts laneFeet) into a lane surface's uniforms: each side's feet, and each side's mean face and eaves for the
- * lane's sky. Once, at load. */
-export function setLaneFeet(m: T.MeshStandardMaterial, feet: { setts: readonly LaneFoot[]; pavement: readonly LaneFoot[] }): void {
-  const u = m.userData["lane"] as Record<string, { value: unknown }> | undefined;
-  if (!u) throw new Error("bar 02: " + m.name + " is not a lane surface");
-  const mean = (rows: readonly LaneFoot[], i: number): number => rows.reduce((a, r) => a + r[i]!, 0) / rows.length;
-  for (const [name, rows] of [["uFeetS", feet.setts], ["uFeetP", feet.pavement]] as const) {
-    const vs = u[name]!.value as T.Vector4[];
-    if (rows.length > vs.length || rows.length === 0) throw new Error("bar 02: a lane side needs 1 to " + vs.length + " fronts");
-    vs.forEach((v, i) => (rows[i] ? v.set(...rows[i]) : v.set(1e3, 1e3, 1e3, 0)));
-  }
-  (u["uLaneSky"]!.value as T.Vector4).set(mean(feet.setts, 2), mean(feet.setts, 3), mean(feet.pavement, 2), mean(feet.pavement, 3));
-  (u["uLaneEdge"]!.value as T.Vector2).set(Math.max(...feet.setts.map((r) => r[2])), Math.min(...feet.pavement.map((r) => r[2])));
-}
 /** The town's feet (houses.ts groundFeet, GROUND_GRID) and the landing house's into the closes' ground. Once, at load. */
 export function setYardFeet(THREE: typeof T, m: T.MeshStandardMaterial, grid: Float32Array<ArrayBuffer>, landing: Foot): void {
-  const u = m.userData["lane"] as Record<string, { value: unknown }> | undefined;
-  if (!u?.["uFeet"]) throw new Error("bar 02: " + m.name + " is not a yard surface");
+  const u = m.userData["yard"] as Record<string, { value: unknown }> | undefined;
+  if (!u) throw new Error("bar 02: " + m.name + " is not a yard surface");
   const t = new THREE.DataTexture(grid, GROUND_GRID.cols, GROUND_GRID.rows, THREE.RGBAFormat, THREE.FloatType);
   t.needsUpdate = true;
   u["uFeet"]!.value = t;
@@ -1974,21 +1665,6 @@ diffuseColor.rgb=vec3(1.7,1.72,1.78)*(1.-.32*sea-.1*pit)*(.55+.45*rim);`,
   };
   m.customProgramCacheKey = () => "moon";
   return m;
-}
-
-/** The props on the lane's floor (props.ts propPlan) into a lane surface's uniforms: their footprints, the manhole, the gully grate and
- * the covers. Once, at load. */
-export function setPropFloor(m: T.MeshStandardMaterial, feet: readonly (readonly [number, number, number, number])[], decals: { manhole: readonly [number, number, number]; gully: readonly [number, number, number, number]; covers: readonly (readonly [number, number, number, number])[] }): void {
-  const u = m.userData["lane"] as Record<string, { value: unknown }> | undefined;
-  if (!u?.["uPropFoot"]) throw new Error("bar 02: " + m.name + " is not a lane surface");
-  const fv = u["uPropFoot"].value as T.Vector4[];
-  if (feet.length > fv.length) throw new Error("bar 02: more prop footprints than the lane floor's shader reads");
-  fv.forEach((v, i) => (feet[i] ? v.set(...feet[i]) : v.set(1e3, 1e3, 0, 0)));
-  (u["uManhole"]!.value as T.Vector3).set(...decals.manhole);
-  (u["uGully"]!.value as T.Vector4).set(...decals.gully);
-  const cv = u["uCover"]!.value as T.Vector4[];
-  if (decals.covers.length > cv.length) throw new Error("bar 02: more covers than the lane floor's shader reads");
-  cv.forEach((v, i) => (decals.covers[i] ? v.set(...decals.covers[i]) : v.set(1e3, 1e3, 0, 0)));
 }
 
 // ---- the lane's props (props.ts) ----
@@ -2093,7 +1769,7 @@ vec3 vd=normalize(-mvPosition.xyz);vec3 nv=cross(cross(tv,vd),tv);vNormal=dot(nv
   return m;
 }
 
-/** The rain's drops and the wet ground's facades, for the kit proof's lane end (?look=kit, kitlane.ts): the noise, rainRings and
- * rainSplash (on the shader's uTime) and rainFacade, the same code the code lane's floor reads. Declares no uniform; the user declares
+/** The rain's drops and the wet ground's facades, for the kit lane (kitlane.ts): the noise, rainRings and rainSplash (on the shader's
+ * uTime) and rainFacade, the same code the closes' ground reads. Declares no uniform; the user declares
  * `uniform float uTime`. */
 export const KIT_RAIN_GLSL = NOISE + RAIN_GLSL + RAIN_ENV;

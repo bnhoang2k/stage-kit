@@ -4,7 +4,7 @@ import { createInputLog, logNavigation } from "../../src/stage/input-log.ts";
 import type { InputEvent } from "../../src/stage/input-log.ts";
 import { fedAt, placeBeat, seek, seekPlan } from "../../src/stage/seek.ts";
 import type { SeekHost } from "../../src/stage/seek.ts";
-import type { CueSheet } from "../../src/types.ts";
+import type { Beat, CueSheet } from "../../src/types.ts";
 
 type Call = { kind: "reset" } | { kind: "step"; dt: number; draw: boolean } | { kind: "deliver"; e: InputEvent };
 
@@ -128,6 +128,37 @@ describe("placeBeat", () => {
     placeBeat(c, 0, 1);
     expect(c.p[0]).toBeCloseTo(1, 9);
     expect(() => placeBeat(c, 3, 0)).toThrow(RangeError);
+  });
+});
+
+describe("placeBeat plays t seconds of the beat, whatever starts it", () => {
+  const first: Beat = { id: "a", drive: "time", dur: 1, cues: [] };
+  /** Where beat `beat` of a two-beat sheet stands 0.5 s in, for a beat of this kind that lasts 2 s. */
+  const at = (over: Partial<Beat>, beat: 0 | 1): number => {
+    const own: Beat = { id: "b", drive: "time", dur: 2, cues: [], ...over };
+    const c = createBeatClock({ scene: "s", beats: beat === 0 ? [own, { ...first, id: "z" }] : [first, own] });
+    placeBeat(c, beat, 0.5);
+    expect(c.beat).toBe(beat);
+    return c.p[beat] ?? Number.NaN;
+  };
+  for (const beat of [0, 1] as const) {
+    it(`a time beat, a step beat and an input beat, as beat ${beat}`, () => {
+      expect(at({ drive: "time" }, beat)).toBeCloseTo(0.25, 9);
+      expect(at({ drive: "step" }, beat)).toBeCloseTo(0.25, 9);
+      expect(at({ drive: "input" }, beat), "an input beat plays from its input").toBeCloseTo(0.25, 9);
+    });
+    it(`waits a delay out first, as live play does, as beat ${beat}`, () => {
+      expect(at({ drive: "time", delay: 0.2 }, beat)).toBeCloseTo(0.15, 9);
+      expect(at({ drive: "input", delay: 0.2 }, beat)).toBeCloseTo(0.15, 9);
+    });
+    it(`leaves a scroll beat at its start, as beat ${beat}: the scroll moves it, not time`, () => {
+      expect(at({ drive: "scroll" }, beat)).toBe(0);
+    });
+  }
+  it("an input beat put at 0 s has just had its input: it stands at its start and no longer waits", () => {
+    const c = createBeatClock({ scene: "s", beats: [first, { id: "b", drive: "input", dur: 2, cues: [] }] });
+    placeBeat(c, 1, 0);
+    expect({ p: [...c.p], waiting: c.waiting, dir: c.dir }).toEqual({ p: [1, 0], waiting: false, dir: 1 });
   });
 });
 

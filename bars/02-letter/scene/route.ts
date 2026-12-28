@@ -174,7 +174,8 @@ export function lateCamera(t: number): { eye: V; look: V } {
   return { eye: [c[0]!, c[1]!, c[2]!], look: [c[3]!, c[4]!, c[5]!] };
 }
 
-export function lateLetter(t: number): { p: V; r: V; fold: Fold; light: number } {
+/** `real`: the realistic look's letter, whose cameras are near enough to watch it fold: it takes its time. */
+export function lateLetter(t: number, real = false): { p: V; r: V; fold: Fold; light: number } {
   const c = curve(LETTER, t);
   // It rocks on the water once it is down, and stops once it is out of the water at the doorstep (it rocked on the desk too).
   const afloat = ease(t, 17.7, 18.4) * (1 - ease(t, 35.9, 36.5));
@@ -185,5 +186,9 @@ export function lateLetter(t: number): { p: V; r: V; fold: Fold; light: number }
   if (t > 18.6) fold = { form: "boat", k: ease(t, 18.7, 19.6) * (1 - ease(t, 36.4, 37.0)) };
   // On the doorstep it opens, folds in half, and goes under the door; on the floor it opens flat for the draught to lift.
   if (t > 37.05) fold = { form: "half", k: ease(t, 37.1, 37.9) * (1 - ease(t, 39.5, 40.3)) };
+  if (real) {
+    if (t > 18.75) fold = { form: "boat", k: ease(t, 18.85, 20.7) * (1 - ease(t, 36.3, 37.5)) };
+    if (t > 37.55) fold = { form: "half", k: ease(t, 37.55, 38.35) * (1 - ease(t, 39.5, 40.3)) };
+  }
   return { p, r, fold, light: p[2] < END_Z + 0.5 && p[2] > OUTLET[2] ? pipeLight(p) : 1 };
 }

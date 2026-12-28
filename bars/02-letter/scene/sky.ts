@@ -24,7 +24,7 @@ export type SkyLook = {
 };
 
 const FRAG = /* glsl */ `
-uniform vec3 kZen;uniform vec3 kHor;uniform vec3 kWarm;uniform vec3 kTo;uniform vec3 kGlow;uniform vec4 kCloud;uniform vec3 kLit;uniform vec3 kShade;uniform vec3 kRim;uniform vec3 kMoon;uniform vec4 kM;
+uniform vec3 kZen;uniform vec3 kHor;uniform vec3 kWarm;uniform vec3 kTo;uniform vec3 kGlow;uniform vec4 kCloud;uniform vec3 kLit;uniform vec3 kShade;uniform vec3 kRim;uniform vec3 kMoon;uniform vec4 kM;uniform float kStorm;
 varying vec3 vW;
 float sh(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
 float sn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*f*(f*(f*6.-15.)+10.);return mix(mix(sh(i),sh(i+vec2(1,0)),f.x),mix(sh(i+vec2(0,1)),sh(i+vec2(1,1)),f.x),f.y);}
@@ -54,18 +54,21 @@ void main(){vec3 d=normalize(vW-cameraPosition);float e=max(d.y,0.);float s=max(
   cl+=kRim*near*exp(-2.4*k)*(.4+1.2*sun);
   float a=1.-exp(-3.6*k);
   c=mix(c,mix(hor,cl,fade),a*fade);
+  // The storm: one grey ceiling, its underside in slow folds, paler low down.
+  if(kStorm>0.){float f=sf(p*vec2(.8,1.1)+kM.z*vec2(.02,.008),5);vec3 g=mix(vec3(.15,.18,.215),vec3(.055,.068,.088),smoothstep(0.,.5,e));g*=mix(1.,.62+.85*f,smoothstep(0.,.2,e));c=mix(c,g,kStorm);}
   gl_FragColor = vec4(c, 1.0);
 }`;
 
-export type RealSky = { mesh: T.Mesh; at(camera: T.Object3D, time: number): void };
+export type RealSky = { mesh: T.Mesh; at(camera: T.Object3D, time: number, storm?: number): void };
 export function realSky(THREE: typeof T, k: SkyLook): RealSky {
   const v = (a: V): { value: T.Vector3 } => ({ value: new THREE.Vector3(...a) });
   const kM = { value: new THREE.Vector4(k.moonR, k.stars, 0, 0) };
+  const kStorm = { value: 0 };
   const m = new THREE.ShaderMaterial({
     side: THREE.BackSide,
     depthWrite: false,
     fog: false,
-    uniforms: { kZen: v(k.zen), kHor: v(k.hor), kWarm: v(k.warm), kTo: { value: new THREE.Vector3(...k.to).normalize() }, kGlow: v(k.glow), kCloud: { value: new THREE.Vector4(k.clear, k.scale, 0, 0) }, kLit: v(k.lit), kShade: v(k.shade), kRim: v(k.rim), kMoon: v(k.moon), kM },
+    uniforms: { kZen: v(k.zen), kHor: v(k.hor), kWarm: v(k.warm), kTo: { value: new THREE.Vector3(...k.to).normalize() }, kGlow: v(k.glow), kCloud: { value: new THREE.Vector4(k.clear, k.scale, 0, 0) }, kLit: v(k.lit), kShade: v(k.shade), kRim: v(k.rim), kMoon: v(k.moon), kM, kStorm },
     vertexShader: "varying vec3 vW; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }",
     fragmentShader: FRAG,
   });
@@ -74,7 +77,8 @@ export function realSky(THREE: typeof T, k: SkyLook): RealSky {
   mesh.renderOrder = -1;
   return {
     mesh,
-    at(camera, time) {
+    at(camera, time, storm = 0) {
+      kStorm.value = storm;
       mesh.position.copy(camera.position);
       kM.value.z = time;
     },

@@ -53,13 +53,15 @@ describe("filmCode", () => {
 });
 
 describe("filmFiles", () => {
-  it("covers the bar's cues, its page and HTML, the finishing pass and the hand-off, and leaves out the film folder", () => {
+  it("covers the bar's cues, its page and HTML, the finishing pass, the lens, the hand-off and the quad they draw with, and leaves out the film folder", () => {
     const files = filmFiles(process.cwd(), "02-letter");
     expect(files).toContain("bars/02-letter/take.cues.json");
     expect(files).toContain("bars/02-letter/page.ts");
     expect(files).toContain("bars/02-letter/index.html");
     expect(files).toContain("src/finish/grain.ts");
+    expect(files).toContain("src/lens/shaders.ts");
     expect(files).toContain("src/stage/handoff.ts");
+    expect(files).toContain("src/stage/composite.ts");
     expect(files.some((f) => f.startsWith("bars/02-letter/film/"))).toBe(false);
   });
 

@@ -3,8 +3,9 @@ import path from "node:path";
 import { SEAM_LIMIT, measureSeam, seamVerdict } from "../checks/film.js";
 import type { SeamMeasurement } from "../checks/film.js";
 import { filmCodeOf } from "../film/code.js";
+import { FILM_TAKE } from "../film/recording.js";
 import type { FilmSidecar } from "../film/sidecar.js";
-import { DEFAULT_TAKE, barOf, warmTimes } from "./film-record.js";
+import { barOf, warmTimes } from "./film-record.js";
 
 /** The moments a restamp compares, seconds: one a second over the take. The seam check's five say whether a swap jumps; a claim that the whole film still holds needs the whole film. */
 export const restampMoments = (take: number): number[] => Array.from({ length: Math.max(1, Math.floor(take)) }, (_, i) => i + 0.5).filter((t) => t < take);
@@ -36,7 +37,7 @@ export async function filmRestamp(opts: RestampOpts, parts?: RestampParts): Prom
     if (!existsSync(v)) throw new Error(`film: ${v} is not on this machine (videos are not in git), so there is nothing to compare; re-record it`);
   }
   const { measure, warm } = parts ?? browserParts(opts.root, rel);
-  const ms = await measure(path.join(path.resolve(opts.root), rel), look, restampMoments(side.take ?? DEFAULT_TAKE));
+  const ms = await measure(path.join(path.resolve(opts.root), rel), look, restampMoments(side.take ?? FILM_TAKE));
   const worst = Math.max(0, ...ms.map((m) => m.worstTenth));
   const failures = ms.length === 0 ? ["film: no moment was measured"] : seamVerdict(ms, SEAM_LIMIT);
   if (failures.length > 0) return { ok: false, fresh: false, worst, moments: ms.length, failures };

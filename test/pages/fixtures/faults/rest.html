@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>fault page: rest</title>
+<style>
+  /* The page root keeps the page background. body and every ancestor of a placeholder stay transparent. */
+  html { background: rgb(32, 58, 90); }
+  body { margin: 0; height: 3000px; background: transparent; }
+  .ph { position: absolute; width: 200px; height: 400px; }
+  #a { left: 50px; top: 100px; }
+  #b { left: 100px; top: 700px; }
+</style>
+</head>
+<body>
+<div id="a" class="ph"></div>
+<div id="b" class="ph"></div>
+<div id="spinner"></div>
+<script type="module">
+  import { boot } from "/dist/test/pages/fixtures/faults/base.js";
+  const stage = boot("clean");
+  // The fault: work that goes on once the page is at rest. A worker's message brings it, so no timer or frame of the page's own shows it to own-loop.
+  // The page draws on the stage's context (it clears nothing, so no pixel changes). ?wakes: it wakes the stage instead, with a flag nothing reads.
+  // ?ok: the worker runs and nothing answers it. ?handoff=<s> (base.ts): a hand-off of that many seconds runs from load. ?spinner: an element away from
+  // the views turns without end, on the document's own clock.
+  const q = new URLSearchParams(location.search);
+  const beat = new Worker(URL.createObjectURL(new Blob(["setInterval(() => postMessage(0), 100)"], { type: "text/javascript" })));
+  if (q.has("spinner")) document.getElementById("spinner").animate([{ rotate: "0deg" }, { rotate: "360deg" }], { duration: 900, iterations: Infinity });
+  let on = false;
+  beat.onmessage = () => {
+    if (q.has("ok")) return;
+    if (q.has("wakes")) stage.setFlag("tick", (on = !on));
+    else stage.renderer.getContext().clear(0);
+  };
+</script>
+</body>
+</html>

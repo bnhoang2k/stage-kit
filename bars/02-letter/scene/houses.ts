@@ -15,7 +15,6 @@ const [WALL, SLATE, CLAY, WINDOW, DRESSING, IRON] = [0, 1, 2, 3, 4, 5];
 /** T1 terrace, T2 detached (hipped), T3 tall land (crow-stepped), T4 cottage row (dormers), T5 parapet front. */
 export const HOUSE_TYPES = [0, 1, 2, 3, 4] as const;
 export type HouseType = (typeof HOUSE_TYPES)[number];
-export const TYPE_NAMES = ["terrace", "detached", "tall land", "cottage row", "parapet front"] as const;
 
 // The storeys: a window's middle sits at y = TOP_ROW - storey * k, the storey's height its type's own (STOREYS), so neighbouring houses'
 // rows do not line up. A window is WIN_W wide and its type's WIN_HS tall. The top GEO_ROWS storeys are geometry (a pane and a sill); every storey
@@ -911,14 +910,11 @@ export function landingFoot(roof: readonly [number, number, number]): Foot {
 }
 /** A lane front's foot: [z near, z far, x of its face, its eaves' y]. */
 export type LaneFoot = readonly [number, number, number, number];
-/** How many fronts each side of the lane can hold (the lane floor's shader reads this many, coded.ts LANE). */
-export const LANE_FEET_N = 8;
 /**
  * The fronts that stand along the lane, each side near to far (z falling), from the town's layout: on the setts' side every standing
  * house whose middle lies beyond the setts' edge (LANE_PLAN.road) and whose lane face stands within a unit of it, on the pavement's side
  * the same beyond HOUSE_BACK, and the landing house (its wall is the pavement's edge, KERB); each only if it reaches along the lane
- * (LANE_PLAN.nearZ to END_Z). The lane floor's shader darkens the paving by its distance to the nearest face's foot and lets in the sky
- * between the two sides' mean faces and eaves.
+ * (LANE_PLAN.nearZ to END_Z).
  */
 export function laneFeet(houses: readonly HouseAt[], roof: readonly [number, number, number]): { setts: LaneFoot[]; pavement: LaneFoot[] } {
   const setts: LaneFoot[] = [];
@@ -935,10 +931,7 @@ export function laneFeet(houses: readonly HouseAt[], roof: readonly [number, num
   }
   const l = landingFoot(roof);
   pavement.push([l.z + l.hz, l.z - l.hz, l.x - l.hx, l.top]);
-  for (const side of [setts, pavement]) {
-    side.sort((a, b) => b[0] - a[0]);
-    if (side.length > LANE_FEET_N) throw new Error("bar 02: more lane fronts on one side than the lane floor's shader reads");
-  }
+  for (const side of [setts, pavement]) side.sort((a, b) => b[0] - a[0]);
   return { setts, pavement };
 }
 /** The town's grid of footprints for the ground's shader (coded.ts YARD), one texel a house at its place in the old grid (column i % 12,

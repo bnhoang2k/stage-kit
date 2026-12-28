@@ -1,7 +1,9 @@
 // The moments a scene lists (`SceneInstance.warm`): the stage draws them before the scene shows, and says which programs were built late all the same.
 import { describe, expect, it } from "vitest";
-import { openPage, type PageHandle } from "../../src/checks/harness.ts";
-import { serve } from "../../src/checks/serve.ts";
+import type { PageHandle } from "../../src/checks/harness.ts";
+import { openReady, serveRepo } from "./rig.ts";
+
+const server = serveRepo();
 
 type Late = { t: number; programs: number; views: string[]; ms: number | null };
 type State = { lateBuilds: Late[]; views: { moments: string; warm: string }[] };
@@ -11,15 +13,10 @@ type Fx = { log: { what: string; frame: number }[]; resets: number };
 const AS_CARD = `for (const P of [WebGL2RenderingContext.prototype]) { const real = P.getParameter; P.getParameter = function (p) { return p === 0x9246 || p === 0x1f01 ? "a graphics card" : real.call(this, p); }; }`;
 
 async function open(query: string, card = true): Promise<{ h: PageHandle; close(): Promise<void>; fx(): Promise<Fx>; state(): Promise<State> }> {
-  const server = await serve(process.cwd());
-  const h = await openPage(`${server.url}/test/pages/fixtures/moments.html?${query}`, { viewport: { width: 1280, height: 800 }, ...(card && { initScripts: [AS_CARD] }) });
-  await h.page.waitForFunction("window.__fx && window.__stage && window.__stage.frames() > 2", undefined, { timeout: 30_000 });
+  const h = await openReady(`${server.url}/test/pages/fixtures/moments.html?${query}`, { ready: "window.__fx && window.__stage && window.__stage.frames() > 2", viewport: { width: 1280, height: 800 }, ...(card && { initScripts: [AS_CARD] }) });
   return {
     h,
-    close: async () => {
-      await h.close();
-      await server.close();
-    },
+    close: () => h.close(),
     fx: () => h.page.evaluate("JSON.parse(JSON.stringify(window.__fx))"),
     state: () => h.stage<State>("state"),
   };
